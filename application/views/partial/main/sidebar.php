@@ -67,6 +67,14 @@
                     <p>Semua Transaksi</p>
                   </a>
                 </li>
+                <?php if ($sbUsername === 'admin' || $sbLv >= 99 || (bool)$CI->session->userdata('is_admin_dashboard')) : ?>
+                <li class="nav-item">
+                  <a href="<?= base_url('pricelist') ?>" class="nav-link <?= (strtolower((string)$this->uri->segment(1)) === 'pricelist') ? 'active' : '' ?>">
+                    <i class="fas fa-tags nav-icon"></i>
+                    <p>Pricelist Barang</p>
+                  </a>
+                </li>
+                <?php endif; ?>
                 <li class="nav-item">
                   <a href="<?= base_url('master/user-management') ?>" class="nav-link">
                     <i class="fas fa-users nav-icon"></i>

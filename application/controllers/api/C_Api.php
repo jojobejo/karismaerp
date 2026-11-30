@@ -3,7 +3,6 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 class C_Api extends CI_Controller
 {
-    protected $syncPrePoUrl = 'http://localhost/kiu_po/get_data_pre_po_erp';
 
     public function __construct()
     {
@@ -79,7 +78,7 @@ class C_Api extends CI_Controller
         }
 
         try {
-            $result = $this->apiModel->sync_pre_po_from_remote($this->syncPrePoUrl);
+            $result = $this->apiModel->sync_configured_pre_po();
 
             if (!$result['status']) {
                 return $this->_json_response([

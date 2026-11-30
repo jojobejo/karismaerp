@@ -1246,10 +1246,21 @@ $route['user_report']                               = 'karyawan_report/C_Report'
 // PRICELIST - ONLINE & INTEGRATED MODULE
 $route['pricelist_online']                          = 'keuangan/C_Keuangan/pricelist_online';
 $route['pricelist']                                 = 'C_Pricelist/index';
+$route['pricelist/kpi']                             = 'C_Pricelist/ajax_kpi';
 $route['pricelist/data']                            = 'C_Pricelist/ajax_data';
-$route['pricelist/update_margin']                   = 'C_Pricelist/update_margin';
+$route['pricelist/hpp_data']                        = 'C_Pricelist/ajax_hpp_data';
+$route['pricelist/inline_edit']                     = 'C_Pricelist/inline_edit';
+$route['pricelist/save_item']                       = 'C_Pricelist/save_item';
+$route['pricelist/qty_headers']                     = 'C_Pricelist/ajax_qty_headers';
+$route['pricelist/save_qty_header']                 = 'C_Pricelist/save_qty_header';
+$route['pricelist/sync_master']                     = 'C_Pricelist/sync_master';
+$route['pricelist/search_master_barang']            = 'C_Pricelist/search_master_barang';
+$route['pricelist/import_excel']                    = 'C_Pricelist/import_excel';
+$route['pricelist/export_excel']                    = 'C_Pricelist/export_excel';
 $route['pricelist/recalculate']                     = 'C_Pricelist/recalculate_all';
 $route['pricelist/history']                         = 'C_Pricelist/history';
+$route['pricelist/save_view_config']                = 'C_Pricelist/save_view_config';
+$route['pricelist/delete_view_config']              = 'C_Pricelist/delete_view_config';
 
 // SALES TONASE KUBIKASI
 $route['sales_report']                              = 'sales/C_Sales/dashboard_sales';

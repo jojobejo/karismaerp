@@ -773,6 +773,10 @@
             let inputLotChoice = null;
             let editItem = null;
             let editLastQtyAlertAt = 0;
+            let editCachedLotResults = [];
+            let editCachedExpByLot = {};
+            let editLotPreloadXhr = null;
+            let isSyncingEditLotSelect = false;
             let barangPage = 1;
             let barangTotalPages = 1;
             let lotPage = 1;
@@ -782,6 +786,28 @@
             const mainMinRows = 5;
             const barangPerPage = 10;
             const lotPerPage = 10;
+            const formStorageKey = 'karisma_mutasi_input_header';
+
+            function loadFormState() {
+                try {
+                    const raw = sessionStorage.getItem(formStorageKey);
+                    return raw ? JSON.parse(raw) : null;
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            function saveFormState() {
+                try {
+                    sessionStorage.setItem(formStorageKey, JSON.stringify({
+                        tgl_transaksi: $('#tgl_transaksi').val() || '',
+                        keterangan_mutasi: $('#keterangan_mutasi').val() || '',
+                        fromgdg: $('#fromgdg').val() || '',
+                        tujuangdg: $('#tujuangdg').val() || '',
+                        cetak: $('#cetakMutasi').is(':checked') ? 1 : 0
+                    }));
+                } catch (e) {}
+            }
 
             function esc(value) {
                 return $('<div>').text(value == null ? '' : value).html();
@@ -1039,12 +1065,14 @@
 
             function setSelect2Value(selector, value, text) {
                 const select = $(selector);
+                isSyncingEditLotSelect = true;
                 select.empty();
-                if (value) {
+                if (value !== null && value !== undefined && String(value) !== '') {
                     const option = new Option(text || value, value, true, true);
                     select.append(option);
                 }
-                select.trigger('change');
+                select.trigger('change.select2');
+                isSyncingEditLotSelect = false;
             }
 
             function editItemParams() {
@@ -1055,6 +1083,70 @@
                 };
             }
 
+            function cacheEditLotResponse(res) {
+                const results = (res && res.results) ? res.results : [];
+                editCachedLotResults = results;
+                results.forEach(function(item) {
+                    if (item && item.id && Array.isArray(item.exp_options)) {
+                        editCachedExpByLot[String(item.id)] = item.exp_options;
+                    }
+                });
+            }
+
+            function applyEditSelectedLotToExpired(noLot, autoSelectSingleExp) {
+                const lotKey = String(noLot || '');
+                if (!lotKey) {
+                    setSelect2Value('#editExpiredSelect', '', '');
+                    $('#editQtyStock').val('0');
+                    return;
+                }
+
+                const expOptions = editCachedExpByLot[lotKey] || [];
+                isSyncingEditLotSelect = true;
+                const $exp = $('#editExpiredSelect');
+                $exp.empty();
+
+                if (expOptions.length === 1 && autoSelectSingleExp !== false) {
+                    const only = expOptions[0];
+                    $exp.append(new Option(only.text || only.id, only.id, true, true));
+                    $exp.trigger('change.select2');
+                    isSyncingEditLotSelect = false;
+                    const stock = qtyNumber(only.qty_gudang || 0);
+                    $('#editQtyStock').val(formatQty(stock));
+                    return;
+                }
+
+                $exp.val(null).trigger('change.select2');
+                isSyncingEditLotSelect = false;
+                $('#editQtyStock').val('0');
+            }
+
+            function preloadEditItemLots(initialNoLot, initialExpDate) {
+                editCachedLotResults = [];
+                editCachedExpByLot = {};
+                if (editLotPreloadXhr && editLotPreloadXhr.readyState !== 4) {
+                    editLotPreloadXhr.abort();
+                }
+
+                editLotPreloadXhr = $.getJSON(urls.lotSelect, editItemParams(), function(res) {
+                    cacheEditLotResponse(res);
+                    if (initialNoLot && initialExpDate) {
+                        const exps = editCachedExpByLot[String(initialNoLot)] || [];
+                        for (let i = 0; i < exps.length; i++) {
+                            if (String(exps[i].id) === String(initialExpDate) && exps[i].qty_gudang !== undefined) {
+                                $('#editQtyStock').val(formatQty(qtyNumber(exps[i].qty_gudang || 0)));
+                                return;
+                            }
+                        }
+                        loadEditQtyStock(false);
+                    } else if (!initialNoLot && editCachedLotResults.length === 1) {
+                        const firstLot = editCachedLotResults[0];
+                        setSelect2Value('#editNoLotSelect', firstLot.id, firstLot.text || firstLot.id);
+                        applyEditSelectedLotToExpired(firstLot.id, true);
+                    }
+                });
+            }
+
             function resetEditLotFields() {
                 setSelect2Value('#editNoLotSelect', '', '');
                 setSelect2Value('#editExpiredSelect', '', '');
@@ -1062,11 +1154,26 @@
             }
 
             function loadEditQtyStock(showToast) {
-                const noLot = $('#editNoLotSelect').val();
-                const expDate = $('#editExpiredSelect').val();
+                if (isSyncingEditLotSelect) {
+                    return;
+                }
+                const noLot = String($('#editNoLotSelect').val() || '');
+                const expDate = String($('#editExpiredSelect').val() || '');
                 $('#editQtyStock').val('0');
                 if (!noLot || !expDate) {
                     return;
+                }
+
+                const cachedExps = editCachedExpByLot[noLot] || [];
+                for (let i = 0; i < cachedExps.length; i++) {
+                    if (String(cachedExps[i].id) === expDate && cachedExps[i].qty_gudang !== undefined) {
+                        const stock = qtyNumber(cachedExps[i].qty_gudang || 0);
+                        $('#editQtyStock').val(formatQty(stock));
+                        if (showToast) {
+                            toast(stock > 0 ? 'success' : 'warning', 'Qty stock: ' + formatQty(stock));
+                        }
+                        return;
+                    }
                 }
 
                 $.getJSON(urls.lotQty, Object.assign(editItemParams(), {
@@ -1102,10 +1209,9 @@
                 }
                 if (row.exp_date) {
                     setSelect2Value('#editExpiredSelect', row.exp_date, row.exp_date);
-                    loadEditQtyStock(false);
                 }
+                preloadEditItemLots(row.no_lot, row.exp_date);
                 $('#modalEditBarangMutasi').modal('show');
-                toast('info', 'Edit barang mutasi');
             }
 
             function renderBarangRows(rows) {
@@ -1176,6 +1282,7 @@
                     return;
                 }
 
+                saveFormState();
                 window.location.href = urls.listBarangPage +
                     '?fromgdg=' + encodeURIComponent($('#fromgdg').val()) +
                     '&tujuangdg=' + encodeURIComponent($('#tujuangdg').val());
@@ -1432,12 +1539,31 @@
                 });
             }
 
-            $('#fromgdg').val(defaultGudang);
-            if (defaultTujuan !== '0' && defaultTujuan !== $('#fromgdg').val()) {
-                $('#tujuangdg').val(defaultTujuan);
+            const savedForm = loadFormState();
+            if (savedForm) {
+                if (savedForm.tgl_transaksi) {
+                    $('#tgl_transaksi').val(savedForm.tgl_transaksi);
+                }
+                if (savedForm.keterangan_mutasi !== undefined && savedForm.keterangan_mutasi !== '') {
+                    $('#keterangan_mutasi').val(savedForm.keterangan_mutasi);
+                }
+                if (savedForm.cetak !== undefined) {
+                    $('#cetakMutasi').prop('checked', Boolean(savedForm.cetak));
+                }
+            }
+
+            $('#fromgdg').val((savedForm && savedForm.fromgdg) ? savedForm.fromgdg : defaultGudang);
+            const targetGdg = (defaultTujuan !== '0')
+                ? defaultTujuan
+                : ((savedForm && savedForm.tujuangdg) ? savedForm.tujuangdg : '');
+            if (targetGdg && targetGdg !== $('#fromgdg').val()) {
+                $('#tujuangdg').val(targetGdg);
             }
             syncGudangTujuan();
+            saveFormState();
             loadTmpMutasi();
+
+            $('#tgl_transaksi, #keterangan_mutasi, #cetakMutasi').on('change input', saveFormState);
 
             $('#editNoLotSelect').select2({
                 theme: 'bootstrap4',
@@ -1447,11 +1573,17 @@
                 ajax: {
                     url: urls.lotSelect,
                     dataType: 'json',
-                    delay: 250,
+                    delay: 120,
                     data: function(params) {
                         return Object.assign(editItemParams(), {
                             term: params.term || ''
                         });
+                    },
+                    processResults: function(data) {
+                        cacheEditLotResponse(data);
+                        return {
+                            results: (data && data.results) ? data.results : []
+                        };
                     }
                 }
             });
@@ -1464,31 +1596,49 @@
                 ajax: {
                     url: urls.expSelect,
                     dataType: 'json',
-                    delay: 250,
+                    delay: 120,
+                    transport: function(params, success, failure) {
+                        const noLot = String($('#editNoLotSelect').val() || '');
+                        const term = String((params.data && params.data.term) || '').toLowerCase();
+                        if (noLot && Array.isArray(editCachedExpByLot[noLot])) {
+                            const filtered = editCachedExpByLot[noLot].filter(function(item) {
+                                return !term || String(item.text || item.id).toLowerCase().indexOf(term) !== -1;
+                            });
+                            success({ results: filtered });
+                            return { abort: function() {} };
+                        }
+                        const $request = $.ajax(params);
+                        $request.then(success);
+                        $request.fail(failure);
+                        return $request;
+                    },
                     data: function(params) {
                         return Object.assign(editItemParams(), {
                             no_lot: $('#editNoLotSelect').val() || '',
                             term: params.term || ''
                         });
+                    },
+                    processResults: function(data) {
+                        const noLot = String($('#editNoLotSelect').val() || '');
+                        const results = (data && data.results) ? data.results : [];
+                        if (noLot && results.length && !editCachedExpByLot[noLot]) {
+                            editCachedExpByLot[noLot] = results;
+                        }
+                        return { results: results };
                     }
                 }
             });
 
             $('#editNoLotSelect').on('change', function() {
-                setSelect2Value('#editExpiredSelect', '', '');
-                $('#editQtyStock').val('0');
-            });
-
-            $('#editNoLotSelect').on('select2:select', function(e) {
-                toast('info', 'No Lot dipilih: ' + (e.params.data.text || e.params.data.id));
-            });
-
-            $('#editExpiredSelect').on('select2:select', function(e) {
-                toast('info', 'Expired Date dipilih: ' + (e.params.data.text || e.params.data.id));
+                if (isSyncingEditLotSelect) {
+                    return;
+                }
+                const noLot = $(this).val();
+                applyEditSelectedLotToExpired(noLot, true);
             });
 
             $('#editExpiredSelect').on('change', function() {
-                loadEditQtyStock(true);
+                loadEditQtyStock(false);
             });
 
             $('#editQtyDiminta').on('input', function() {
@@ -1502,6 +1652,7 @@
 
             $('#fromgdg, #tujuangdg').on('change', function() {
                 syncGudangTujuan();
+                saveFormState();
                 renderMainRows(draftRows);
             });
 
@@ -1750,6 +1901,9 @@
                         if (res.new_ref) {
                             $('#nofresnsi').val(res.new_ref);
                         }
+                        try {
+                            sessionStorage.removeItem(formStorageKey);
+                        } catch (e) {}
                         selectedMainId = null;
                         toast('success', (res.msg || 'Mutasi berhasil direkam') + ' - ' + res.noreff);
                         loadTmpMutasi();

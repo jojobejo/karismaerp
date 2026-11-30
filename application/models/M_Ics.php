@@ -5,6 +5,26 @@ use JetBrains\PhpStorm\Internal\ReturnTypeContract;
 class M_Ics extends CI_Model
 {
     private $mutasiStockCodeCache = [];
+    private static $mutasiSchemaVerified = false;
+    private $tableExistsCache = [];
+    private $fieldExistsCache = [];
+
+    private function has_table_cached($table)
+    {
+        if (!array_key_exists($table, $this->tableExistsCache)) {
+            $this->tableExistsCache[$table] = (bool) $this->db->table_exists($table);
+        }
+        return $this->tableExistsCache[$table];
+    }
+
+    private function has_field_cached($field, $table)
+    {
+        $key = $table . '.' . $field;
+        if (!array_key_exists($key, $this->fieldExistsCache)) {
+            $this->fieldExistsCache[$key] = (bool) $this->db->field_exists($field, $table);
+        }
+        return $this->fieldExistsCache[$key];
+    }
 
     private function karyawan_nik_match_sql($karyawanColumn = 'd.nik', $inputerColumn = 'a.inputer')
     {
@@ -2337,7 +2357,11 @@ LEFT JOIN tb_customer c
 
     public function ensure_mutasi_barang_schema()
     {
-        if (!$this->db->table_exists('tb_tmp_mutasi')) {
+        if (self::$mutasiSchemaVerified) {
+            return TRUE;
+        }
+
+        if (!$this->has_table_cached('tb_tmp_mutasi')) {
             $sql = "CREATE TABLE IF NOT EXISTS `tb_tmp_mutasi` (
               `id` int(11) NOT NULL AUTO_INCREMENT,
               `nama_barang` text NOT NULL,
@@ -2353,9 +2377,10 @@ LEFT JOIN tb_customer c
               PRIMARY KEY (`id`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
             $this->db->query($sql);
+            $this->tableExistsCache['tb_tmp_mutasi'] = (bool) $this->db->table_exists('tb_tmp_mutasi');
         }
 
-        if (!$this->db->table_exists('tb_tmp_mutasi')) {
+        if (!$this->has_table_cached('tb_tmp_mutasi')) {
             return FALSE;
         }
 
@@ -2372,24 +2397,66 @@ LEFT JOIN tb_customer c
             return FALSE;
         }
 
-        if ($this->db->table_exists('tb_detail_mutasi')) {
+        if ($this->has_table_cached('tb_detail_mutasi')) {
             if (!$this->mutasi_add_column_if_missing('tb_detail_mutasi', 'no_lot', 'VARCHAR(100) NULL AFTER `nama_barang`')) {
                 return FALSE;
             }
         }
 
-        if ($this->db->table_exists('tb_stock_hold')) {
+        if ($this->has_table_cached('tb_stock_hold')) {
             if (!$this->mutasi_add_column_if_missing('tb_stock_hold', 'no_lot', 'VARCHAR(100) NULL AFTER `nama_barang`')) {
                 return FALSE;
             }
         }
 
+        $this->ensure_mutasi_barang_indexes();
+
+        self::$mutasiSchemaVerified = true;
         return TRUE;
+    }
+
+    private function ensure_mutasi_barang_indexes()
+    {
+        $dbDebug = $this->db->db_debug;
+        $this->db->db_debug = FALSE;
+
+        // Pastikan primary key auto_increment pada tb_tmp_mutasi agar insert_id valid
+        $colRow = $this->db->query("SHOW COLUMNS FROM `tb_tmp_mutasi` LIKE 'id'")->row_array();
+        if ($colRow && stripos((string) ($colRow['Extra'] ?? ''), 'auto_increment') === false) {
+            if (strtoupper((string) ($colRow['Key'] ?? '')) !== 'PRI') {
+                $this->db->query("ALTER TABLE `tb_tmp_mutasi` MODIFY COLUMN `id` INT(11) NOT NULL AUTO_INCREMENT, ADD PRIMARY KEY (`id`)");
+            } else {
+                $this->db->query("ALTER TABLE `tb_tmp_mutasi` MODIFY COLUMN `id` INT(11) NOT NULL AUTO_INCREMENT");
+            }
+        }
+
+        $this->mutasi_add_index_if_missing('tb_tmp_mutasi', 'idx_tmp_mutasi_user', '`user_inputer`');
+        $this->mutasi_add_index_if_missing('tb_tmp_mutasi', 'idx_tmp_mutasi_kode', '`kode_barang`');
+
+        if ($this->has_table_cached('tberp_stock_batch')) {
+            $this->mutasi_add_index_if_missing('tberp_stock_batch', 'idx_sb_gudang_kd_lot_exp', '`gudang_id`, `kd_barang`, `no_lot`, `expired_date`');
+            $this->mutasi_add_index_if_missing('tberp_stock_batch', 'idx_sb_kd_barang', '`kd_barang`');
+        }
+
+        if ($this->has_table_cached('tbpo_barang')) {
+            $this->mutasi_add_index_if_missing('tbpo_barang', 'idx_tbpo_barang_kode', '`kode_barang`');
+            $this->mutasi_add_index_if_missing('tbpo_barang', 'idx_tbpo_barang_nama', '`nama_barang`(100)');
+        }
+
+        $this->db->db_debug = $dbDebug;
+    }
+
+    private function mutasi_add_index_if_missing($table, $indexName, $columnsSql)
+    {
+        $exists = $this->db->query("SHOW INDEX FROM `{$table}` WHERE Key_name = ?", [$indexName])->row_array();
+        if (!$exists) {
+            $this->db->query("ALTER TABLE `{$table}` ADD INDEX `{$indexName}` ({$columnsSql})");
+        }
     }
 
     private function mutasi_add_column_if_missing($table, $field, $definition)
     {
-        if ($this->db->field_exists($field, $table)) {
+        if ($this->has_field_cached($field, $table)) {
             return TRUE;
         }
 
@@ -2403,6 +2470,7 @@ LEFT JOIN tb_customer c
             return FALSE;
         }
 
+        $this->fieldExistsCache[$table . '.' . $field] = true;
         return TRUE;
     }
 
@@ -2765,34 +2833,37 @@ LEFT JOIN tb_customer c
         $like = '%' . $search . '%';
         $params[] = $like;
         $params[] = $like;
-        $params[] = $like;
 
-        return " AND (sb.kd_barang LIKE ? OR b.kode_barang LIKE ? OR b.nama_barang LIKE ?) ";
+        return " AND (stock.kd_barang LIKE ? OR b.nama_barang LIKE ?) ";
     }
 
     public function count_barang_mutasi_by_gudang($id_gudang, $search = '')
     {
-        if (!$id_gudang || !$this->db->table_exists('tberp_stock_batch')) {
+        if (!$id_gudang || !$this->has_table_cached('tberp_stock_batch')) {
             return 0;
         }
 
-        $params = [$id_gudang];
+        $params = [(string) $id_gudang];
         $whereSearch = $this->barang_mutasi_search_sql($search, $params);
 
+        // Hitung barang per gudang dengan agregasi batch terlebih dahulu sebelum join ke master tbpo_barang
         $row = $this->db->query("
             SELECT COUNT(*) AS total_rows
             FROM (
-                SELECT
-                    sb.kd_barang,
-                    b.nama_barang,
-                    COALESCE(SUM(sb.qty_on_hand - sb.qty_reserved), 0) AS qty
+                SELECT sb.kd_barang
                 FROM tberp_stock_batch sb
-                LEFT JOIN tbpo_barang b ON b.kode_barang = sb.kd_barang
                 WHERE sb.gudang_id = ?
-                    {$whereSearch}
-                GROUP BY sb.kd_barang, b.nama_barang
-                HAVING qty > 0
+                GROUP BY sb.kd_barang
+                HAVING COALESCE(SUM(sb.qty_on_hand - sb.qty_reserved), 0) > 0
             ) stock
+            INNER JOIN (
+                SELECT kode_barang, MAX(TRIM(nama_barang)) AS nama_barang
+                FROM tbpo_barang
+                WHERE TRIM(COALESCE(nama_barang, '')) <> ''
+                GROUP BY kode_barang
+            ) b ON b.kode_barang = stock.kd_barang
+            WHERE 1=1
+                {$whereSearch}
         ", $params)->row();
 
         return $row ? (int) $row->total_rows : 0;
@@ -2800,54 +2871,68 @@ LEFT JOIN tb_customer c
 
     public function get_barang_mutasi_by_gudang($id_gudang, $search = '', $limit = 100, $offset = 0)
     {
-        if (!$id_gudang || !$this->db->table_exists('tberp_stock_batch')) {
+        if (!$id_gudang || !$this->has_table_cached('tberp_stock_batch')) {
             return [];
         }
 
         $limit = max(1, (int) $limit);
         $offset = max(0, (int) $offset);
-        $params = [$id_gudang];
+        $params = [(string) $id_gudang];
         $whereSearch = $this->barang_mutasi_search_sql($search, $params);
 
+        // Sajikan nama_barang dari master tbpo_barang dengan agregasi stok per kd_barang terlebih dahulu agar jauh lebih cepat
         return $this->db->query("
             SELECT
                 stock.kd_barang AS kd_barang,
                 stock.kd_barang AS kode_barang_system,
-                COALESCE(NULLIF(stock.nama_barang, ''), stock.kd_barang) AS nama_barang,
-                COALESCE(NULLIF(stock.satuan, ''), 'Pcs') AS satuan_nama,
+                b.nama_barang AS nama_barang,
+                COALESCE(NULLIF(b.satuan, ''), 'Pcs') AS satuan_nama,
                 COALESCE(s.id_satuan, 2) AS satuan_id,
                 stock.qty
             FROM (
                 SELECT
                     sb.kd_barang,
-                    MAX(b.nama_barang) AS nama_barang,
-                    MAX(b.satuan) AS satuan,
                     COALESCE(SUM(sb.qty_on_hand - sb.qty_reserved), 0) AS qty
                 FROM tberp_stock_batch sb
-                LEFT JOIN tbpo_barang b ON b.kode_barang = sb.kd_barang
                 WHERE sb.gudang_id = ?
-                    {$whereSearch}
                 GROUP BY sb.kd_barang
                 HAVING qty > 0
             ) stock
-            LEFT JOIN tbpo_satuan s ON LOWER(s.nm_satuan) = LOWER(COALESCE(NULLIF(stock.satuan, ''), 'Pcs'))
-            ORDER BY stock.nama_barang ASC
+            INNER JOIN (
+                SELECT
+                    kode_barang,
+                    MAX(TRIM(nama_barang)) AS nama_barang,
+                    MAX(satuan) AS satuan
+                FROM tbpo_barang
+                WHERE TRIM(COALESCE(nama_barang, '')) <> ''
+                GROUP BY kode_barang
+            ) b ON b.kode_barang = stock.kd_barang
+            LEFT JOIN (
+                SELECT LOWER(TRIM(nm_satuan)) AS nm_lower, MIN(id_satuan) AS id_satuan
+                FROM tbpo_satuan
+                GROUP BY LOWER(TRIM(nm_satuan))
+            ) s ON s.nm_lower = LOWER(COALESCE(NULLIF(b.satuan, ''), 'Pcs'))
+            WHERE 1=1
+                {$whereSearch}
+            ORDER BY b.nama_barang ASC
             LIMIT {$offset}, {$limit}
         ", $params)->result();
     }
 
     public function count_mutasi_lot_options($id_gudang, $kode_barang_system = '', $nama_barang = '', $search = '')
     {
-        if (!$id_gudang || !$this->db->table_exists('tberp_stock_batch')) {
+        if (!$id_gudang || !$this->has_table_cached('tberp_stock_batch')) {
             return 0;
         }
 
-        $params = [$id_gudang];
+        $params = [(string) $id_gudang];
+        $joinBarang = '';
         $whereItem = '';
         if ($kode_barang_system !== '') {
             $whereItem = " AND sb.kd_barang = ? ";
             $params[] = $kode_barang_system;
         } elseif ($nama_barang !== '') {
+            $joinBarang = " LEFT JOIN tbpo_barang b ON b.kode_barang = sb.kd_barang ";
             $whereItem = " AND b.nama_barang = ? ";
             $params[] = $nama_barang;
         } else {
@@ -2870,7 +2955,7 @@ LEFT JOIN tb_customer c
                     sb.expired_date AS exp_date,
                     COALESCE(SUM(sb.qty_on_hand - sb.qty_reserved), 0) AS qty_gudang
                 FROM tberp_stock_batch sb
-                LEFT JOIN tbpo_barang b ON b.kode_barang = sb.kd_barang
+                {$joinBarang}
                 WHERE sb.gudang_id = ?
                     {$whereItem}
                     {$whereSearch}
@@ -2884,16 +2969,18 @@ LEFT JOIN tb_customer c
 
     public function get_mutasi_lot_options($id_gudang, $kode_barang_system = '', $nama_barang = '', $search = '', $limit = 0, $offset = 0)
     {
-        if (!$id_gudang || !$this->db->table_exists('tberp_stock_batch')) {
+        if (!$id_gudang || !$this->has_table_cached('tberp_stock_batch')) {
             return [];
         }
 
-        $params = [$id_gudang];
+        $params = [(string) $id_gudang];
+        $joinBarang = '';
         $whereItem = '';
         if ($kode_barang_system !== '') {
             $whereItem = " AND sb.kd_barang = ? ";
             $params[] = $kode_barang_system;
         } elseif ($nama_barang !== '') {
+            $joinBarang = " LEFT JOIN tbpo_barang b ON b.kode_barang = sb.kd_barang ";
             $whereItem = " AND b.nama_barang = ? ";
             $params[] = $nama_barang;
         } else {
@@ -2921,7 +3008,7 @@ LEFT JOIN tb_customer c
                 sb.expired_date AS exp_date,
                 COALESCE(SUM(sb.qty_on_hand - sb.qty_reserved), 0) AS qty_gudang
             FROM tberp_stock_batch sb
-            LEFT JOIN tbpo_barang b ON b.kode_barang = sb.kd_barang
+            {$joinBarang}
             WHERE sb.gudang_id = ?
                 {$whereItem}
                 {$whereSearch}
@@ -2934,16 +3021,18 @@ LEFT JOIN tb_customer c
 
     public function get_mutasi_lot_select2($id_gudang, $kode_barang_system = '', $nama_barang = '', $search = '', $limit = 20)
     {
-        if (!$id_gudang || !$this->db->table_exists('tberp_stock_batch')) {
+        if (!$id_gudang || !$this->has_table_cached('tberp_stock_batch')) {
             return [];
         }
 
-        $params = [$id_gudang];
+        $params = [(string) $id_gudang];
+        $joinBarang = '';
         $whereItem = '';
         if ($kode_barang_system !== '') {
             $whereItem = " AND sb.kd_barang = ? ";
             $params[] = $kode_barang_system;
         } elseif ($nama_barang !== '') {
+            $joinBarang = " LEFT JOIN tbpo_barang b ON b.kode_barang = sb.kd_barang ";
             $whereItem = " AND b.nama_barang = ? ";
             $params[] = $nama_barang;
         } else {
@@ -2963,7 +3052,7 @@ LEFT JOIN tb_customer c
                 COALESCE(NULLIF(sb.no_lot, ''), '-') AS no_lot,
                 COALESCE(SUM(sb.qty_on_hand - sb.qty_reserved), 0) AS qty_gudang
             FROM tberp_stock_batch sb
-            LEFT JOIN tbpo_barang b ON b.kode_barang = sb.kd_barang
+            {$joinBarang}
             WHERE sb.gudang_id = ?
                 {$whereItem}
                 {$whereSearch}
@@ -2976,16 +3065,18 @@ LEFT JOIN tb_customer c
 
     public function get_mutasi_exp_select2($id_gudang, $kode_barang_system = '', $nama_barang = '', $no_lot = '', $search = '', $limit = 20)
     {
-        if (!$id_gudang || $no_lot === '' || !$this->db->table_exists('tberp_stock_batch')) {
+        if (!$id_gudang || $no_lot === '' || !$this->has_table_cached('tberp_stock_batch')) {
             return [];
         }
 
-        $params = [$id_gudang, $no_lot];
+        $params = [(string) $id_gudang, $no_lot];
+        $joinBarang = '';
         $whereItem = '';
         if ($kode_barang_system !== '') {
             $whereItem = " AND sb.kd_barang = ? ";
             $params[] = $kode_barang_system;
         } elseif ($nama_barang !== '') {
+            $joinBarang = " LEFT JOIN tbpo_barang b ON b.kode_barang = sb.kd_barang ";
             $whereItem = " AND b.nama_barang = ? ";
             $params[] = $nama_barang;
         } else {
@@ -3005,7 +3096,7 @@ LEFT JOIN tb_customer c
                 sb.expired_date AS exp_date,
                 COALESCE(SUM(sb.qty_on_hand - sb.qty_reserved), 0) AS qty_gudang
             FROM tberp_stock_batch sb
-            LEFT JOIN tbpo_barang b ON b.kode_barang = sb.kd_barang
+            {$joinBarang}
             WHERE sb.gudang_id = ?
                 AND COALESCE(NULLIF(sb.no_lot, ''), '-') = ?
                 {$whereItem}
@@ -3019,17 +3110,19 @@ LEFT JOIN tb_customer c
 
     public function get_mutasi_lot_qty($id_gudang, $kode_barang_system, $nama_barang, $no_lot, $exp_date)
     {
-        if (!$this->db->table_exists('tberp_stock_batch')) {
+        if (!$this->has_table_cached('tberp_stock_batch')) {
             return 0;
         }
 
-        $params = [$id_gudang, $no_lot, $this->normalize_mutasi_stock_date($exp_date)];
+        $params = [(string) $id_gudang, $no_lot, $this->normalize_mutasi_stock_date($exp_date)];
+        $joinBarang = '';
         $whereItem = '';
 
         if ($kode_barang_system !== '') {
             $whereItem = " AND sb.kd_barang = ? ";
             $params[] = $kode_barang_system;
         } elseif ($nama_barang !== '') {
+            $joinBarang = " LEFT JOIN tbpo_barang b ON b.kode_barang = sb.kd_barang ";
             $whereItem = " AND b.nama_barang = ? ";
             $params[] = $nama_barang;
         } else {
@@ -3039,7 +3132,7 @@ LEFT JOIN tb_customer c
         $row = $this->db->query("
             SELECT COALESCE(SUM(sb.qty_on_hand - sb.qty_reserved), 0) AS qty_gudang
             FROM tberp_stock_batch sb
-            LEFT JOIN tbpo_barang b ON b.kode_barang = sb.kd_barang
+            {$joinBarang}
             WHERE sb.gudang_id = ?
                 AND COALESCE(NULLIF(sb.no_lot, ''), '-') = ?
                 AND sb.expired_date = ?
@@ -3051,17 +3144,19 @@ LEFT JOIN tb_customer c
 
     public function get_mutasi_item_total_qty($id_gudang, $kode_barang_system = '', $nama_barang = '')
     {
-        if (!$id_gudang || !$this->db->table_exists('tberp_stock_batch')) {
+        if (!$id_gudang || !$this->has_table_cached('tberp_stock_batch')) {
             return 0;
         }
 
-        $params = [$id_gudang];
+        $params = [(string) $id_gudang];
+        $joinBarang = '';
         $whereItem = '';
 
         if ($kode_barang_system !== '') {
             $whereItem = " AND sb.kd_barang = ? ";
             $params[] = $kode_barang_system;
         } elseif ($nama_barang !== '') {
+            $joinBarang = " LEFT JOIN tbpo_barang b ON b.kode_barang = sb.kd_barang ";
             $whereItem = " AND b.nama_barang = ? ";
             $params[] = $nama_barang;
         } else {
@@ -3071,7 +3166,7 @@ LEFT JOIN tb_customer c
         $row = $this->db->query("
             SELECT COALESCE(SUM(sb.qty_on_hand - sb.qty_reserved), 0) AS qty_gudang
             FROM tberp_stock_batch sb
-            LEFT JOIN tbpo_barang b ON b.kode_barang = sb.kd_barang
+            {$joinBarang}
             WHERE sb.gudang_id = ?
                 {$whereItem}
         ", $params)->row();
@@ -3081,7 +3176,7 @@ LEFT JOIN tb_customer c
 
     public function get_mutasi_satuan_options()
     {
-        if (!$this->db->table_exists('tbpo_satuan')) {
+        if (!$this->has_table_cached('tbpo_satuan')) {
             return [];
         }
 
@@ -3095,7 +3190,7 @@ LEFT JOIN tb_customer c
 
     public function is_mutasi_satuan_exists($id_satuan)
     {
-        if (!$this->db->table_exists('tbpo_satuan')) {
+        if (!$this->has_table_cached('tbpo_satuan')) {
             return FALSE;
         }
 
@@ -3341,38 +3436,55 @@ LEFT JOIN tb_customer c
         return $this->db->where('user_inputer', $user)->delete('tb_tmp_mutasi');
     }
 
-    public function get_tmp_mutasi_by_user($user_id)
+    public function get_tmp_mutasi_by_user($user_id, $id_filter = null)
     {
         $this->ensure_mutasi_barang_schema();
 
-        if (!$this->db->table_exists('tb_tmp_mutasi')) {
+        if (!$this->has_table_cached('tb_tmp_mutasi')) {
             return [];
         }
 
-        $hasBarangKode = $this->db->table_exists('tbpo_barang') && $this->db->field_exists('kode_barang', 'tbpo_barang');
-        $hasBarangSystem = $this->db->table_exists('tbpo_barang') && $this->db->field_exists('kode_barang_system', 'tbpo_barang');
+        $hasBarangKode = $this->has_table_cached('tbpo_barang') && $this->has_field_cached('kode_barang', 'tbpo_barang');
+        $hasBarangSystem = $this->has_table_cached('tbpo_barang') && $this->has_field_cached('kode_barang_system', 'tbpo_barang');
 
-        $selectKodeBarang = $this->db->field_exists('kode_barang', 'tb_tmp_mutasi')
+        $hasTmpKode = $this->has_field_cached('kode_barang', 'tb_tmp_mutasi');
+        $hasTmpSystem = $this->has_field_cached('kode_barang_system', 'tb_tmp_mutasi');
+        $hasTmpLot = $this->has_field_cached('no_lot', 'tb_tmp_mutasi');
+        $hasTmpGudang = $this->has_field_cached('gudang_asal', 'tb_tmp_mutasi');
+
+        $selectKodeBarang = $hasTmpKode
             ? "COALESCE(NULLIF(a.kode_barang, ''), " . ($hasBarangKode ? "b.kode_barang" : "''") . ")"
             : ($hasBarangKode ? "b.kode_barang" : "''");
-        $selectKodeSystem = $this->db->field_exists('kode_barang_system', 'tb_tmp_mutasi')
+        $selectKodeSystem = $hasTmpSystem
             ? "COALESCE(NULLIF(a.kode_barang_system, ''), " . ($hasBarangSystem ? "b.kode_barang_system" : ($hasBarangKode ? "b.kode_barang" : "''")) . ")"
             : ($hasBarangSystem ? "b.kode_barang_system" : ($hasBarangKode ? "b.kode_barang" : "''"));
-        $selectNoLot = $this->db->field_exists('no_lot', 'tb_tmp_mutasi')
+        $selectNoLot = $hasTmpLot
             ? "COALESCE(a.no_lot, '')"
             : "''";
-        $selectGudangAsal = $this->db->field_exists('gudang_asal', 'tb_tmp_mutasi')
+        $selectGudangAsal = $hasTmpGudang
             ? "a.gudang_asal"
             : "NULL";
 
-        $joinConds = ["b.nama_barang = a.nama_barang"];
-        if ($this->db->field_exists('kode_barang_system', 'tb_tmp_mutasi') && $hasBarangSystem) {
-            $joinConds[] = "b.kode_barang_system = a.kode_barang_system";
-        }
-        if ($this->db->field_exists('kode_barang', 'tb_tmp_mutasi') && $hasBarangKode) {
+        $joinConds = [];
+        if ($hasTmpKode && $hasBarangKode) {
             $joinConds[] = "b.kode_barang = a.kode_barang";
         }
+        if ($hasTmpSystem && $hasBarangSystem) {
+            $joinConds[] = "b.kode_barang_system = a.kode_barang_system";
+        }
+        if (empty($joinConds)) {
+            $joinConds[] = "b.nama_barang = a.nama_barang";
+        } elseif ($hasTmpKode && $hasBarangKode) {
+            $joinConds[] = "(COALESCE(a.kode_barang, '') = '' AND b.nama_barang = a.nama_barang)";
+        }
         $joinSql = implode(' OR ', $joinConds);
+
+        $params = [$user_id];
+        $whereId = '';
+        if ($id_filter !== null) {
+            $whereId = " AND a.id = ? ";
+            $params[] = (int) $id_filter;
+        }
 
         $sql = "SELECT 
         a.id,
@@ -3390,31 +3502,16 @@ LEFT JOIN tb_customer c
         LEFT JOIN tbpo_barang b ON ({$joinSql})
         LEFT JOIN tbpo_satuan s ON s.id_satuan = a.satuan_id
         WHERE a.user_inputer = ?
+        {$whereId}
         GROUP BY a.id, a.nama_barang, a.exp_date, a.qty, a.satuan_id, a.user_inputer
         ORDER BY a.id ASC";
-        return $this->db->query($sql, [$user_id])->result();
+        return $this->db->query($sql, $params)->result();
     }
 
     public function get_tmp_mutasi_item($id, $user_id)
     {
-        $rows = $this->db
-            ->where('id', (int) $id)
-            ->where('user_inputer', $user_id)
-            ->limit(1)
-            ->get('tb_tmp_mutasi')
-            ->result();
-
-        if (!$rows) {
-            return null;
-        }
-
-        foreach ($this->get_tmp_mutasi_by_user($user_id) as $row) {
-            if ((int) $row->id === (int) $id) {
-                return $row;
-            }
-        }
-
-        return null;
+        $rows = $this->get_tmp_mutasi_by_user($user_id, (int) $id);
+        return !empty($rows) ? $rows[0] : null;
     }
 
     public function update_tmp_mutasi($id, $user_id, $data)

@@ -650,6 +650,21 @@ class C_Ics extends CI_Controller
         $date1 = $this->input->post('date1');
         $date2 = $this->input->post('date2');
         $this->load->model('Api/M_Api', 'apiPo');
+        // Sinkronkan sebelum seluruh query layar agar PO baru langsung tersedia.
+        $this->config->load('po_integration');
+        $data['po_sync_error'] = '';
+        if ($this->config->item('po_auto_sync')) {
+            try {
+                $syncResult = $this->apiPo->sync_configured_pre_po(true);
+                if (empty($syncResult['status'])) {
+                    $data['po_sync_error'] = 'Data PO terbaru belum dapat dimuat. Data tersimpan tetap ditampilkan.';
+                    log_message('error', 'Sinkronisasi ICS PO: ' . $syncResult['message']);
+                }
+            } catch (Throwable $e) {
+                $data['po_sync_error'] = 'Data PO terbaru belum dapat dimuat. Data tersimpan tetap ditampilkan.';
+                log_message('error', 'Sinkronisasi ICS PO: ' . $e->getMessage());
+            }
+        }
         $isAdminPo = $this->is_admin_po_jobdesk();
         $lpbPanelMode = $this->resolve_ics_po_panel_mode();
         $showLogistikPanel = $lpbPanelMode !== 'purchasing';
@@ -4694,11 +4709,10 @@ class C_Ics extends CI_Controller
 
     public function sync_po_pre_do()
     {
-        $url = "http://localhost/kiu_po/get_data_pre_po_erp";
         $this->load->model('Api/M_Api', 'apiPo');
 
         try {
-            $result = $this->apiPo->sync_pre_po_from_remote($url);
+            $result = $this->apiPo->sync_configured_pre_po();
 
             if (empty($result['status'])) {
                 $this->session->set_flashdata('error', $result['message'] ?? 'Sinkronisasi PO gagal.');
@@ -5173,11 +5187,16 @@ class C_Ics extends CI_Controller
     {
         $this->M_Ics->ensure_mutasi_barang_schema();
 
+        $fromGdg = (int) $this->input->get('fromgdg', true);
+        if (!$fromGdg) {
+            $fromGdg = 2;
+        }
+
         $data['page_title'] = 'KARISMA - LOGISTIK';
         $data['tanggal']    = date('Y-m-d');
         $data['ref_mutasi'] = $this->M_Ics->generate_noreff();
         $data['gudang']     = $this->M_Ics->get_gudang();
-        $data['gudang_aktif'] = 2;
+        $data['gudang_aktif'] = $fromGdg;
         $data['gudang_tujuan_aktif'] = (int) $this->input->get('tujuangdg', true);
         $data['satuan_options'] = $this->M_Ics->get_mutasi_satuan_options();
 
@@ -5375,16 +5394,37 @@ class C_Ics extends CI_Controller
         $search = trim((string) $this->input->get('term', true));
 
         $rows = $this->M_Ics->get_mutasi_lot_select2($idGudang, $kodeSystem, $namaBarang, $search);
-        $result = [];
-        foreach ($rows as $row) {
-            $result[] = [
-                'id' => $row->no_lot,
-                'text' => $row->no_lot,
-                'qty_gudang' => (int) $row->qty_gudang
+        $allLots = $this->M_Ics->get_mutasi_lot_options($idGudang, $kodeSystem, $namaBarang, $search);
+
+        // Kelompokkan semua daftar expired date dan qty per no_lot agar pilihan nested langsung instan tanpa request tambahan
+        $expByLot = [];
+        foreach ($allLots as $lotRow) {
+            $lotKey = (string) $lotRow->no_lot;
+            if (!isset($expByLot[$lotKey])) {
+                $expByLot[$lotKey] = [];
+            }
+            $expByLot[$lotKey][] = [
+                'id' => (string) $lotRow->exp_date,
+                'text' => (string) $lotRow->exp_date,
+                'qty_gudang' => (float) $lotRow->qty_gudang
             ];
         }
 
-        echo json_encode(['results' => $result]);
+        $result = [];
+        foreach ($rows as $row) {
+            $lotKey = (string) $row->no_lot;
+            $result[] = [
+                'id' => $lotKey,
+                'text' => $lotKey,
+                'qty_gudang' => (float) $row->qty_gudang,
+                'exp_options' => $expByLot[$lotKey] ?? []
+            ];
+        }
+
+        echo json_encode([
+            'results' => $result,
+            'lots' => $allLots
+        ]);
     }
 
     public function ajax_mutasi_exp_select2()
@@ -5401,7 +5441,7 @@ class C_Ics extends CI_Controller
             $result[] = [
                 'id' => $row->exp_date,
                 'text' => $row->exp_date,
-                'qty_gudang' => (int) $row->qty_gudang
+                'qty_gudang' => (float) $row->qty_gudang
             ];
         }
 
@@ -5419,7 +5459,7 @@ class C_Ics extends CI_Controller
         $qty = $this->M_Ics->get_mutasi_lot_qty($idGudang, $kodeSystem, $namaBarang, $noLot, $expDate);
         echo json_encode([
             'status' => true,
-            'qty_gudang' => (int) $qty
+            'qty_gudang' => (float) $qty
         ]);
     }
 

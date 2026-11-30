@@ -22,8 +22,47 @@ class M_Dashboard extends CI_Model
     }
 
     /**
-     * Cek apakah user yang login adalah Administrator sejati untuk mengelola hak akses
+     * Cek apakah user yang sedang login diizinkan mengakses Modul Pricelist Barang Terpadu
+     * (default hanya strict admin, atau jika allow_access = 1 pada tb_pricelist_view_config).
      */
+    public function has_pricelist_access($context = null)
+    {
+        if (!is_array($context)) {
+            $context = $this->current_user_context();
+        }
+        if ($this->is_strict_admin($context)) {
+            return true;
+        }
+        if (!isset($this->db) || !$this->db->table_exists('tb_pricelist_view_config')) {
+            return false;
+        }
+
+        $username = strtolower(trim((string)($context['username'] ?? '')));
+        $userId = (string)($context['id'] ?? '');
+        $jobdesk = strtoupper(trim((string)($context['jobdesk'] ?? '')));
+
+        $row = null;
+        if ($username !== '') {
+            $row = $this->db->where('target_type', 'USER')
+                ->where_in('target_value', array_filter([$username, $userId]))
+                ->get('tb_pricelist_view_config')
+                ->row_array();
+        }
+        if (!$row && $jobdesk !== '') {
+            $row = $this->db->where('target_type', 'ROLE')
+                ->where('UPPER(target_value)', $jobdesk)
+                ->get('tb_pricelist_view_config')
+                ->row_array();
+        }
+        if (!$row) {
+            $row = $this->db->where('target_type', 'GLOBAL')
+                ->where('target_value', 'DEFAULT')
+                ->get('tb_pricelist_view_config')
+                ->row_array();
+        }
+
+        return !empty($row) && (int)($row['allow_access'] ?? 0) === 1;
+    }
     public function is_strict_admin($context = null)
     {
         if (!is_array($context)) {
@@ -84,6 +123,7 @@ class M_Dashboard extends CI_Model
                     $this->menu('Sales Report', 'sales_report', 'fas fa-chart-bar', 'purple', 'Pantau laporan sales counter dan aktivitas penjualan.', 'sales_report'),
                     $this->menu('Stock Gudang', 'stock', 'fas fa-box-open', 'teal', 'Cek stock gudang yang dipakai kanal sales.', 'stok_online'),
                     $this->menu('Pengajuan OD', 'sales/C_PengajuanOD', 'fas fa-calendar-alt', 'red', 'Kelola pengajuan overdue (OD) untuk tempo faktur.', 'pengajuan_od'),
+                    $this->menu('Pricelist Barang', 'pricelist', 'fas fa-tags', 'blue', 'Modul Pricelist Barang Terpadu (Utama, Mulsa, Produk ABC, & HPP LPB).', 'pricelist_barang'),
                 ),
             ),
             'hrd' => array(
@@ -548,6 +588,11 @@ class M_Dashboard extends CI_Model
                 'uri_prefixes' => array('master_barang', 'purchase/listbarang'),
                 'controller_prefixes' => array('keuangan/c_keuangan/master_barang'),
             ),
+            'pricelist_barang' => array(
+                'title' => 'Pricelist Barang',
+                'uri_prefixes' => array('pricelist'),
+                'controller_prefixes' => array('c_pricelist/'),
+            ),
             'jurnal' => array(
                 'title' => 'Jurnal',
                 'uri_prefixes' => array('jurnal', 'keuangan/jurnal', 'accounting', 'keuangan/accounting', 'accounting-test', 'keuangan/accounting-test', 'keuangan/report_jurnal'),
@@ -924,6 +969,15 @@ class M_Dashboard extends CI_Model
                 $route = (string)($menu['route'] ?? '');
                 $menuKey = (string)($menu['menu_key'] ?? '');
 
+                // Proteksi khusus Modul Pricelist Barang Terpadu (default hanya strict admin kecuali diizinkan di tb_pricelist_view_config)
+                if ($menuKey === 'pricelist_barang' || $route === 'pricelist') {
+                    if ($this->has_pricelist_access($context)) {
+                        $menu['is_locked'] = false;
+                        $filteredMenus[] = $menu;
+                    }
+                    continue;
+                }
+
                 // Admin selalu mendapat akses terbuka untuk seluruh menu
                 if ($isAdmin) {
                     $menu['is_locked'] = false;
@@ -1081,6 +1135,9 @@ class M_Dashboard extends CI_Model
             $this->menu('Semua Transaksi', 'admin/transaksi', 'fas fa-exchange-alt', 'teal', 'Kelola, audit, unpost, edit, dan sinkronisasi seluruh transaksi & jurnal akuntansi.', 'faktur_penjualan'),
             $this->menu('User Management', 'master/user-management', 'fas fa-users-cog', 'dark', 'Kelola akun, akses level & matrix permission, status user, reset password, akses menu dashboard, fasilitas per user, dan menu departemen.', 'user_management'),
         );
+        if ($this->is_strict_admin()) {
+            $adminMenus[] = $this->menu('Pricelist Barang', 'pricelist', 'fas fa-tags', 'blue', 'Kelola pricelist barang terintegrasi Excel & Master Barang ERP, kalkulasi HPP/margin Grade A/B/C, dan rekonsiliasi data.', 'pricelist_barang');
+        }
 
         // Pastikan master/akses-level, master/jobdesk, dan master/menu tidak muncul di dashboard karena sudah terintegrasi di User Management
         $seenRoutes['master/akses-level'] = true;

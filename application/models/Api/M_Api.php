@@ -72,7 +72,7 @@ class M_Api extends CI_Model
         return json_last_error() === JSON_ERROR_NONE ? $decoded : null;
     }
 
-    public function sync_pre_po_from_remote($url)
+    public function sync_pre_po_from_remote($url, $skipUnchanged = false)
     {
         $fetched = $this->fetch_remote_json($url);
 
@@ -83,6 +83,10 @@ class M_Api extends CI_Model
                 'http_code' => (int) ($fetched['http_code'] ?: 500),
                 'skipped'   => 0
             ];
+        }
+
+        if (isset($fetched['data']['status']) && $fetched['data']['status'] === false) {
+            return ['status' => false, 'message' => $fetched['data']['message'] ?? 'API sumber gagal', 'http_code' => 502, 'skipped' => 0];
         }
 
         $rows = $this->unwrap_api_rows($fetched['data']);
@@ -96,12 +100,43 @@ class M_Api extends CI_Model
             ];
         }
 
+        $lastSync = $this->get_last_sync_info();
+        if ($skipUnchanged && ($lastSync['source_url'] ?? '') === $url
+            && ($lastSync['payload_hash'] ?? '') === hash('sha256', json_encode($rows))) {
+            return ['status' => true, 'message' => 'Data PO sudah terbaru', 'inserted' => 0,
+                'updated' => 0, 'skipped' => count($rows), 'total_fetched' => count($rows),
+                'sync_time' => $lastSync['sync_time'], 'http_code' => 200];
+        }
         $result = $this->sync_pre_po_payload($rows, $url);
 
         return $result;
     }
 
     public function sync_pre_po_payload(array $rows, $sourceUrl = '')
+    {
+        // Kunci database mencegah impor ganda dari beberapa pembukaan modul bersamaan.
+        $lockName = 'ics_po_sync_' . sha1($this->db->database);
+        $lock = $this->db->query('SELECT GET_LOCK(?, 0) AS acquired', [$lockName])->row_array();
+        if (empty($lock['acquired'])) {
+            return ['status' => false, 'message' => 'Sinkronisasi PO sedang berjalan. Muat ulang setelah selesai.', 'http_code' => 409, 'skipped' => 0];
+        }
+        try {
+            return $this->perform_pre_po_sync($rows, $sourceUrl);
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            throw $e;
+        } finally {
+            $this->db->query('SELECT RELEASE_LOCK(?)', [$lockName]);
+        }
+    }
+
+    public function sync_configured_pre_po($skipUnchanged = false)
+    {
+        $this->config->load('po_integration');
+        return $this->sync_pre_po_from_remote($this->config->item('po_source_url'), $skipUnchanged);
+    }
+
+    protected function perform_pre_po_sync(array $rows, $sourceUrl = '')
     {
         $this->ensure_pre_po_discount_history_table();
         $this->ensure_pre_po_invoice_adjustment_table();
@@ -243,6 +278,11 @@ class M_Api extends CI_Model
             ];
         }
 
+        $nativeSync = $this->import_native_purchase_orders($rows);
+        if (!$nativeSync['status'] || $this->db->trans_status() === false) {
+            $this->db->trans_rollback();
+            return ['status' => false, 'message' => 'Impor struktur PO ERP gagal', 'http_code' => 500, 'skipped' => $skipped];
+        }
         $this->db->trans_commit();
 
         $syncTime = date('Y-m-d H:i:s');
@@ -256,6 +296,8 @@ class M_Api extends CI_Model
             'invoice_adjustment_rows' => (int) $invoiceAdjustmentSync['rows'],
             'total_fetched' => count($rows)
         ];
+        $syncInfo['native_po_inserted'] = $nativeSync['inserted'];
+        $syncInfo['payload_hash'] = hash('sha256', json_encode($rows));
         $this->save_last_sync_info($syncInfo);
 
         return [
@@ -272,13 +314,86 @@ class M_Api extends CI_Model
         ];
     }
 
+    protected function import_native_purchase_orders(array $rows)
+    {
+        $groups = [];
+        $productFields = array_flip($this->db->list_fields('tbpo_barang'));
+        $productCodes = array_fill_keys(array_column($this->db->select('kode_barang')->get('tbpo_barang')->result_array(), 'kode_barang'), true);
+        foreach ($rows as $row) {
+            if (!is_array($row) || empty($row['po_header']) || empty($row['po_detail'])) {
+                continue;
+            }
+            $header = $row['po_header'];
+            $detail = $row['po_detail'];
+            $code = trim((string) ($header['kd_po'] ?? ''));
+            if (($header['status'] ?? '') !== 'DONE' || $code === ''
+                || ($detail['kd_po'] ?? '') !== $code || empty($detail['kd_barang'])) {
+                throw new RuntimeException('Identitas header/detail PO sumber tidak sesuai.');
+            }
+            // Lengkapi barang yang belum ada agar join LPB dapat menemukan master.
+            if (!isset($productCodes[$detail['kd_barang']]) && !empty($row['po_barang'])) {
+                $product = array_intersect_key($row['po_barang'], $productFields);
+                if (($product['kode_barang'] ?? '') !== $detail['kd_barang']) {
+                    throw new RuntimeException('Kode master barang sumber berbeda dengan detail PO.');
+                }
+                unset($product['id_barang'], $product['id_suplier'], $product['create_at'], $product['update_at']);
+                if (!$this->db->insert('tbpo_barang', $product)) {
+                    return ['status' => false, 'inserted' => 0];
+                }
+                $productCodes[$detail['kd_barang']] = true;
+            }
+            $groups[$code]['header'] = $header;
+            $groups[$code]['supplier_name'] = $row['nama_suplier'] ?? $header['kd_suplier'];
+            // ID sumber hanya dipakai untuk membedakan baris; ID ERP dibuat sendiri.
+            $groups[$code]['details'][(string) $detail['id_det_po']] = $detail;
+        }
+
+        $inserted = 0;
+        $headerFields = array_flip($this->db->list_fields('tbpo_po'));
+        $detailFields = array_flip($this->db->list_fields('tbpo_detail_po'));
+        // Baca identitas sekaligus agar satu PO baru tidak memicu ribuan query pemeriksaan.
+        $existingCodes = array_fill_keys(array_column($this->db->select('kd_po')->get('tbpo_po')->result_array(), 'kd_po'), true);
+        foreach ($groups as $code => $group) {
+            // PO lokal bisa sudah mengalami penerimaan atau revisi; jangan ditimpa.
+            if (isset($existingCodes[$code])) {
+                continue;
+            }
+            $header = array_intersect_key($group['header'], $headerFields);
+            unset($header['id_po'], $header['create_at']);
+            if (!$this->db->insert('tbpo_po', $header)) {
+                return ['status' => false, 'inserted' => $inserted];
+            }
+            foreach ($group['details'] as $detail) {
+                $detail = array_intersect_key($detail, $detailFields);
+                unset($detail['id_det_po'], $detail['create_at']);
+                // Referensi diskon sumber tidak menunjuk ID lokal ERP.
+                unset($detail['id_diskon_merk']);
+                if (!$this->db->insert('tbpo_detail_po', $detail)) {
+                    return ['status' => false, 'inserted' => $inserted];
+                }
+            }
+            if ($this->db->where('kd_suplier', $header['kd_suplier'])->count_all_results('tbpo_suplier') === 0) {
+                if (!$this->db->insert('tbpo_suplier', [
+                    'kd_suplier' => $header['kd_suplier'],
+                    'nama_suplier' => $group['supplier_name'],
+                ])) {
+                    return ['status' => false, 'inserted' => $inserted];
+                }
+            }
+            $inserted++;
+        }
+        return ['status' => true, 'inserted' => $inserted];
+    }
+
     protected function fetch_remote_json($url)
     {
+        $this->config->load('po_integration');
+        $timeout = max(1, (int) $this->config->item('po_api_timeout'));
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 120);
-            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 15);
+            curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, min(5, $timeout));
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
             curl_setopt($ch, CURLOPT_HTTPHEADER, ['Accept: application/json']);
 
@@ -298,7 +413,7 @@ class M_Api extends CI_Model
             $context = stream_context_create([
                 'http' => [
                     'method'  => 'GET',
-                    'timeout' => 120,
+                    'timeout' => $timeout,
                     'header'  => "Accept: application/json\r\n"
                 ]
             ]);
@@ -381,12 +496,12 @@ class M_Api extends CI_Model
             return null;
         }
 
-        $qty = (int) $this->sanitize_numeric($this->pick_value($row, ['qty', 'jumlah']));
-        $hargaSatuan = (int) $this->sanitize_numeric($this->pick_value($row, ['hrg_satuan', 'harga_satuan']));
+        $qty = $this->sanitize_decimal($this->pick_value($row, ['qty', 'jumlah']));
+        $hargaSatuan = $this->sanitize_decimal($this->pick_value($row, ['hrg_satuan', 'harga_satuan']));
         $hargaTotalValue = $this->pick_value($row, ['hrg_total', 'harga_total']);
         $hargaTotal = $hargaTotalValue === null || $hargaTotalValue === ''
             ? ($qty * $hargaSatuan)
-            : (int) $this->sanitize_numeric($hargaTotalValue);
+            : $this->sanitize_decimal($hargaTotalValue);
         $status = (int) $this->sanitize_numeric($this->pick_value($row, ['status']));
 
         if ($status !== 2) {
@@ -620,7 +735,8 @@ class M_Api extends CI_Model
             return ['status' => true, 'rows' => 0];
         }
 
-        foreach (array_chunk($rows, 500) as $chunk) {
+        // Payload audit dapat panjang; jaga paket tetap kecil pada konfigurasi XAMPP.
+        foreach (array_chunk($rows, 20) as $chunk) {
             $values = [];
             foreach ($chunk as $row) {
                 $values[] = $this->db->escape($row['no_po']) . ',' .
@@ -716,25 +832,23 @@ class M_Api extends CI_Model
     protected function get_existing_pre_po_map(array $dedupedRows)
     {
         $kdPoList = [];
-        $kdBarangList = [];
 
         foreach ($dedupedRows as $row) {
             $kdPoList[] = $row['kd_po'];
-            $kdBarangList[] = $row['kd_barang'];
         }
 
-        $existingRows = $this->db
-            ->select('id_pre_po, no_po, kd_po, tgl_transaksi, kd_suplier, kd_barang, satuan, qty, hrg_satuan, harga_total, status')
-            ->from($this->prePoTable)
-            ->where_in('kd_po', array_values(array_unique($kdPoList)))
-            ->where_in('kd_barang', array_values(array_unique($kdBarangList)))
-            ->get()
-            ->result_array();
-
         $map = [];
-        foreach ($existingRows as $existing) {
-            $key = $this->build_pre_po_key($existing);
-            $map[$key] = $existing;
+        // Batasi daftar IN agar parser query CI3 tidak melewati batas regex PCRE.
+        foreach (array_chunk(array_values(array_unique($kdPoList)), 300) as $codes) {
+            $existingRows = $this->db
+                ->select('id_pre_po, no_po, kd_po, tgl_transaksi, kd_suplier, kd_barang, satuan, qty, hrg_satuan, harga_total, status')
+                ->from($this->prePoTable)
+                ->where_in('kd_po', $codes)
+                ->get()->result_array();
+            foreach ($existingRows as $existing) {
+                $key = $this->build_pre_po_key($existing);
+                $map[$key] = $existing;
+            }
         }
 
         return $map;
@@ -756,6 +870,12 @@ class M_Api extends CI_Model
         ];
 
         foreach ($fields as $field) {
+            if (in_array($field, ['qty', 'hrg_satuan', 'harga_total'], true)) {
+                if (round((float) $existing[$field], 4) !== round((float) $incoming[$field], 4)) {
+                    return true;
+                }
+                continue;
+            }
             $existingValue = isset($existing[$field]) ? (string) $existing[$field] : '';
             $incomingValue = isset($incoming[$field]) ? (string) $incoming[$field] : '';
 
@@ -796,9 +916,9 @@ class M_Api extends CI_Model
             trim((string) ($row['kd_po'] ?? '')),
             trim((string) ($row['kd_barang'] ?? '')),
             trim((string) ($row['satuan'] ?? '')),
-            (string) ((int) ($row['qty'] ?? 0)),
-            (string) ((int) ($row['hrg_satuan'] ?? 0)),
-            (string) ((int) ($row['harga_total'] ?? 0))
+            number_format((float) ($row['qty'] ?? 0), 4, '.', ''),
+            number_format((float) ($row['hrg_satuan'] ?? 0), 4, '.', ''),
+            number_format((float) ($row['harga_total'] ?? 0), 4, '.', '')
         ]);
     }
 

@@ -323,7 +323,9 @@
     <script>
         $(function() {
             const idGudang = '<?= (int) $gudang_asal ?>';
-            const inputUrl = '<?= base_url("ics/mutasi_barang/input") ?>?tujuangdg=<?= (int) $gudang_tujuan ?>';
+            const idGudangTujuan = '<?= (int) $gudang_tujuan ?>';
+            const inputUrl = '<?= base_url("ics/mutasi_barang/input") ?>?fromgdg=' + idGudang + '&tujuangdg=' + idGudangTujuan;
+            const stateStorageKey = 'karisma_mutasi_list_state_' + idGudang;
             const urls = {
                 listBarang: '<?= base_url("ics/ajax_list_barang_mutasi_gudang") ?>',
                 lotSelect: '<?= base_url("ics/ajax_mutasi_lot_select2") ?>',
@@ -335,8 +337,32 @@
             let page = 1;
             let totalPages = 1;
             let searchTimer = null;
+            let listXhr = null;
+            let lotPreloadXhr = null;
             let selectedBarang = null;
             let lastQtyAlertAt = 0;
+            let cachedLotResults = [];
+            let cachedExpByLot = {};
+            let isSyncingLotSelect = false;
+
+            function loadViewState() {
+                try {
+                    const raw = sessionStorage.getItem(stateStorageKey);
+                    return raw ? JSON.parse(raw) : null;
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            function saveViewState() {
+                try {
+                    sessionStorage.setItem(stateStorageKey, JSON.stringify({
+                        term: $('#searchBarangMutasi').val() || '',
+                        page: page,
+                        selectedKode: selectedBarang ? (selectedBarang.kodeSystem || selectedBarang.kode || '') : ''
+                    }));
+                } catch (e) {}
+            }
 
             function esc(value) {
                 return $('<div>').text(value == null ? '' : value).html();
@@ -405,12 +431,20 @@
 
             function renderRows(rows) {
                 let html = '';
+                const saved = loadViewState();
+                const selectedKode = selectedBarang
+                    ? (selectedBarang.kodeSystem || selectedBarang.kode || '')
+                    : (saved && saved.selectedKode ? saved.selectedKode : '');
+
                 if (!rows.length) {
                     html = '<tr><td colspan="3" class="text-center">Data tidak ditemukan</td></tr>';
                 } else {
                     rows.forEach(function(row) {
+                        const rowKode = row.kode_barang_system || row.kd_barang || '';
+                        const isSelected = selectedKode && String(selectedKode) === String(rowKode);
                         html += `
                             <tr data-row="barang"
+                                class="${isSelected ? 'is-selected' : ''}"
                                 data-kode="${esc(row.kd_barang || '')}"
                                 data-kode-system="${esc(row.kode_barang_system || '')}"
                                 data-nama="${esc(row.nama_barang || '')}"
@@ -427,8 +461,11 @@
 
             function loadBarang(nextPage) {
                 page = Math.max(1, nextPage || 1);
+                if (listXhr && listXhr.readyState !== 4) {
+                    listXhr.abort();
+                }
                 $('#tableBarangMutasi tbody').html('<tr><td colspan="3" class="text-center">Memuat data...</td></tr>');
-                $.getJSON(urls.listBarang, {
+                listXhr = $.getJSON(urls.listBarang, {
                     id_gudang: idGudang,
                     term: $('#searchBarangMutasi').val(),
                     page: page,
@@ -438,11 +475,15 @@
                     const pagination = res.pagination || {};
                     page = Number(pagination.page || page);
                     totalPages = Number(pagination.total_pages || 1);
+                    saveViewState();
                     renderRows(data);
                     $('#barangPageInfo').text('Halaman ' + page + ' / ' + totalPages + ' (' + Number(pagination.total_rows || data.length) + ' barang)');
                     $('#btnBarangPrev').prop('disabled', page <= 1);
                     $('#btnBarangNext').prop('disabled', page >= totalPages);
-                }).fail(function() {
+                }).fail(function(jqXHR, textStatus) {
+                    if (textStatus === 'abort') {
+                        return;
+                    }
                     notify('error', 'Gagal memuat data persediaan', 'Server tidak merespons.');
                 });
             }
@@ -455,10 +496,76 @@
                 };
             }
 
+            function cacheLotResponse(res) {
+                const results = (res && res.results) ? res.results : [];
+                cachedLotResults = results;
+                results.forEach(function(item) {
+                    if (item && item.id && Array.isArray(item.exp_options)) {
+                        cachedExpByLot[String(item.id)] = item.exp_options;
+                    }
+                });
+            }
+
+            function setSelect2Option(selector, id, text) {
+                const $el = $(selector);
+                isSyncingLotSelect = true;
+                $el.empty();
+                if (id !== null && id !== undefined && String(id) !== '') {
+                    $el.append(new Option(text || id, id, true, true));
+                }
+                $el.trigger('change.select2');
+                isSyncingLotSelect = false;
+            }
+
+            function applySelectedLotToExpired(noLot, autoSelectSingleExp) {
+                const lotKey = String(noLot || '');
+                if (!lotKey) {
+                    setSelect2Option('#expiredSelect', '', '');
+                    $('#qtyStock').val('0');
+                    return;
+                }
+
+                const expOptions = cachedExpByLot[lotKey] || [];
+                isSyncingLotSelect = true;
+                const $exp = $('#expiredSelect');
+                $exp.empty();
+
+                if (expOptions.length === 1 && autoSelectSingleExp !== false) {
+                    const only = expOptions[0];
+                    $exp.append(new Option(only.text || only.id, only.id, true, true));
+                    $exp.trigger('change.select2');
+                    isSyncingLotSelect = false;
+                    const stock = qtyNumber(only.qty_gudang || 0);
+                    $('#qtyStock').val(formatQty(stock));
+                    return;
+                }
+
+                $exp.val(null).trigger('change.select2');
+                isSyncingLotSelect = false;
+                $('#qtyStock').val('0');
+            }
+
+            function preloadItemLots() {
+                cachedLotResults = [];
+                cachedExpByLot = {};
+                if (lotPreloadXhr && lotPreloadXhr.readyState !== 4) {
+                    lotPreloadXhr.abort();
+                }
+
+                lotPreloadXhr = $.getJSON(urls.lotSelect, currentItemParams(), function(res) {
+                    cacheLotResponse(res);
+                    if (cachedLotResults.length === 1 && !$('#noLotSelect').val()) {
+                        const firstLot = cachedLotResults[0];
+                        setSelect2Option('#noLotSelect', firstLot.id, firstLot.text || firstLot.id);
+                        applySelectedLotToExpired(firstLot.id, true);
+                    }
+                });
+            }
+
             function resetLotFields() {
-                $('#noLotSelect').val(null).trigger('change');
-                $('#expiredSelect').val(null).trigger('change');
-                $('#qtyStock').val('');
+                setSelect2Option('#noLotSelect', '', '');
+                setSelect2Option('#expiredSelect', '', '');
+                $('#qtyStock').val('0');
             }
 
             function openInputModal(row) {
@@ -469,6 +576,7 @@
                     satuan: row.data('satuan'),
                     qty: row.data('qty')
                 };
+                saveViewState();
 
                 $('#kodeBarang').val(selectedBarang.kode || '');
                 $('#kodeBarangSystem').val(selectedBarang.kodeSystem || '');
@@ -478,8 +586,8 @@
                 $('#kodeBarangLabel').text(selectedBarang.kode || selectedBarang.kodeSystem || '-');
                 $('#qtyDiminta').val(1);
                 resetLotFields();
+                preloadItemLots();
                 $('#modalInputBarangMutasi').modal('show');
-                toast('info', 'Lengkapi lot untuk barang terpilih');
             }
 
             $('#noLotSelect').select2({
@@ -490,11 +598,17 @@
                 ajax: {
                     url: urls.lotSelect,
                     dataType: 'json',
-                    delay: 250,
+                    delay: 120,
                     data: function(params) {
                         return Object.assign(currentItemParams(), {
                             term: params.term || ''
                         });
+                    },
+                    processResults: function(data) {
+                        cacheLotResponse(data);
+                        return {
+                            results: (data && data.results) ? data.results : []
+                        };
                     }
                 }
             });
@@ -507,22 +621,58 @@
                 ajax: {
                     url: urls.expSelect,
                     dataType: 'json',
-                    delay: 250,
+                    delay: 120,
+                    transport: function(params, success, failure) {
+                        const noLot = String($('#noLotSelect').val() || '');
+                        const term = String((params.data && params.data.term) || '').toLowerCase();
+                        if (noLot && Array.isArray(cachedExpByLot[noLot])) {
+                            const filtered = cachedExpByLot[noLot].filter(function(item) {
+                                return !term || String(item.text || item.id).toLowerCase().indexOf(term) !== -1;
+                            });
+                            success({ results: filtered });
+                            return { abort: function() {} };
+                        }
+                        const $request = $.ajax(params);
+                        $request.then(success);
+                        $request.fail(failure);
+                        return $request;
+                    },
                     data: function(params) {
                         return Object.assign(currentItemParams(), {
                             no_lot: $('#noLotSelect').val() || '',
                             term: params.term || ''
                         });
+                    },
+                    processResults: function(data) {
+                        const noLot = String($('#noLotSelect').val() || '');
+                        const results = (data && data.results) ? data.results : [];
+                        if (noLot && results.length && !cachedExpByLot[noLot]) {
+                            cachedExpByLot[noLot] = results;
+                        }
+                        return { results: results };
                     }
                 }
             });
 
             function loadQtyStock() {
-                const noLot = $('#noLotSelect').val();
-                const expDate = $('#expiredSelect').val();
-                $('#qtyStock').val('');
+                if (isSyncingLotSelect) {
+                    return;
+                }
+                const noLot = String($('#noLotSelect').val() || '');
+                const expDate = String($('#expiredSelect').val() || '');
+                $('#qtyStock').val('0');
                 if (!noLot || !expDate) {
                     return;
+                }
+
+                // Cek dari cache terlebih dahulu agar qty stock langsung muncul tanpa request tambahan
+                const cachedExps = cachedExpByLot[noLot] || [];
+                for (let i = 0; i < cachedExps.length; i++) {
+                    if (String(cachedExps[i].id) === expDate && cachedExps[i].qty_gudang !== undefined) {
+                        const stock = qtyNumber(cachedExps[i].qty_gudang || 0);
+                        $('#qtyStock').val(formatQty(stock));
+                        return;
+                    }
                 }
 
                 $.getJSON(urls.lotQty, Object.assign(currentItemParams(), {
@@ -531,23 +681,17 @@
                 }), function(res) {
                     const stock = qtyNumber(res.qty_gudang || 0);
                     $('#qtyStock').val(formatQty(stock));
-                    toast(stock > 0 ? 'success' : 'warning', 'Qty stock: ' + formatQty(stock));
                 }).fail(function() {
                     notify('error', 'Gagal memuat qty stock', 'Server tidak merespons.');
                 });
             }
 
             $('#noLotSelect').on('change', function() {
-                $('#expiredSelect').val(null).trigger('change');
-                $('#qtyStock').val('');
-            });
-
-            $('#noLotSelect').on('select2:select', function(e) {
-                toast('info', 'No Lot dipilih: ' + (e.params.data.text || e.params.data.id));
-            });
-
-            $('#expiredSelect').on('select2:select', function(e) {
-                toast('info', 'Expired Date dipilih: ' + (e.params.data.text || e.params.data.id));
+                if (isSyncingLotSelect) {
+                    return;
+                }
+                const noLot = $(this).val();
+                applySelectedLotToExpired(noLot, true);
             });
 
             $('#expiredSelect').on('change', loadQtyStock);
@@ -634,6 +778,14 @@
             $('#tableBarangMutasi').on('click', 'tr[data-row="barang"]', function() {
                 $('#tableBarangMutasi tbody tr').removeClass('is-selected');
                 $(this).addClass('is-selected');
+                selectedBarang = {
+                    kode: $(this).data('kode'),
+                    kodeSystem: $(this).data('kode-system'),
+                    nama: $(this).data('nama'),
+                    satuan: $(this).data('satuan'),
+                    qty: $(this).data('qty')
+                };
+                saveViewState();
             });
 
             $('#tableBarangMutasi').on('dblclick', 'tr[data-row="barang"]', function() {
@@ -641,6 +793,14 @@
                 openInputModal($(this));
             });
 
-            loadBarang(1);
+            const initialSaved = loadViewState();
+            if (initialSaved) {
+                if (initialSaved.term) {
+                    $('#searchBarangMutasi').val(initialSaved.term);
+                }
+                loadBarang(Number(initialSaved.page || 1));
+            } else {
+                loadBarang(1);
+            }
         });
     </script>

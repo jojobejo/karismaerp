@@ -261,6 +261,9 @@ $formatDate = function ($dateStr) {
                         </div>
                     <?php endif; ?>
 
+                    <?php if (!empty($po_sync_error)) : ?>
+                        <div class="alert alert-warning" role="alert"><?= htmlspecialchars($po_sync_error, ENT_QUOTES, 'UTF-8') ?></div>
+                    <?php endif; ?>
                     <div class="card">
                         <div class="card-header bg-primary text-white">
                             <h3 class="card-title">
