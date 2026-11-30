@@ -694,10 +694,11 @@
     max-height: 62vh;
 }
 #modal-customer .modal-dialog {
-    max-width: min(1120px, calc(100vw - 1.5rem));
+    max-width: min(1480px, 96vw);
+    width: 96vw;
 }
 #modal-customer .customer-table-shell {
-    max-height: 60vh;
+    max-height: 68vh;
 }
 #tbl-stock-pick,
 #tbl-customer-pick {
@@ -710,8 +711,9 @@
     width: 100%;
 }
 #tbl-customer-pick {
-    min-width: 960px;
+    min-width: 1240px;
     width: 100%;
+    font-size: 13px;
 }
 #tbl-stock-pick .col-stock-fokus { width: 95px; }
 #tbl-stock-pick .col-stock-tempo { width: 80px; }
@@ -763,7 +765,8 @@
     padding: 10px;
 }
 #tbl-customer-pick tbody td {
-    padding: 11px 10px;
+    padding: 10px 12px;
+    line-height: 1.35;
 }
 #tbl-stock-pick tbody td:first-child,
 #tbl-customer-pick tbody td:first-child {
@@ -809,7 +812,8 @@
     border-radius: 999px;
     font-size: 12px;
     font-weight: 700;
-    padding: 4px 9px;
+    padding: 4px 10px;
+    white-space: nowrap;
 }
 #tbl-stock-pick .stock-exp-badge.ok {
     background: #dcfce7;

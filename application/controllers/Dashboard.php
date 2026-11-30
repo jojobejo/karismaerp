@@ -64,4 +64,39 @@ class Dashboard extends CI_Controller
         $this->load->view('content/dashboard/index.php', $data);
         $this->load->view('partial/main/footer.php');
     }
+
+    /**
+     * Redirect SSO ke halaman dashboard/pengajuan aplikasi Laravel Plafon sesuai role user ERP.
+     */
+    public function plafon_sso()
+    {
+        $this->load->config('plafon_api');
+        $base_url = rtrim((string)$this->config->item('plafon_api_base_url'), '/');
+        $secret   = (string)$this->config->item('plafon_sso_secret');
+
+        if ($base_url === '' || $secret === '') {
+            $this->session->set_flashdata('error', 'Konfigurasi SSO aplikasi Plafon belum lengkap.');
+            redirect('dashboard');
+            return;
+        }
+
+        $context      = $this->M_Dashboard->current_user_context();
+        $erp_username = trim((string)($context['username'] ?? $this->session->userdata('username')));
+        $erp_name     = trim((string)($context['nama'] ?? $this->session->userdata('nama')));
+        $erp_jobdesk  = strtoupper(trim((string)($context['jobdesk'] ?? $this->session->userdata('jobdesk'))));
+        $ts           = time();
+
+        $payload = $erp_username . '|' . $erp_name . '|' . $erp_jobdesk . '|' . $ts;
+        $sig     = hash_hmac('sha256', $payload, $secret);
+
+        $query = http_build_query([
+            'erp_username' => $erp_username,
+            'erp_name'     => $erp_name,
+            'erp_jobdesk'  => $erp_jobdesk,
+            'ts'           => $ts,
+            'sig'          => $sig,
+        ]);
+
+        redirect($base_url . '/sso/dashboard?' . $query);
+    }
 }

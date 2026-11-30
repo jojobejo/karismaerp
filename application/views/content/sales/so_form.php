@@ -249,6 +249,18 @@ input[type=number] {
                                                 <i class="fas fa-exclamation-triangle mr-1"></i>
                                                 <strong>Plafon customer 1.000:</strong> Hanya <strong>Cash</strong> atau <strong>Transfer</strong> yang diizinkan.
                                             </div>
+                                            <div id="plafon-insufficient-alert" class="alert alert-danger py-2 px-3 mt-2 mb-0 small" style="display:none;">
+                                                <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 8px;">
+                                                    <div>
+                                                        <i class="fas fa-exclamation-circle mr-1"></i>
+                                                        <strong>Plafon customer tidak cukup!</strong>
+                                                        <span id="plafon-insufficient-detail">Total SO melebihi sisa plafon customer, silakan ajukan Open Plafon Sementara.</span>
+                                                    </div>
+                                                    <a href="#" id="btn-open-plafon-sso" target="_blank" class="btn btn-warning btn-sm font-weight-bold">
+                                                        <i class="fas fa-unlock-alt mr-1"></i> Open Plafon Sementara
+                                                    </a>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
 
@@ -498,12 +510,12 @@ input[type=number] {
                         <thead>
                             <tr>
                                 <th style="width:20%">Customer</th>
-                                <th style="width:12%">Nama Kios</th>
+                                <th style="width:15%">Nama Kios</th>
                                 <th style="width:10%">Regional</th>
-                                <th style="width:20%">Alamat</th>
-                                <th style="width:8%">KD Rute</th>
-                                <th style="width:15%">Plafon</th>
-                                <th style="width:15%">Status Piutang</th>
+                                <th style="width:24%">Alamat</th>
+                                <th style="width:7%">KD Rute</th>
+                                <th style="width:12%">Plafon</th>
+                                <th style="width:12%">Status Piutang</th>
                             </tr>
                         </thead>
                         <tbody id="customer-body"></tbody>
@@ -1747,9 +1759,38 @@ document.getElementById('form-so').addEventListener('submit', function(e){
     // Pembayaran Cash dapat dilakukan oleh semua customer berapapun jumlah transaksinya tanpa memperdulikan plafon
     if (cp !== 'cash' && custPlafon !== null && custPlafon !== 1000 && grandTotal > custPlafon) {
         e.preventDefault();
-        salesToast('error', 'Grand total SO (Rp ' + Math.round(grandTotal).toLocaleString('id-ID') + ') melebihi plafon customer (Rp ' + Math.round(custPlafon).toLocaleString('id-ID') + ').');
+        var kdCust = (document.getElementById('customer_id').value || '').trim();
+        var ssoUrl = BASE_URL + 'sales_order/open_plafon_sso?kd_customer=' + encodeURIComponent(kdCust);
+        var alertEl = document.getElementById('plafon-insufficient-alert');
+        var detailEl = document.getElementById('plafon-insufficient-detail');
+        var btnSso = document.getElementById('btn-open-plafon-sso');
+
+        if (detailEl) {
+            detailEl.textContent = 'Grand total SO (Rp ' + Math.round(grandTotal).toLocaleString('id-ID') + ') melebihi plafon customer (Rp ' + Math.round(custPlafon).toLocaleString('id-ID') + '). Harus Open Plafon Sementara.';
+        }
+        if (btnSso) {
+            btnSso.href = ssoUrl;
+        }
+        if (alertEl) {
+            alertEl.style.display = '';
+            alertEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        salesConfirm({
+            title: 'Plafon Customer Tidak Cukup',
+            text: 'Grand total SO (Rp ' + Math.round(grandTotal).toLocaleString('id-ID') + ') melebihi plafon customer (Rp ' + Math.round(custPlafon).toLocaleString('id-ID') + '). Lanjutkan pengajuan Open Plafon Sementara?',
+            icon: 'warning',
+            confirmText: 'Open Plafon Sementara',
+            cancelText: 'Tutup'
+        }).then(function(ok) {
+            if (ok && kdCust !== '') {
+                window.open(ssoUrl, '_blank');
+            }
+        });
         return;
     }
+    var alertElOk = document.getElementById('plafon-insufficient-alert');
+    if (alertElOk) alertElOk.style.display = 'none';
     var rows=document.querySelectorAll('#item-body tr');
     if (!rows.length) { e.preventDefault(); salesToast('warning', 'Minimal 1 item barang harus ditambahkan.'); return; }
     var errs=[];

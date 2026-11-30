@@ -124,6 +124,7 @@ class M_Dashboard extends CI_Model
                     $this->menu('Stock Gudang', 'stock', 'fas fa-box-open', 'teal', 'Cek stock gudang yang dipakai kanal sales.', 'stok_online'),
                     $this->menu('Pengajuan OD', 'sales/C_PengajuanOD', 'fas fa-calendar-alt', 'red', 'Kelola pengajuan overdue (OD) untuk tempo faktur.', 'pengajuan_od'),
                     $this->menu('Pricelist Barang', 'pricelist', 'fas fa-tags', 'blue', 'Modul Pricelist Barang Terpadu (Utama, Mulsa, Produk ABC, & HPP LPB).', 'pricelist_barang'),
+                    $this->menu('Pengajuan Plafon', 'dashboard/plafon_sso', 'fas fa-credit-card', 'blue', 'Buka halaman pengajuan plafon customer.', 'pengajuan_plafon'),
                 ),
             ),
             'hrd' => array(
@@ -291,11 +292,16 @@ class M_Dashboard extends CI_Model
 
             $newMenus = array();
             $addedKeys = array();
+            $configuredKeys = array();
             foreach ($configuredBySection[$secKey] as $row) {
+                $rowKey = (string)($row['menu_key'] ?? '');
+                if ($rowKey !== '') {
+                    $configuredKeys[$rowKey] = true;
+                }
                 if ((int)($row['is_visible'] ?? 0) !== 1) {
                     continue;
                 }
-                $mKey = (string)($row['menu_key'] ?? '');
+                $mKey = $rowKey;
                 if ($mKey === '' || isset($addedKeys[$mKey])) {
                     continue;
                 }
@@ -306,6 +312,10 @@ class M_Dashboard extends CI_Model
                     $newMenus[] = $menuItem;
                     $addedKeys[$mKey] = true;
                 }
+            }
+
+            if ($secKey === 'keuangan_sales' && !isset($configuredKeys['pengajuan_plafon']) && isset($sectionMenuMap[$secKey]['pengajuan_plafon'])) {
+                $newMenus[] = $sectionMenuMap[$secKey]['pengajuan_plafon'];
             }
 
             $sections[$secKey]['menus'] = $newMenus;

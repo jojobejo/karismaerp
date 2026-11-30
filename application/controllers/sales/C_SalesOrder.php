@@ -406,6 +406,46 @@ class C_SalesOrder extends CI_Controller
         ], JSON_UNESCAPED_UNICODE);
     }
 
+    /**
+     * Redirect SSO ke halaman pengajuan Open Plafon di aplikasi Laravel Plafon tanpa login ulang.
+     */
+    public function open_plafon_sso()
+    {
+        $kd_customer = strtoupper(trim((string)($this->input->get('kd_customer', true) ?: $this->input->post('kd_customer', true))));
+        if ($kd_customer === '') {
+            $this->session->set_flashdata('error', 'Kode customer wajib dipilih untuk pengajuan Open Plafon.');
+            redirect('sales_order/create');
+            return;
+        }
+
+        $base_url = rtrim((string)$this->config->item('plafon_api_base_url'), '/');
+        $secret   = (string)$this->config->item('plafon_sso_secret');
+
+        if ($base_url === '' || $secret === '') {
+            $this->session->set_flashdata('error', 'Konfigurasi SSO aplikasi Plafon belum lengkap.');
+            redirect('sales_order/create');
+            return;
+        }
+
+        $user         = $this->_getCurrentUser();
+        $sales_name   = trim((string)($user['nm_karyawan'] ?? ''));
+        $erp_username = trim((string)($user['username'] ?? ''));
+        $ts           = time();
+
+        $payload = $kd_customer . '|' . $sales_name . '|' . $erp_username . '|' . $ts;
+        $sig     = hash_hmac('sha256', $payload, $secret);
+
+        $query = http_build_query([
+            'kode_customer' => $kd_customer,
+            'sales_name'    => $sales_name,
+            'erp_username'  => $erp_username,
+            'ts'            => $ts,
+            'sig'           => $sig,
+        ]);
+
+        redirect($base_url . '/sso/open-plafon?' . $query);
+    }
+
     public function ajax_customer_piutang()
     {
         if (ob_get_level()) ob_end_clean();
@@ -1862,9 +1902,11 @@ class C_SalesOrder extends CI_Controller
                 }
                 // Pembayaran Cash dapat dilakukan oleh semua customer berapapun jumlah transaksinya tanpa memperdulikan plafon
                 if ($cp !== 'cash' && $plafon !== null && (float)$plafon != 1000 && $grand_total > $plafon) {
+                    $sso_url = site_url('sales_order/open_plafon_sso?kd_customer=' . rawurlencode($customer['kd_customer']));
                     $this->session->set_flashdata(
                         'error',
-                        'Grand total SO (Rp ' . number_format($grand_total, 0, ',', '.') . ') melebihi plafon customer (Rp ' . number_format($plafon, 0, ',', '.') . ').'
+                        'Plafon customer tidak cukup! Grand total SO (Rp ' . number_format($grand_total, 0, ',', '.') . ') melebihi plafon customer (Rp ' . number_format($plafon, 0, ',', '.') . '). '
+                        . '<a href="' . htmlspecialchars($sso_url, ENT_QUOTES, 'UTF-8') . '" target="_blank" class="btn btn-sm btn-warning ml-2 font-weight-bold">Open Plafon Sementara</a>'
                     );
                     redirect('sales_order/create');
                     return;
