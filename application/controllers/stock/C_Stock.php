@@ -7,6 +7,8 @@ class C_Stock extends CI_Controller
     {
         parent::__construct();
         $this->load->model('M_Stock');
+        $this->load->model('M_LaporanPurchasing');
+        $this->M_LaporanPurchasing->ensure_schema();
         $this->load->library('session');
         $this->load->helper(['url', 'login_auth']);
         is_logged_in();
@@ -24,6 +26,8 @@ class C_Stock extends CI_Controller
             'tipe' => $this->input->get('tipe', true),
             'kd_suplier' => $this->input->get('kd_suplier', true),
             'status_alert' => $this->input->get('status_alert', true),
+            'note_barang' => $this->input->get('note_barang', true),
+            'notepo' => $this->input->get('notepo', true),
             'search' => $this->input->get('search', true),
             'include_zero' => $this->input->get('include_zero', true) === '1',
             'limit' => $this->input->get('limit', true),
@@ -190,10 +194,59 @@ class C_Stock extends CI_Controller
     {
         $data['page_title'] = 'KARISMA - Buffer Stock Control';
         $data['gudang_summary'] = $this->M_Stock->get_gudang_summary();
+        $data['can_edit_note'] = $this->_canEditPurchasingNote();
 
         $this->load->view('partial/main/header.php', $data);
         $this->load->view('content/stock/stock_buffer.php', $data);
         $this->load->view('partial/main/footer.php');
+    }
+
+    /**
+     * Hak akses ubah Note Barang & Note PO: hanya Purchasing dan Admin
+     * (selaras dengan C_Keuangan::can_edit_purchasing_master_barang)
+     */
+    private function _canEditPurchasingNote()
+    {
+        $jobdesk = strtoupper(trim((string)$this->session->userdata('jobdesk')));
+        $departemen = strtoupper(trim((string)($this->session->userdata('departemen') ?: $this->session->userdata('departement'))));
+        $username = strtolower(trim((string)$this->session->userdata('username')));
+        $level = (int)$this->session->userdata('lv');
+
+        return in_array($jobdesk, ['ADMINPURCHASING', 'ADMIN PURCHASING', 'MT KADEP PURCHASING', 'PURCHASING', 'ADMIN'], true)
+            || strpos($departemen, 'PURCHASING') !== false
+            || $username === 'admin'
+            || $level >= 99
+            || (bool)$this->session->userdata('is_admin_dashboard');
+    }
+
+    public function buffer_update_note()
+    {
+        try {
+            if (!$this->_canEditPurchasingNote()) {
+                $this->_json(['status' => 'error', 'message' => 'Hanya Purchasing dan Admin yang dapat mengubah note barang.'], 403);
+                return;
+            }
+
+            $kdBarang = trim((string)$this->input->post('kd_barang', true));
+            if ($kdBarang === '') {
+                $this->_json(['status' => 'error', 'message' => 'Kode barang wajib diisi.'], 400);
+                return;
+            }
+
+            $ok = $this->M_Stock->update_purchasing_note(
+                $kdBarang,
+                $this->input->post('note_barang', true),
+                $this->input->post('notepo', true)
+            );
+
+            if ($ok) {
+                $this->_json(['status' => 'ok', 'message' => 'Note barang berhasil diperbarui.']);
+            } else {
+                $this->_json(['status' => 'error', 'message' => 'Gagal memperbarui note barang.'], 500);
+            }
+        } catch (Exception $e) {
+            $this->_json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
     }
 
     public function buffer_summary()
@@ -270,14 +323,23 @@ class C_Stock extends CI_Controller
                 'Kode Barang',
                 'Nama Barang',
                 'Supplier',
+                'Note Barang',
+                'Status Note PO',
                 'Satuan',
+                'Dimensi (PxLxT)',
                 'Isi per Box',
+                'Min Buffer (Box)',
                 'Min Buffer (Pcs)',
+                'Stok Fisik (Box)',
                 'Stok Fisik (Pcs)',
+                'Reserved (Box)',
                 'Reserved (Pcs)',
+                'Stok Available (Box)',
                 'Stok Available (Pcs)',
+                'Defisit (Box)',
                 'Defisit (Pcs)',
                 'Rekomendasi Reorder (Box)',
+                'Rekomendasi Reorder (Pcs)',
                 'Status Alert'
             ]);
 
@@ -286,14 +348,23 @@ class C_Stock extends CI_Controller
                     $r['kd_barang'],
                     $r['nama_barang'],
                     $r['nama_suplier'],
+                    $r['note_barang_label'] ?: '-',
+                    $r['notepo_label'] ?: '-',
                     $r['satuan'],
+                    $r['dimensi_label'] ?: '-',
                     $r['isi_per_box'],
-                    $r['stock_minimum'],
-                    $r['qty_on_hand'],
-                    $r['qty_reserved'],
-                    $r['qty_available'],
-                    $r['defisit'],
+                    $r['stock_minimum_box'],
+                    $r['stock_minimum_pcs'],
+                    $r['qty_on_hand_box'],
+                    $r['qty_on_hand_pcs'],
+                    $r['qty_reserved_box'],
+                    $r['qty_reserved_pcs'],
+                    $r['qty_available_box'],
+                    $r['qty_available_pcs'],
+                    $r['defisit_box'],
+                    $r['defisit_pcs'],
                     $r['reorder_box'],
+                    $r['reorder_pcs'],
                     $r['status_alert']
                 ]);
             }

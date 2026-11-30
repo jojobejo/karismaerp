@@ -4,6 +4,7 @@
         const endpointBase = "<?= base_url($this->uri->uri_string() === 'purchase/listBarang' ? 'purchase/listBarang' : 'master_barang') ?>";
         const canFullEdit = <?= !empty($master_barang_access['can_full_edit']) ? 'true' : 'false' ?>;
         const canInfoLainEdit = <?= !empty($master_barang_access['can_info_lain_edit']) ? 'true' : 'false' ?>;
+        const canPurchasingEdit = <?= !empty($master_barang_access['can_purchasing_edit']) ? 'true' : 'false' ?>;
         const defaultImage = "<?= base_url('assets/images/Karisma.png') ?>";
 
         if ($.fn.select2) {
@@ -131,6 +132,44 @@
             });
         }
 
+        function setNoteBarangValue(val) {
+            const normalized = String(val || '').trim().toUpperCase();
+            $('.note-barang-check').prop('checked', false);
+            $('#card_note_dead_stock').removeClass('is-checked-dead');
+            $('#card_note_slow_moving').removeClass('is-checked-slow');
+
+            if (normalized === 'DEAD_STOCK') {
+                $('#chk_note_dead_stock').prop('checked', true);
+                $('#card_note_dead_stock').addClass('is-checked-dead');
+                $('#note_barang').val('DEAD_STOCK');
+            } else if (normalized === 'SLOW_MOVING') {
+                $('#chk_note_slow_moving').prop('checked', true);
+                $('#card_note_slow_moving').addClass('is-checked-slow');
+                $('#note_barang').val('SLOW_MOVING');
+            } else {
+                $('#note_barang').val('');
+            }
+        }
+
+        function setNotepoValue(val) {
+            const normalized = String(val || '').trim().toUpperCase();
+            $('.notepo-check').prop('checked', false);
+            $('#card_notepo_sp').removeClass('is-checked-sp');
+            $('#card_notepo_tp').removeClass('is-checked-tp');
+
+            if (normalized === 'SP') {
+                $('#chk_notepo_sp').prop('checked', true);
+                $('#card_notepo_sp').addClass('is-checked-sp');
+                $('#notepo').val('SP');
+            } else if (normalized === 'TP') {
+                $('#chk_notepo_tp').prop('checked', true);
+                $('#card_notepo_tp').addClass('is-checked-tp');
+                $('#notepo').val('TP');
+            } else {
+                $('#notepo').val('');
+            }
+        }
+
         function setFormReadOnlyState() {
             const fullEditFields = [
                 '#kode_barang',
@@ -167,6 +206,7 @@
                 $('#kd_suplier').prop('disabled', !canFullEdit).trigger('change.select2');
             }
             $('#panjang, #lebar, #tinggi, #berat, #isi, #kemasan').prop('disabled', !canInfoLainEdit);
+            $('.note-barang-check, .notepo-check').prop('disabled', !canPurchasingEdit);
         }
 
         function resetForm() {
@@ -191,6 +231,8 @@
                 hpp_lifo: 'F'
             });
             resetKodeAkunDefaults();
+            setNoteBarangValue('');
+            setNotepoValue('');
             setFormReadOnlyState();
         }
 
@@ -243,6 +285,8 @@
             setKodeAkunValue('#kode_akun_pengiriman_beli', row.kode_akun_pengiriman_beli || '51032');
             setKodeAkunValue('#kode_akun_pengiriman_jual', row.kode_akun_pengiriman_jual || '64030');
             setKodeAkunValue('#kode_akun_retur_penjualan', row.kode_akun_retur_penjualan || '41034');
+            setNoteBarangValue(row.note_barang || '');
+            setNotepoValue(row.notepo || '');
             setFormReadOnlyState();
         }
 
@@ -397,6 +441,22 @@
             updateKodeAkunDesc($(this));
         });
 
+        $('.note-barang-check').on('change', function() {
+            if ($(this).is(':checked')) {
+                setNoteBarangValue($(this).val());
+            } else {
+                setNoteBarangValue('');
+            }
+        });
+
+        $('.notepo-check').on('change', function() {
+            if ($(this).is(':checked')) {
+                setNotepoValue($(this).val());
+            } else {
+                setNotepoValue('');
+            }
+        });
+
         $('#formMasterBarangModern').on('submit', function(e) {
             e.preventDefault();
 
@@ -448,7 +508,9 @@
                     kode_akun_persediaan: $('#kode_akun_persediaan').val(),
                     kode_akun_pengiriman_beli: $('#kode_akun_pengiriman_beli').val(),
                     kode_akun_pengiriman_jual: $('#kode_akun_pengiriman_jual').val(),
-                    kode_akun_retur_penjualan: $('#kode_akun_retur_penjualan').val()
+                    kode_akun_retur_penjualan: $('#kode_akun_retur_penjualan').val(),
+                    note_barang: $('#note_barang').val(),
+                    notepo: $('#notepo').val()
                 },
                 success: function(resp) {
                     if (!resp.status) {
@@ -471,6 +533,13 @@
 
         setFormReadOnlyState();
         resetKodeAkunDefaults();
-        loadList('', '');
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const initialKode = (urlParams.get('kode') || urlParams.get('search') || '').trim();
+        if (initialKode) {
+            currentSearch = initialKode;
+            $('#masterBarangSearch').val(initialKode);
+        }
+        loadList(currentSearch, '');
     });
 </script>

@@ -35,6 +35,8 @@ class M_LaporanPurchasing extends CI_Model
                 'satuan'           => "ALTER TABLE `tbpo_barang` ADD COLUMN `satuan` VARCHAR(50) NULL AFTER `bhn_aktif`",
                 'isi'              => "ALTER TABLE `tbpo_barang` ADD COLUMN `isi` DECIMAL(15,2) DEFAULT 0.00 AFTER `satuan`",
                 'kemasan'          => "ALTER TABLE `tbpo_barang` ADD COLUMN `kemasan` DECIMAL(15,2) DEFAULT 0.00 AFTER `isi`",
+                'note_barang'      => "ALTER TABLE `tbpo_barang` ADD COLUMN `note_barang` VARCHAR(30) NULL DEFAULT '' COMMENT 'DEAD_STOCK / SLOW_MOVING' AFTER `kemasan`",
+                'notepo'           => "ALTER TABLE `tbpo_barang` ADD COLUMN `notepo` VARCHAR(10) NULL DEFAULT '' COMMENT 'SP (Sesuai PO) / TP (Tidak PO)' AFTER `note_barang`",
             ];
             foreach ($colsBarang as $col => $sql) {
                 if (!$this->db->field_exists($col, 'tbpo_barang')) {

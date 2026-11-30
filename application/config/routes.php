@@ -585,6 +585,7 @@ $route['stock/buffer/summary']                      = 'stock/C_Stock/buffer_summ
 $route['stock/buffer/items']                        = 'stock/C_Stock/buffer_items';
 $route['stock/buffer/export']                       = 'stock/C_Stock/buffer_export';
 $route['stock/buffer/update-minimum']               = 'stock/C_Stock/buffer_update_min';
+$route['stock/buffer/update-note']                  = 'stock/C_Stock/buffer_update_note';
 
 
 // MASTER BARANG

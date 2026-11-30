@@ -89,6 +89,41 @@
             color: #c2410c;
             font-weight: 700;
         }
+        /* Header grup Box/Pcs */
+        .buffer-page .buffer-table thead tr.sub-head th {
+            background-color: #334155;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: .4px;
+            padding: 4px 6px;
+        }
+        .buffer-page .buffer-table th.grp { border-bottom: 1px solid #475569; }
+        .buffer-page .buffer-table td.qty-box { font-weight: 700; color: #0f172a; background: #f8fafc; }
+        .buffer-page .buffer-table td.qty-pcs { color: #475569; }
+        .buffer-page .buffer-table td.qty-zero { color: #cbd5e1; font-weight: 400; }
+        .buffer-page .item-meta { font-size: 11px; color: #64748b; }
+        /* Badge note barang & notepo */
+        .buffer-page .note-badge {
+            display: inline-block;
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 10px;
+            margin: 2px 3px 0 0;
+            white-space: nowrap;
+        }
+        .buffer-page .note-dead { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+        .buffer-page .note-slow { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+        .buffer-page .note-sp { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .buffer-page .note-tp { background: #e2e8f0; color: #1e293b; border: 1px solid #94a3b8; }
+        .buffer-page .note-empty { background: #f8fafc; color: #64748b; border: 1px dashed #cbd5e1; }
+        .buffer-page .note-modal-opt {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 8px 14px; border: 1.5px solid #cbd5e1; border-radius: 6px;
+            background: #fff; cursor: pointer; font-weight: 600; font-size: 13px; margin: 0 8px 8px 0;
+        }
+        .buffer-page .note-modal-opt:hover { border-color: #2563eb; background: #eff6ff; }
+        .buffer-page .action-btn-group { display: inline-flex; gap: 4px; align-items: center; justify-content: center; }
     </style>
 
     <div class="content-wrapper buffer-page">
@@ -174,7 +209,7 @@
                 <div class="card card-outline card-primary">
                     <div class="card-header bg-light">
                         <div class="row align-items-end">
-                            <div class="col-md-4 col-sm-6 mb-2">
+                            <div class="col-md-3 col-sm-6 mb-2">
                                 <label class="small font-weight-bold mb-1" for="filter-gudang">Filter Gudang</label>
                                 <select class="form-control form-control-sm" id="filter-gudang">
                                     <option value="">-- Semua Gudang --</option>
@@ -185,7 +220,7 @@
                                     <?php endforeach; ?>
                                 </select>
                             </div>
-                            <div class="col-md-4 col-sm-6 mb-2">
+                            <div class="col-md-2 col-sm-6 mb-2">
                                 <label class="small font-weight-bold mb-1" for="filter-status">Status Alert Buffer</label>
                                 <select class="form-control form-control-sm" id="filter-status">
                                     <option value="all">-- Semua Status --</option>
@@ -195,7 +230,24 @@
                                     <option value="safe">🟢 Safe (Aman)</option>
                                 </select>
                             </div>
-                            <div class="col-md-4 col-sm-12 mb-2">
+                            <div class="col-md-2 col-sm-6 mb-2">
+                                <label class="small font-weight-bold mb-1" for="filter-note-barang">Note Barang</label>
+                                <select class="form-control form-control-sm" id="filter-note-barang">
+                                    <option value="all">-- Semua --</option>
+                                    <option value="DEAD_STOCK">Dead Stock</option>
+                                    <option value="SLOW_MOVING">Slow Moving</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2 col-sm-6 mb-2">
+                                <label class="small font-weight-bold mb-1" for="filter-notepo">Note PO</label>
+                                <select class="form-control form-control-sm" id="filter-notepo">
+                                    <option value="all">-- Semua --</option>
+                                    <option value="SP">SP (Sesuai PO)</option>
+                                    <option value="TP">TP (Tidak PO)</option>
+                                    <option value="__EMPTY__">Belum Set (SP/TP Kosong)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3 col-sm-12 mb-2">
                                 <label class="small font-weight-bold mb-1" for="filter-search">Pencarian Barang / Supplier</label>
                                 <div class="input-group input-group-sm">
                                     <input type="text" class="form-control" id="filter-search" placeholder="Cari kode barang, nama barang, atau supplier (otomatis)...">
@@ -213,22 +265,29 @@
                             <table class="table table-sm table-hover table-bordered m-0 buffer-table">
                                 <thead>
                                     <tr>
-                                        <th style="width: 120px;">Kode Barang</th>
-                                        <th>Nama Barang</th>
-                                        <th>Supplier</th>
-                                        <th class="text-right" style="width: 130px;">Min Buffer</th>
-                                        <th class="text-right" style="width: 100px;">Stok Fisik</th>
-                                        <th class="text-right" style="width: 90px;">Reserved</th>
-                                        <th class="text-right" style="width: 110px;">Available</th>
-                                        <th class="text-center" style="width: 110px;">Defisit</th>
-                                        <th class="text-center" style="width: 170px;">Rekomendasi Reorder</th>
-                                        <th class="text-center" style="width: 140px;">Status</th>
-                                        <th class="text-center" style="width: 60px;">Aksi</th>
+                                        <th rowspan="2" style="width: 110px;">Kode Barang</th>
+                                        <th rowspan="2" style="min-width: 220px;">Nama Barang / Supplier</th>
+                                        <th rowspan="2" class="text-center" style="width: 120px;">Note</th>
+                                        <th rowspan="2" class="text-right" style="width: 120px;">Min Buffer</th>
+                                        <th colspan="2" class="text-center grp">Stok Fisik</th>
+                                        <th colspan="2" class="text-center grp">Reserved</th>
+                                        <th colspan="2" class="text-center grp">Available</th>
+                                        <th colspan="2" class="text-center grp">Defisit</th>
+                                        <th colspan="2" class="text-center grp">Rekomendasi Reorder</th>
+                                        <th rowspan="2" class="text-center" style="width: 120px;">Status</th>
+                                        <th rowspan="2" class="text-center" style="width: 115px;">Aksi</th>
+                                    </tr>
+                                    <tr class="sub-head">
+                                        <th class="text-center">Box</th><th class="text-center">Pcs</th>
+                                        <th class="text-center">Box</th><th class="text-center">Pcs</th>
+                                        <th class="text-center">Box</th><th class="text-center">Pcs</th>
+                                        <th class="text-center">Box</th><th class="text-center">Pcs</th>
+                                        <th class="text-center">Box</th><th class="text-center">Pcs</th>
                                     </tr>
                                 </thead>
                                 <tbody id="buffer-table-body">
                                     <tr>
-                                        <td colspan="11" class="text-center py-4 text-muted">Memuat data buffer stock...</td>
+                                        <td colspan="17" class="text-center py-4 text-muted">Memuat data buffer stock...</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -288,8 +347,62 @@
         </div>
     </div>
 
+    <!-- Modal Edit Note Barang & Note PO -->
+    <div class="modal fade" id="modal-edit-note" tabindex="-1" role="dialog" aria-labelledby="modalEditNoteLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header bg-info text-white">
+                    <h5 class="modal-title font-weight-bold" id="modalEditNoteLabel"><i class="fas fa-tags mr-2"></i>Edit Note Purchasing</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form id="form-edit-note">
+                    <div class="modal-body">
+                        <input type="hidden" id="note-kd-barang">
+                        <div class="form-group mb-2">
+                            <label class="font-weight-bold mb-1">Kode Barang:</label>
+                            <input type="text" class="form-control form-control-sm" id="note-display-kd" readonly>
+                        </div>
+                        <div class="form-group mb-3">
+                            <label class="font-weight-bold mb-1">Nama Barang:</label>
+                            <input type="text" class="form-control form-control-sm" id="note-display-nama" readonly>
+                        </div>
+                        <div class="form-group mb-3">
+                            <label class="font-weight-bold d-block mb-2">Note Barang <small class="text-muted font-weight-normal">(pilih salah satu atau kosongkan)</small>:</label>
+                            <label class="note-modal-opt">
+                                <input type="checkbox" class="modal-note-barang-chk" value="DEAD_STOCK">
+                                <span><i class="fas fa-ban text-danger mr-1"></i>Dead Stock</span>
+                            </label>
+                            <label class="note-modal-opt">
+                                <input type="checkbox" class="modal-note-barang-chk" value="SLOW_MOVING">
+                                <span><i class="fas fa-hourglass-half text-warning mr-1"></i>Slow Moving</span>
+                            </label>
+                        </div>
+                        <div class="form-group mb-0">
+                            <label class="font-weight-bold d-block mb-2">Status Note PO (`notepo`):</label>
+                            <label class="note-modal-opt">
+                                <input type="checkbox" class="modal-notepo-chk" value="SP">
+                                <span><i class="fas fa-check-circle text-success mr-1"></i>SP (Sesuai PO)</span>
+                            </label>
+                            <label class="note-modal-opt">
+                                <input type="checkbox" class="modal-notepo-chk" value="TP">
+                                <span><i class="fas fa-times-circle text-secondary mr-1"></i>TP (Tidak PO)</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-info" id="btn-save-note">Simpan Note</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            const canEditNote = <?= !empty($can_edit_note) ? 'true' : 'false' ?>;
             let currentPage = 1;
             let totalPages = 1;
             let searchTimeout = null;
@@ -297,6 +410,8 @@
             const filterGudang = document.getElementById('filter-gudang');
             const filterStatus = document.getElementById('filter-status');
             const filterSearch = document.getElementById('filter-search');
+            const filterNoteBarang = document.getElementById('filter-note-barang');
+            const filterNotepo = document.getElementById('filter-notepo');
             const tableBody = document.getElementById('buffer-table-body');
             const btnExport = document.getElementById('btn-export-csv');
 
@@ -309,6 +424,8 @@
                 const params = new URLSearchParams({
                     gudang_id: filterGudang.value,
                     status_alert: filterStatus.value,
+                    note_barang: filterNoteBarang.value,
+                    notepo: filterNotepo.value,
                     search: filterSearch.value.trim()
                 });
                 return '<?= base_url('stock/buffer/export') ?>?' + params.toString();
@@ -317,6 +434,8 @@
             function fetchSummary() {
                 const params = new URLSearchParams({
                     gudang_id: filterGudang.value,
+                    note_barang: filterNoteBarang.value,
+                    notepo: filterNotepo.value,
                     search: filterSearch.value.trim()
                 });
 
@@ -337,11 +456,13 @@
 
             function fetchTableData(page = 1) {
                 currentPage = page;
-                tableBody.innerHTML = `<tr><td colspan="11" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat data buffer stock...</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="17" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat data buffer stock...</td></tr>`;
 
                 const params = new URLSearchParams({
                     gudang_id: filterGudang.value,
                     status_alert: filterStatus.value,
+                    note_barang: filterNoteBarang.value,
+                    notepo: filterNotepo.value,
                     search: filterSearch.value.trim(),
                     page: page,
                     per_page: 15
@@ -362,7 +483,7 @@
                         renderPagination(d);
                     })
                     .catch(err => {
-                        tableBody.innerHTML = `<tr><td colspan="11" class="text-center py-4 text-danger"><i class="fas fa-exclamation-circle mr-1"></i> ${err.message}</td></tr>`;
+                        tableBody.innerHTML = `<tr><td colspan="17" class="text-center py-4 text-danger"><i class="fas fa-exclamation-circle mr-1"></i> ${err.message}</td></tr>`;
                     });
             }
 
@@ -373,7 +494,7 @@
 
             function renderTable(rows) {
                 if (rows.length === 0) {
-                    tableBody.innerHTML = `<tr><td colspan="11" class="text-center py-4 text-muted">Tidak ditemukan data barang untuk filter ini.</td></tr>`;
+                    tableBody.innerHTML = `<tr><td colspan="17" class="text-center py-4 text-muted">Tidak ditemukan data barang untuk filter ini.</td></tr>`;
                     return;
                 }
 
@@ -397,41 +518,62 @@
                         availColorClass = 'text-info font-weight-bold';
                     }
 
-                    const minStr = `${numberFormat(r.stock_minimum)} Pcs <small class="text-muted">(${numberFormat(r.stock_minimum_box)} Box)</small>`;
-                    const onHandStr = `${numberFormat(r.qty_on_hand)} Pcs`;
-                    const reservedStr = `${numberFormat(r.qty_reserved)} Pcs`;
-                    const availableStr = `${numberFormat(r.qty_available)} Pcs`;
-                    
-                    let defisitStr = '-';
-                    if (r.defisit > 0) {
-                        defisitStr = `<span class="badge badge-danger" style="font-size: 11px; padding: 4px 8px;">+${numberFormat(r.defisit)} Pcs</span>`;
+                    const minStr = `${numberFormat(r.stock_minimum_box)} Box ${numberFormat(r.stock_minimum_pcs)} Pcs <br><small class="text-muted">(${numberFormat(r.stock_minimum)} Pcs)</small>`;
+
+                    // Helper sel Box/Pcs: justify tengah, nilai 0 ditampilkan redup agar mudah dibaca
+                    const boxCell = (v, extra = '') => `<td class="text-center qty-box ${parseFloat(v) > 0 ? '' : 'qty-zero'} ${extra}">${numberFormat(v)}</td>`;
+                    const pcsCell = (v, extra = '') => `<td class="text-center qty-pcs ${parseFloat(v) > 0 ? '' : 'qty-zero'} ${extra}">${numberFormat(v)}</td>`;
+
+                    // Badge Note Barang & Note PO (tampilkan indikator jika SP/TP belum diset)
+                    let noteHtml = '';
+                    if (r.note_barang === 'DEAD_STOCK') noteHtml += '<span class="note-badge note-dead"><i class="fas fa-ban mr-1"></i>Dead Stock</span>';
+                    if (r.note_barang === 'SLOW_MOVING') noteHtml += '<span class="note-badge note-slow"><i class="fas fa-hourglass-half mr-1"></i>Slow Moving</span>';
+                    if (r.notepo === 'SP') {
+                        noteHtml += '<span class="note-badge note-sp" title="Sesuai PO">SP</span>';
+                    } else if (r.notepo === 'TP') {
+                        noteHtml += '<span class="note-badge note-tp" title="Tidak PO">TP</span>';
+                    } else {
+                        noteHtml += '<span class="note-badge note-empty" title="Status PO (SP/TP) belum diset">Belum Set PO</span>';
                     }
 
-                    let reorderBadge = '-';
-                    if (r.reorder_box > 0) {
-                        reorderBadge = `<span class="reorder-box" title="Rekomendasi Reorder"><i class="fas fa-shopping-cart mr-1"></i>${numberFormat(r.reorder_box)} Box <small>(${numberFormat(r.reorder_total_pcs)} Pcs)</small></span>`;
-                    }
+                    const isDefisit = parseFloat(r.defisit) > 0;
+                    const defisitCls = isDefisit ? 'text-danger' : '';
+                    const reorderCls = isDefisit ? 'text-primary' : '';
+                    const safeKd = String(r.kd_barang || '').replace(/"/g, '&quot;');
+                    const safeNama = String(r.nama_barang || '').replace(/"/g, '&quot;');
+                    const editNoteBtn = canEditNote
+                        ? `<button type="button" class="btn btn-xs btn-outline-warning edit-note-btn" title="Edit Note Barang & Note PO (SP/TP)" data-kd="${safeKd}" data-nama="${safeNama}" data-note="${r.note_barang || ''}" data-notepo="${r.notepo || ''}"><i class="fas fa-edit"></i></button>`
+                        : '';
 
                     html += `
                         <tr>
                             <td class="font-weight-bold text-dark">${r.kd_barang}</td>
-                            <td>${r.nama_barang}</td>
-                            <td><small class="text-muted">${r.nama_suplier}</small></td>
+                            <td>
+                                <div class="font-weight-bold">${r.nama_barang}</div>
+                                <div class="item-meta">${r.nama_suplier} &bull; <i class="fas fa-cube"></i> ${r.dimensi_label || '-'}</div>
+                            </td>
+                            <td class="text-center">${noteHtml}</td>
                             <td class="text-right">
                                 ${minStr}
                                 <i class="fas fa-pencil-alt edit-min-btn" title="Ubah target buffer minimum"
-                                   data-kd="${r.kd_barang}" data-nama="${r.nama_barang}" data-min="${r.stock_minimum}"></i>
+                                   data-kd="${safeKd}" data-nama="${safeNama}" data-min="${r.stock_minimum}"></i>
                             </td>
-                            <td class="text-right">${onHandStr}</td>
-                            <td class="text-right text-muted">${reservedStr}</td>
-                            <td class="text-right ${availColorClass}">${availableStr}</td>
-                            <td class="text-center">${defisitStr}</td>
-                            <td class="text-center">${reorderBadge}</td>
+                            ${boxCell(r.qty_on_hand_box)}${pcsCell(r.qty_on_hand_pcs)}
+                            ${boxCell(r.qty_reserved_box)}${pcsCell(r.qty_reserved_pcs)}
+                            ${boxCell(r.qty_available_box, availColorClass)}${pcsCell(r.qty_available_pcs, availColorClass)}
+                            ${boxCell(r.defisit_box, defisitCls)}${pcsCell(r.defisit_pcs, defisitCls)}
+                            ${boxCell(r.reorder_box, reorderCls)}${pcsCell(r.reorder_pcs, reorderCls)}
                             <td class="text-center"><span class="badge-status ${badgeClass}">${statusLabel}</span></td>
                             <td class="text-center">
-                                <a href="<?= base_url('stock/detail/') ?>${encodeURIComponent(r.kd_barang)}" class="btn btn-xs btn-outline-primary" title="Detail Kartu Stok">
-                                    <i class="fas fa-eye"></i>
-                                </a>
+                                <div class="action-btn-group">
+                                    <a href="<?= base_url('master_barang') ?>?kode=${encodeURIComponent(r.kd_barang)}" class="btn btn-xs btn-outline-info" title="Lihat di Master Barang">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    ${editNoteBtn}
+                                    <a href="<?= base_url('stock/detail/') ?>${encodeURIComponent(r.kd_barang)}" class="btn btn-xs btn-outline-secondary" title="Detail Kartu Stok">
+                                        <i class="fas fa-boxes"></i>
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     `;
@@ -447,6 +589,26 @@
                         document.getElementById('edit-display-nama').value = this.dataset.nama;
                         document.getElementById('edit-input-min').value = this.dataset.min;
                         $('#modal-edit-min').modal('show');
+                    });
+                });
+
+                // Event listener untuk tombol edit note purchasing (Dead Stock / Slow Moving & SP / TP)
+                document.querySelectorAll('.edit-note-btn').forEach(btn => {
+                    btn.addEventListener('click', function () {
+                        document.getElementById('note-kd-barang').value = this.dataset.kd;
+                        document.getElementById('note-display-kd').value = this.dataset.kd;
+                        document.getElementById('note-display-nama').value = this.dataset.nama;
+
+                        const curNote = (this.dataset.note || '').toUpperCase();
+                        const curNotepo = (this.dataset.notepo || '').toUpperCase();
+
+                        document.querySelectorAll('.modal-note-barang-chk').forEach(chk => {
+                            chk.checked = (chk.value === curNote);
+                        });
+                        document.querySelectorAll('.modal-notepo-chk').forEach(chk => {
+                            chk.checked = (chk.value === curNotepo);
+                        });
+                        $('#modal-edit-note').modal('show');
                     });
                 });
             }
@@ -473,6 +635,14 @@
                 triggerNestedReload(true);
             });
 
+            filterNoteBarang.addEventListener('change', function () {
+                triggerNestedReload(true);
+            });
+
+            filterNotepo.addEventListener('change', function () {
+                triggerNestedReload(true);
+            });
+
             filterSearch.addEventListener('input', function () {
                 clearTimeout(searchTimeout);
                 searchTimeout = setTimeout(function () {
@@ -483,6 +653,8 @@
             document.getElementById('btn-reset-filter').addEventListener('click', function () {
                 filterGudang.value = '';
                 filterStatus.value = 'all';
+                filterNoteBarang.value = 'all';
+                filterNotepo.value = 'all';
                 filterSearch.value = '';
                 triggerNestedReload(true);
             });
@@ -558,6 +730,71 @@
                 .catch(err => {
                     btnSave.disabled = false;
                     btnSave.textContent = 'Simpan Perubahan';
+                    alert('Terjadi kesalahan jaringan.');
+                });
+            });
+
+            // Checklist eksklusif pada Modal Edit Note
+            document.querySelectorAll('.modal-note-barang-chk').forEach(chk => {
+                chk.addEventListener('change', function () {
+                    if (this.checked) {
+                        document.querySelectorAll('.modal-note-barang-chk').forEach(other => {
+                            if (other !== this) other.checked = false;
+                        });
+                    }
+                });
+            });
+
+            document.querySelectorAll('.modal-notepo-chk').forEach(chk => {
+                chk.addEventListener('change', function () {
+                    if (this.checked) {
+                        document.querySelectorAll('.modal-notepo-chk').forEach(other => {
+                            if (other !== this) other.checked = false;
+                        });
+                    }
+                });
+            });
+
+            // Submit Form Edit Note Purchasing
+            document.getElementById('form-edit-note').addEventListener('submit', function (e) {
+                e.preventDefault();
+                const kdBarang = document.getElementById('note-kd-barang').value;
+                const checkedNote = document.querySelector('.modal-note-barang-chk:checked');
+                const checkedNotepo = document.querySelector('.modal-notepo-chk:checked');
+                const btnSave = document.getElementById('btn-save-note');
+
+                btnSave.disabled = true;
+                btnSave.innerHTML = `<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan...`;
+
+                const formData = new FormData();
+                formData.append('kd_barang', kdBarang);
+                formData.append('note_barang', checkedNote ? checkedNote.value : '');
+                formData.append('notepo', checkedNotepo ? checkedNotepo.value : '');
+
+                fetch('<?= base_url('stock/buffer/update-note') ?>', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(res => res.json())
+                .then(res => {
+                    btnSave.disabled = false;
+                    btnSave.textContent = 'Simpan Note';
+
+                    if (res.status === 'ok') {
+                        $('#modal-edit-note').modal('hide');
+                        if (typeof Swal !== 'undefined') {
+                            Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false });
+                        } else {
+                            alert(res.message);
+                        }
+                        triggerNestedReload(false);
+                    } else {
+                        alert('Gagal: ' + res.message);
+                    }
+                })
+                .catch(() => {
+                    btnSave.disabled = false;
+                    btnSave.textContent = 'Simpan Note';
                     alert('Terjadi kesalahan jaringan.');
                 });
             });

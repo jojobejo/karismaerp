@@ -22,9 +22,9 @@ class M_Stock extends CI_Model
     private function _isiExpr()
     {
         return "CASE
-            WHEN COALESCE(b.isi, 0) > 0 THEN b.isi
             WHEN (COALESCE(b.panjang, 0) * COALESCE(b.lebar, 0) * COALESCE(b.tinggi, 0)) > 0
                 THEN (COALESCE(b.panjang, 0) * COALESCE(b.lebar, 0) * COALESCE(b.tinggi, 0))
+            WHEN COALESCE(b.isi, 0) > 0 THEN b.isi
             ELSE 1
         END";
     }
@@ -902,9 +902,29 @@ class M_Stock extends CI_Model
             $params[] = '%' . $filters['search'] . '%';
         }
 
+        $hasNoteBarangCol = $this->db->field_exists('note_barang', 'tbpo_barang');
+        $hasNotepoCol = $this->db->field_exists('notepo', 'tbpo_barang');
+
+        if (!empty($filters['note_barang']) && $filters['note_barang'] !== 'all' && $hasNoteBarangCol) {
+            $whereClause[] = 'UPPER(TRIM(COALESCE(b.note_barang, \'\'))) = ?';
+            $params[] = strtoupper(trim((string)$filters['note_barang']));
+        }
+
+        if (!empty($filters['notepo']) && $filters['notepo'] !== 'all' && $hasNotepoCol) {
+            $notepoFilter = strtoupper(trim((string)$filters['notepo']));
+            if ($notepoFilter === '__EMPTY__') {
+                $whereClause[] = "TRIM(COALESCE(b.notepo, '')) = ''";
+            } else {
+                $whereClause[] = "UPPER(TRIM(COALESCE(b.notepo, ''))) = ?";
+                $params[] = $notepoFilter;
+            }
+        }
+
         $isiExpr = $this->_isiExpr();
         $physicalExpr = $this->_physicalQtyExpr('l');
         $reservedExpr = $this->_reservedQtyExpr('l');
+        $noteBarangExpr = $hasNoteBarangCol ? "COALESCE(b.note_barang, '')" : "''";
+        $notepoExpr = $hasNotepoCol ? "COALESCE(b.notepo, '')" : "''";
 
         $whereSql = 'WHERE ' . implode(' AND ', $whereClause);
 
@@ -915,6 +935,12 @@ class M_Stock extends CI_Model
                 b.kd_suplier,
                 COALESCE(sp.nama_suplier, '-') AS nama_suplier,
                 b.satuan,
+                COALESCE(b.panjang, 0) AS panjang,
+                COALESCE(b.lebar, 0) AS lebar,
+                COALESCE(b.tinggi, 0) AS tinggi,
+                COALESCE(b.isi, 0) AS isi,
+                {$noteBarangExpr} AS note_barang,
+                {$notepoExpr} AS notepo,
                 {$isiExpr} AS isi_per_box,
                 COALESCE(b.stock_minimum, 0) AS stock_minimum,
                 COALESCE(s.ledger_qty_on_hand, 0) AS qty_on_hand,
@@ -945,7 +971,31 @@ class M_Stock extends CI_Model
             $qtyOnHand = (float)$r['qty_on_hand'];
             $qtyReserved = (float)$r['qty_reserved'];
             $qtyAvailable = (float)$r['qty_available'];
+            $panjang = (int)$r['panjang'];
+            $lebar = (int)$r['lebar'];
+            $tinggi = (int)$r['tinggi'];
             $isiPerBox = max(1, (int)$r['isi_per_box']);
+
+            $noteBarangCode = strtoupper(trim((string)($r['note_barang'] ?? '')));
+            $noteBarangLabel = '';
+            if ($noteBarangCode === 'DEAD_STOCK') {
+                $noteBarangLabel = 'Dead Stock';
+            } elseif ($noteBarangCode === 'SLOW_MOVING') {
+                $noteBarangLabel = 'Slow Moving';
+            }
+
+            $notepoCode = strtoupper(trim((string)($r['notepo'] ?? '')));
+            $notepoLabel = '';
+            if ($notepoCode === 'SP') {
+                $notepoLabel = 'SP (Sesuai PO)';
+            } elseif ($notepoCode === 'TP') {
+                $notepoLabel = 'TP (Tidak PO)';
+            }
+
+            $dimensiVolume = $panjang * $lebar * $tinggi;
+            $dimensiLabel = $dimensiVolume > 0
+                ? "{$panjang}x{$lebar}x{$tinggi} ({$isiPerBox}/Box)"
+                : "Isi {$isiPerBox}/Box";
 
             $defisit = max(0, $stockMinimum - $qtyAvailable);
 
@@ -968,13 +1018,17 @@ class M_Stock extends CI_Model
                 }
             }
 
-            // Kalkulasi rekomendasi reorder dalam Box dan Pcs
-            $reorderBox = $defisit > 0 ? (int)ceil($defisit / $isiPerBox) : 0;
-            $reorderTotalPcs = $reorderBox * $isiPerBox;
-
-            $onHandSplit = $this->_splitBoxPcs($qtyOnHand, $isiPerBox);
-            $availableSplit = $this->_splitBoxPcs($qtyAvailable, $isiPerBox);
+            // Pemisahan Qty Besar (Box) dan Qty Kecil (Pcs) berbasis pembulatan ke bawah (floor) & modulo
             $minimumSplit = $this->_splitBoxPcs($stockMinimum, $isiPerBox);
+            $onHandSplit = $this->_splitBoxPcs($qtyOnHand, $isiPerBox);
+            $reservedSplit = $this->_splitBoxPcs($qtyReserved, $isiPerBox);
+            $availableSplit = $this->_splitBoxPcs($qtyAvailable, $isiPerBox);
+            $defisitSplit = $this->_splitBoxPcs($defisit, $isiPerBox);
+            $reorderSplit = $this->_splitBoxPcs($defisit, $isiPerBox);
+
+            $reorderBox = $defisit > 0 ? $reorderSplit['qty_box'] : 0;
+            $reorderPcs = $defisit > 0 ? $reorderSplit['qty_pcs'] : 0;
+            $reorderTotalPcs = $this->_jsonNumber($defisit);
 
             $processedRows[] = [
                 'kd_barang' => $r['kd_barang'],
@@ -982,7 +1036,15 @@ class M_Stock extends CI_Model
                 'kd_suplier' => $r['kd_suplier'],
                 'nama_suplier' => $r['nama_suplier'],
                 'satuan' => $r['satuan'] ?: 'PCS',
+                'panjang' => $panjang,
+                'lebar' => $lebar,
+                'tinggi' => $tinggi,
+                'dimensi_label' => $dimensiLabel,
                 'isi_per_box' => $isiPerBox,
+                'note_barang' => $noteBarangCode,
+                'note_barang_label' => $noteBarangLabel,
+                'notepo' => $notepoCode,
+                'notepo_label' => $notepoLabel,
                 'stock_minimum' => $this->_jsonNumber($stockMinimum),
                 'stock_minimum_box' => $minimumSplit['qty_box'],
                 'stock_minimum_pcs' => $minimumSplit['qty_pcs'],
@@ -990,11 +1052,16 @@ class M_Stock extends CI_Model
                 'qty_on_hand_box' => $onHandSplit['qty_box'],
                 'qty_on_hand_pcs' => $onHandSplit['qty_pcs'],
                 'qty_reserved' => $this->_jsonNumber($qtyReserved),
+                'qty_reserved_box' => $reservedSplit['qty_box'],
+                'qty_reserved_pcs' => $reservedSplit['qty_pcs'],
                 'qty_available' => $this->_jsonNumber($qtyAvailable),
                 'qty_available_box' => $availableSplit['qty_box'],
                 'qty_available_pcs' => $availableSplit['qty_pcs'],
                 'defisit' => $this->_jsonNumber($defisit),
+                'defisit_box' => $defisitSplit['qty_box'],
+                'defisit_pcs' => $defisitSplit['qty_pcs'],
                 'reorder_box' => $reorderBox,
+                'reorder_pcs' => $reorderPcs,
                 'reorder_total_pcs' => $reorderTotalPcs,
                 'status_alert' => $statusAlert,
             ];
@@ -1014,6 +1081,34 @@ class M_Stock extends CI_Model
             'total_pages' => (int)ceil($totalFiltered / $perPage),
             'rows' => $pagedRows,
         ];
+    }
+
+    /**
+     * Memperbarui Note Barang (DEAD_STOCK/SLOW_MOVING) dan Note PO (SP/TP) pada tbpo_barang
+     *
+     * @param string $kdBarang Kode barang target
+     * @param string $noteBarang Nilai note barang (kosong = normal)
+     * @param string $notepo Nilai note PO (kosong = belum diset)
+     * @return bool Status keberhasilan update
+     */
+    public function update_purchasing_note($kdBarang, $noteBarang, $notepo)
+    {
+        $kdBarang = trim((string)$kdBarang);
+        if ($kdBarang === '') {
+            return false;
+        }
+
+        $noteBarang = strtoupper(trim((string)$noteBarang));
+        $notepo = strtoupper(trim((string)$notepo));
+
+        // Whitelist nilai agar data tetap konsisten
+        $data = [
+            'note_barang' => in_array($noteBarang, ['DEAD_STOCK', 'SLOW_MOVING'], true) ? $noteBarang : '',
+            'notepo'      => in_array($notepo, ['SP', 'TP'], true) ? $notepo : '',
+        ];
+
+        $this->db->where('kode_barang', $kdBarang);
+        return $this->db->update('tbpo_barang', $data);
     }
 
     /**

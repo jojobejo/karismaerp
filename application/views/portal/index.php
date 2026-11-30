@@ -87,6 +87,30 @@
             box-shadow: 0 8px 24px rgba(28, 72, 132, .12);
         }
 
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .login-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 18px;
+            color: #fff;
+            border: 1px solid var(--blue);
+            border-radius: 999px;
+            background: var(--blue);
+            font-size: .76rem;
+            font-weight: 800;
+            text-decoration: none;
+        }
+
+        .login-button:hover { background: var(--navy); border-color: var(--navy); }
+        .login-button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
+
         .system-status {
             display: inline-flex;
             align-items: center;
@@ -485,7 +509,9 @@
 
         @media (max-width: 575px) {
             .portal-shell { width: min(100% - 24px, 1440px); padding-top: 18px; }
-            .topbar { align-items: flex-start; }
+            .topbar { align-items: flex-start; flex-wrap: wrap; }
+            .topbar-actions { margin-left: auto; }
+            .login-button { padding: 8px 14px; font-size: .7rem; }
             .brand { max-width: 230px; font-size: .86rem; }
             .brand-logo { width: 40px; height: 40px; }
             .system-status { padding: 8px 10px; font-size: .62rem; }
@@ -520,7 +546,10 @@
             <img class="brand-logo" src="<?= $portal_asset_base ?>assets/images/Karisma.png" alt="Logo Karisma">
             <span>PT. Karisma Indoagro Universal</span>
         </div>
-        <div class="system-status"><span class="status-dot"></span> System Online</div>
+        <div class="topbar-actions">
+            <div class="system-status"><span class="status-dot"></span> System Online</div>
+            <a class="login-button" href="<?= site_url('auth') ?>">Login</a>
+        </div>
     </header>
 
     <section class="portal-hero" aria-labelledby="portal-title">

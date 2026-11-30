@@ -477,6 +477,8 @@ class M_Keuangan extends CI_Model
             " . $this->master_barang_text_select('kode_akun_pengiriman_beli', '51032') . ",
             " . $this->master_barang_text_select('kode_akun_pengiriman_jual', '64030') . ",
             " . $this->master_barang_text_select('kode_akun_retur_penjualan', '41034') . ",
+            " . $this->master_barang_text_select('note_barang', '') . ",
+            " . $this->master_barang_text_select('notepo', '') . ",
             " . ($this->master_suplier_table_exists() ? "COALESCE(s.nama_suplier, a.kd_suplier, '') AS nama_suplier" : "COALESCE(a.kd_suplier, '') AS nama_suplier") . "
         ", false);
         $this->db->from('tbpo_barang a');
@@ -571,6 +573,14 @@ class M_Keuangan extends CI_Model
         ] as $field) {
             if ($this->master_barang_field_exists($field) && isset($input[$field])) {
                 $data[$field] = $input[$field];
+            }
+        }
+
+        if (!empty($input['_include_purchasing_fields'])) {
+            foreach (['note_barang', 'notepo'] as $purchField) {
+                if ($this->master_barang_field_exists($purchField) && isset($input[$purchField])) {
+                    $data[$purchField] = $input[$purchField];
+                }
             }
         }
 

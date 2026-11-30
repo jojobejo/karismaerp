@@ -638,6 +638,7 @@ class C_Keuangan extends CI_Controller
             'lv' => (int)$this->session->userdata('lv'),
             'can_full_edit' => $this->can_full_edit_master_barang(),
             'can_info_lain_edit' => $this->can_edit_info_lain_master_barang(),
+            'can_purchasing_edit' => $this->can_edit_purchasing_master_barang(),
         ];
 
         $this->load->view('partial/main/header.php', $data);
@@ -656,6 +657,12 @@ class C_Keuangan extends CI_Controller
 
     private function master_barang_payload()
     {
+        $rawNoteBarang = strtoupper(trim((string)$this->input->post('note_barang', true)));
+        $noteBarang = in_array($rawNoteBarang, ['DEAD_STOCK', 'SLOW_MOVING'], true) ? $rawNoteBarang : '';
+
+        $rawNotepo = strtoupper(trim((string)$this->input->post('notepo', true)));
+        $notepo = in_array($rawNotepo, ['SP', 'TP'], true) ? $rawNotepo : '';
+
         return [
             'kode_barang' => trim((string)$this->input->post('kode_barang', true)),
             'kd_suplier'  => trim((string)$this->input->post('kd_suplier', true)),
@@ -694,7 +701,24 @@ class C_Keuangan extends CI_Controller
             'kode_akun_pengiriman_beli' => trim((string)$this->input->post('kode_akun_pengiriman_beli', true)),
             'kode_akun_pengiriman_jual' => trim((string)$this->input->post('kode_akun_pengiriman_jual', true)),
             'kode_akun_retur_penjualan' => trim((string)$this->input->post('kode_akun_retur_penjualan', true)),
+            'note_barang' => $noteBarang,
+            'notepo'      => $notepo,
+            '_include_purchasing_fields' => $this->can_edit_purchasing_master_barang(),
         ];
+    }
+
+    private function can_edit_purchasing_master_barang()
+    {
+        $jobdesk = strtoupper(trim((string)$this->session->userdata('jobdesk')));
+        $departemen = strtoupper(trim((string)($this->session->userdata('departemen') ?: $this->session->userdata('departement'))));
+        $username = strtolower(trim((string)$this->session->userdata('username')));
+        $level = (int)$this->session->userdata('lv');
+
+        return in_array($jobdesk, ['ADMINPURCHASING', 'ADMIN PURCHASING', 'MT KADEP PURCHASING', 'PURCHASING', 'ADMIN'], true)
+            || strpos($departemen, 'PURCHASING') !== false
+            || $username === 'admin'
+            || $level >= 99
+            || (bool)$this->session->userdata('is_admin_dashboard');
     }
 
     private function can_full_edit_master_barang()
@@ -784,6 +808,8 @@ class C_Keuangan extends CI_Controller
                 'kelompok_dagang_label' => $row->kelompok_dagang_label,
                 'is_active'   => $row->is_active,
                 'is_lot'      => $row->is_lot,
+                'note_barang' => isset($row->note_barang) ? $row->note_barang : '',
+                'notepo'      => isset($row->notepo) ? $row->notepo : '',
             ];
         }
 

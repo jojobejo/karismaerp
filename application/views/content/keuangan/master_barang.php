@@ -2,6 +2,7 @@
 $access = isset($master_barang_access) && is_array($master_barang_access) ? $master_barang_access : [];
 $canFullEdit = !empty($access['can_full_edit']);
 $canInfoLainEdit = !empty($access['can_info_lain_edit']);
+$canPurchasingEdit = !empty($access['can_purchasing_edit']);
 $jobdesk = isset($access['jobdesk']) ? (string)$access['jobdesk'] : '';
 $isAdmkeu = (strtolower(trim((string)$this->session->userdata('username'))) === 'admkeu');
 $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
@@ -409,6 +410,96 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
         white-space: nowrap;
     }
 
+    .master-barang-page .purchasing-card-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 20px;
+        max-width: 780px;
+        padding-top: 6px;
+    }
+
+    .master-barang-page .purchasing-section-card {
+        border: 1px solid #d9e2ec;
+        border-radius: 6px;
+        background: #f8fafc;
+        padding: 18px 20px;
+    }
+
+    .master-barang-page .purchasing-section-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: #1e293b;
+        margin-bottom: 6px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .master-barang-page .purchasing-section-subtitle {
+        font-size: 12.5px;
+        color: #64748b;
+        margin-bottom: 14px;
+    }
+
+    .master-barang-page .checklist-btn-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .master-barang-page .checklist-option-card {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 16px;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 6px;
+        background: #ffffff;
+        cursor: pointer;
+        font-weight: 700;
+        font-size: 14px;
+        color: #334155;
+        transition: all 0.15s ease-in-out;
+        user-select: none;
+        margin: 0;
+    }
+
+    .master-barang-page .checklist-option-card:hover {
+        border-color: #1788b8;
+        background: #f0f9ff;
+    }
+
+    .master-barang-page .checklist-option-card.is-checked-dead {
+        border-color: #dc2626;
+        background: #fef2f2;
+        color: #991b1b;
+    }
+
+    .master-barang-page .checklist-option-card.is-checked-slow {
+        border-color: #d97706;
+        background: #fffbeb;
+        color: #92400e;
+    }
+
+    .master-barang-page .checklist-option-card.is-checked-sp {
+        border-color: #16a34a;
+        background: #f0fdf4;
+        color: #166534;
+    }
+
+    .master-barang-page .checklist-option-card.is-checked-tp {
+        border-color: #475569;
+        background: #f1f5f9;
+        color: #1e293b;
+    }
+
+    .master-barang-page .checklist-option-card input[type="checkbox"] {
+        width: 17px;
+        height: 17px;
+        cursor: pointer;
+        margin: 0;
+    }
+
     @media (max-width: 991.98px) {
         .master-barang-page .form-grid {
             grid-template-columns: 1fr;
@@ -557,6 +648,9 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                                             <a class="nav-link" id="tab-info-lain-link" data-toggle="tab" href="#tab-info-lain" role="tab">Info Lain</a>
                                         </li>
                                         <li class="nav-item">
+                                            <a class="nav-link" id="tab-purchasing-link" data-toggle="tab" href="#tab-purchasing" role="tab">Informasi Purchasing</a>
+                                        </li>
+                                        <li class="nav-item">
                                             <a class="nav-link" id="tab-gambar-link" data-toggle="tab" href="#tab-gambar" role="tab">Gambar</a>
                                         </li>
                                     </ul>
@@ -699,6 +793,57 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                                                     </div>
                                                 </div>
                                             </div>
+                                        </div>
+
+                                        <div class="tab-pane fade" id="tab-purchasing" role="tabpanel">
+                                            <input type="hidden" id="note_barang" name="note_barang" value="">
+                                            <input type="hidden" id="notepo" name="notepo" value="">
+
+                                            <div class="purchasing-card-grid">
+                                                <div class="purchasing-section-card">
+                                                    <div class="purchasing-section-title">
+                                                        <i class="fas fa-boxes text-primary"></i> Note Barang
+                                                    </div>
+                                                    <div class="purchasing-section-subtitle">
+                                                        Pilih status pergerakan stok barang (pilih salah satu atau kosongkan jika normal):
+                                                    </div>
+                                                    <div class="checklist-btn-group">
+                                                        <label class="checklist-option-card" id="card_note_dead_stock" for="chk_note_dead_stock">
+                                                            <input type="checkbox" class="note-barang-check" id="chk_note_dead_stock" value="DEAD_STOCK">
+                                                            <span><i class="fas fa-ban text-danger mr-1"></i> Dead Stock</span>
+                                                        </label>
+                                                        <label class="checklist-option-card" id="card_note_slow_moving" for="chk_note_slow_moving">
+                                                            <input type="checkbox" class="note-barang-check" id="chk_note_slow_moving" value="SLOW_MOVING">
+                                                            <span><i class="fas fa-hourglass-half text-warning mr-1"></i> Slow Moving</span>
+                                                        </label>
+                                                    </div>
+                                                </div>
+
+                                                <div class="purchasing-section-card">
+                                                    <div class="purchasing-section-title">
+                                                        <i class="fas fa-file-contract text-info"></i> Note PO (`notepo`)
+                                                    </div>
+                                                    <div class="purchasing-section-subtitle">
+                                                        Status kebijakan pemesanan Purchase Order untuk disajikan pada Buffer Stock:
+                                                    </div>
+                                                    <div class="checklist-btn-group">
+                                                        <label class="checklist-option-card" id="card_notepo_sp" for="chk_notepo_sp">
+                                                            <input type="checkbox" class="notepo-check" id="chk_notepo_sp" value="SP">
+                                                            <span><i class="fas fa-check-circle text-success mr-1"></i> SP (Sesuai PO)</span>
+                                                        </label>
+                                                        <label class="checklist-option-card" id="card_notepo_tp" for="chk_notepo_tp">
+                                                            <input type="checkbox" class="notepo-check" id="chk_notepo_tp" value="TP">
+                                                            <span><i class="fas fa-times-circle text-secondary mr-1"></i> TP (Tidak PO)</span>
+                                                        </label>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <?php if (!$canPurchasingEdit) : ?>
+                                                <div class="readonly-note mt-3">
+                                                    <i class="fas fa-lock mr-1"></i> Tab <strong>Informasi Purchasing</strong> hanya dapat diubah oleh role <strong>Purchasing</strong> dan <strong>Admin</strong>.
+                                                </div>
+                                            <?php endif; ?>
                                         </div>
 
                                         <div class="tab-pane fade" id="tab-gambar" role="tabpanel">
