@@ -431,7 +431,18 @@ $format_payment = function($value) {
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-right">
-                                            Rp <?= number_format($d['hrg_satuan'], 0, ',', '.') ?>
+                                            <?php
+                                                $is_below_pl = !empty($d['is_below_pricelist']);
+                                                $harga_pl = isset($d['harga_pricelist']) ? (float)$d['harga_pricelist'] : 0.0;
+                                            ?>
+                                            <span class="<?= $is_below_pl ? 'text-danger font-weight-bold' : '' ?>">
+                                                Rp <?= number_format($d['hrg_satuan'], 0, ',', '.') ?>
+                                            </span>
+                                            <?php if ($is_below_pl): ?>
+                                                <br><small class="text-danger font-weight-bold"><i class="fas fa-exclamation-circle mr-1"></i>Di bawah pricelist<?= $harga_pl > 0 ? ' (Rp ' . number_format($harga_pl, 0, ',', '.') . ')' : '' ?></small>
+                                            <?php elseif ($harga_pl > 0): ?>
+                                                <br><small class="text-muted">PL: Rp <?= number_format($harga_pl, 0, ',', '.') ?></small>
+                                            <?php endif; ?>
                                             <?php if (!empty($d['harga_approval_by'])): ?>
                                                 <?php
                                                     $harga_approval_labels = [
@@ -628,7 +639,16 @@ $format_payment = function($value) {
                                                                         </small>
                                                                     </td>
                                                                     <td class="text-right"><?= number_format((float)($item['qty'] ?? 0), 2) ?></td>
-                                                                    <td class="text-right">Rp <?= number_format((float)($item['hrg_satuan'] ?? 0), 0, ',', '.') ?></td>
+                                                                    <?php
+                                                                        $is_item_below_pl = !empty($item['is_below_pricelist']);
+                                                                        $item_pl = isset($item['harga_pricelist']) ? (float)$item['harga_pricelist'] : 0.0;
+                                                                    ?>
+                                                                    <td class="text-right <?= $is_item_below_pl ? 'text-danger font-weight-bold' : '' ?>">
+                                                                        Rp <?= number_format((float)($item['hrg_satuan'] ?? 0), 0, ',', '.') ?>
+                                                                        <?php if ($is_item_below_pl): ?>
+                                                                            <br><small class="text-danger font-weight-bold">Di bawah pricelist<?= $item_pl > 0 ? ' (Rp ' . number_format($item_pl, 0, ',', '.') . ')' : '' ?></small>
+                                                                        <?php endif; ?>
+                                                                    </td>
                                                                     <td class="text-right font-weight-bold">Rp <?= number_format((float)($item['total_harga'] ?? 0), 0, ',', '.') ?></td>
                                                                 </tr>
                                                             <?php endforeach; ?>

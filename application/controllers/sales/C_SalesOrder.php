@@ -1798,10 +1798,15 @@ class C_SalesOrder extends CI_Controller
                 $this->_getUsername()
             );
         }
+        $updatedDetail = $updated
+            ? $this->db->get_where('tbso_sales_order_detail', ['id' => $id_so_detail])->row_array()
+            : null;
         echo json_encode([
             'msg' => $updated ? 'success' : 'error',
             'message' => $updated ? 'Harga SO berhasil diperbarui.' : 'Gagal memperbarui harga SO.',
             'harga' => $harga,
+            'harga_pricelist' => isset($updatedDetail['harga_pricelist']) ? (float)$updatedDetail['harga_pricelist'] : null,
+            'is_below_pricelist' => (int)($updatedDetail['is_below_pricelist'] ?? 0),
         ]);
         exit;
     }
@@ -1814,6 +1819,7 @@ class C_SalesOrder extends CI_Controller
         $this->_ensureSoCaraPembayaranColumn();
         $this->_ensureTestMarketColumns();
         $this->_ensureSoDetailTempoColumn();
+        $this->M_SalesOrder->ensure_pricelist_columns();
 
         $data['page_title']     = 'KARISMA - Buat Sales Order';
         $data['no_so']          = $this->M_SalesOrder->generate_no_so();
@@ -1846,6 +1852,7 @@ class C_SalesOrder extends CI_Controller
         $this->_ensureSoCaraPembayaranColumn();
         $this->_ensureTestMarketColumns();
         $this->_ensureSoDetailTempoColumn();
+        $this->M_SalesOrder->ensure_pricelist_columns();
 
         $post      = $this->input->post(null, true);
         $details   = $this->_parse_detail_post($post);
@@ -2089,6 +2096,7 @@ class C_SalesOrder extends CI_Controller
         $this->_ensureSoCaraPembayaranColumn();
         $this->_ensureTestMarketColumns();
         $this->_ensureSoDetailTempoColumn();
+        $this->M_SalesOrder->ensure_pricelist_columns();
 
         $so = $this->M_SalesOrder->get_so($id_so);
         if ($so && !$this->_canAccessSo($so)) {
@@ -2177,6 +2185,7 @@ class C_SalesOrder extends CI_Controller
         $this->_ensureSoCaraPembayaranColumn();
         $this->_ensureTestMarketColumns();
         $this->_ensureSoDetailTempoColumn();
+        $this->M_SalesOrder->ensure_pricelist_columns();
 
         $so = $this->M_SalesOrder->get_so($id_so);
         if (!$so) show_404();
@@ -6695,8 +6704,12 @@ class C_SalesOrder extends CI_Controller
                 $kd_barang,
                 $exclude_id_so ?: null
             );
+            $pricelistMap = $this->M_SalesOrder->get_pricelist_map_by_kode(array_column($stock, 'kd_barang'));
 
             foreach ($stock as &$row) {
+                $kodeKey = strtoupper(trim((string)($row['kd_barang'] ?? '')));
+                $row['harga_pricelist'] = isset($pricelistMap[$kodeKey]) ? (float)$pricelistMap[$kodeKey]['harga_pricelist'] : 0.0;
+                $row['pricelist_tiers'] = isset($pricelistMap[$kodeKey]['tiers']) ? $pricelistMap[$kodeKey]['tiers'] : [];
                 $row['available_stock'] = (float)($row['available_stock'] ?? 0);
                 $row['available_box']   = (int)($row['available_box']    ?? 0);
                 $row['available_ecer']  = (int)($row['available_ecer']   ?? 0);
