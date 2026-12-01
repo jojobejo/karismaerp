@@ -507,8 +507,17 @@ $back_label = $is_admin_sc_context ? 'Kembali ke Faktur Selesai' : 'Kembali ke S
                                             <?= $qty_box > 0 ? number_format($qty_box, 0, ',', '.') . ' box' : '' ?>
                                             <?= $qty_pcs > 0 ? ($qty_box > 0 ? ' + ' : '') . number_format($qty_pcs, 0, ',', '.') . ' pcs' : '' ?>
                                         </td>
-                                        <td class="text-right">
+                                        <?php
+                                            $is_below_pl = !empty($d['is_below_pricelist']);
+                                            $harga_pl = isset($d['harga_pricelist']) ? (float)$d['harga_pricelist'] : 0.0;
+                                        ?>
+                                        <td class="text-right <?= $is_below_pl ? 'text-danger font-weight-bold' : '' ?>">
                                             Rp <?= number_format($d['hrg_satuan'], 0, ',', '.') ?>
+                                            <?php if ($is_below_pl): ?>
+                                                <br><small class="text-danger font-weight-bold"><i class="fas fa-exclamation-circle mr-1"></i>Di bawah pricelist<?= $harga_pl > 0 ? ' (Rp ' . number_format($harga_pl, 0, ',', '.') . ')' : '' ?></small>
+                                            <?php elseif ($harga_pl > 0): ?>
+                                                <br><small class="text-muted">PL: Rp <?= number_format($harga_pl, 0, ',', '.') ?></small>
+                                            <?php endif; ?>
                                         </td>
                                         <td class="text-right">
                                             <?= $d['disc'] > 0 ? $d['disc'] . '%' : '-' ?>

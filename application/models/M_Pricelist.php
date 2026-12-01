@@ -1284,10 +1284,11 @@ class M_Pricelist extends CI_Model
         ")->result_array();
 
         $mulsaPeriodes = $this->db->query("
-            SELECT DISTINCT sub_group_periode
+            SELECT sub_group_periode
             FROM tb_pricelist_sheet_items
             WHERE sheet_type = 'MULSA' AND is_active = 1 AND COALESCE(TRIM(sub_group_periode), '') != ''
-            ORDER BY id_item ASC
+            GROUP BY sub_group_periode
+            ORDER BY MIN(id_item) ASC
         ")->result_array();
 
         return [

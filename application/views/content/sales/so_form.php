@@ -680,6 +680,22 @@ document.addEventListener('focusout', function(e) {
 /* ================================================================
    BUILD ROW HTML
 ================================================================ */
+var rowPricelistTiers = {};
+var rowPricelistBase = {};
+
+function resolveQtyTierMatch(tiers, qtyBox) {
+    if (!Array.isArray(tiers) || !tiers.length || !(qtyBox > 0)) return null;
+    for (var t = 0; t < tiers.length; t++) {
+        var tier = tiers[t];
+        var minOk = qtyBox >= parseFloat(tier.min_qty || 0);
+        var maxOk = (tier.max_qty === null || tier.max_qty === undefined || tier.max_qty === '') || (qtyBox <= parseFloat(tier.max_qty));
+        if (minOk && maxOk) return tier;
+    }
+    var first = tiers[0];
+    var last = tiers[tiers.length - 1];
+    return (qtyBox < parseFloat(first.min_qty || 0)) ? first : last;
+}
+
 function buatBaris(idx, d) {
     d = d || {};
     var kd     = d.kd_barang    || '';
@@ -689,6 +705,10 @@ function buatBaris(idx, d) {
     var sat    = d.satuan       || '';
     var hrg    = parseFloat(d.hrg_satuan  || 0);
     var pk     = parseFloat(d.hrg_pokok   || 0);
+    var plBase = parseFloat(d.harga_pricelist || 0);
+    var tiers  = Array.isArray(d.pricelist_tiers) ? d.pricelist_tiers : [];
+    rowPricelistTiers[idx] = tiers;
+    rowPricelistBase[idx]  = plBase;
     var disc   = parseFloat(d.disc        || 0);
     var hargaApproval = d.harga_approval_by || '';
     var akun   = d.kode_akun    || '';
@@ -708,6 +728,12 @@ function buatBaris(idx, d) {
     var av     = parseFloat(d.available_stock || 0);
     var avBox  = Math.floor(av / isi);
     var avEcer = Math.floor(av % isi);
+    var matchedInitTier = resolveQtyTierMatch(tiers, qtyBox);
+    var pl = (matchedInitTier && parseFloat(matchedInitTier.harga || 0) > 0)
+        ? parseFloat(matchedInitTier.harga)
+        : plBase;
+    var plTierLabel = matchedInitTier ? (matchedInitTier.label || '') : '';
+    var isBelowPl = (pl > 0 && hrg > 0 && (hrg + 0.0001) < pl);
     var tempoVal = (d.tempo_hari !== undefined && d.tempo_hari !== null && d.tempo_hari !== '') ? parseInt(d.tempo_hari, 10) : '';
     var tempoMaster = (d.tempo_master_hari !== undefined && d.tempo_master_hari !== null && d.tempo_master_hari !== '') ? parseInt(d.tempo_master_hari, 10) : tempoVal;
     var isMasterMismatch = (kd !== '' && tempoVal !== '' && tempoMaster !== '' && tempoVal !== tempoMaster);
@@ -735,6 +761,7 @@ function buatBaris(idx, d) {
        + '<input type="hidden" name="nama_barang[]" id="nm_'+idx+'" value="'+esc(nm)+'">'
        + '<input type="hidden" name="satuan[]"      id="sat_'+idx+'" value="'+esc(sat)+'">'
        + '<input type="hidden" name="hrg_pokok[]"   id="pk_'+idx+'" value="'+pk+'">'
+       + '<input type="hidden" id="pl_'+idx+'" value="'+pl+'">'
        + '<input type="hidden" name="kode_akun[]"   value="'+esc(akun)+'">'
        + '<input type="hidden" name="berat_gram[]"  id="bg_'+idx+'" value="'+beratG+'">'
        + '<input type="hidden" name="kubikasi_m3[]" id="km_'+idx+'" value="'+kubikM+'">'
@@ -797,7 +824,9 @@ function buatBaris(idx, d) {
     /* 6 Harga (Manual Input) */
     h += '<td>'
        + '<input type="text" inputmode="numeric" autocomplete="off" name="hrg_satuan[]" id="hrg_'+idx+'"'
-       + ' class="form-control form-control-sm text-right" value="'+(hrg > 0 ? formatHargaInput(hrg) : '')+'" placeholder="Harga" required>'
+       + ' class="form-control form-control-sm text-right'+(isBelowPl ? ' text-danger border-danger font-weight-bold' : '')+'" value="'+(hrg > 0 ? formatHargaInput(hrg) : '')+'" placeholder="Harga" required>'
+       + '<small id="pl_info_'+idx+'" class="text-muted mt-1 '+(pl > 0 ? 'd-block' : 'd-none')+'">Pricelist'+(plTierLabel ? ' ('+esc(plTierLabel)+')' : '')+': <b>Rp <span id="pl_val_'+idx+'">'+fmtNum(pl)+'</span></b></small>'
+       + '<small id="pl_warn_'+idx+'" class="text-danger font-weight-bold '+(isBelowPl ? 'd-block' : 'd-none')+'"><i class="fas fa-exclamation-circle mr-1"></i>Di bawah pricelist</small>'
        + '<div id="hargaapproval_wrap_'+idx+'" class="mt-1" style="'+(hargaApproval ? '' : 'display:none')+'">'
        +   '<select name="harga_approval_by[]" id="hargaapproval_'+idx+'" class="form-control form-control-sm">'
        +     '<option value="">-- Approval harga --</option>'
@@ -839,8 +868,14 @@ function bindBaris(idx) {
     ['qtybox_','qtyecer_','disc_'].forEach(function(f) {
         var el = document.getElementById(f+idx);
         if (!el) return;
-        el.addEventListener('input',  function(){ hitungBaris(idx); });
-        el.addEventListener('change', function(){ hitungBaris(idx); });
+        el.addEventListener('input',  function(){
+            if (f === 'qtybox_') applyQtyTierPrice(idx);
+            hitungBaris(idx);
+        });
+        el.addEventListener('change', function(){
+            if (f === 'qtybox_') applyQtyTierPrice(idx);
+            hitungBaris(idx);
+        });
     });
 
     var elHarga = document.getElementById('hrg_'+idx);
@@ -927,7 +962,75 @@ function bindBaris(idx) {
 /* ================================================================
    KALKULASI
 ================================================================ */
+function applyQtyTierPrice(idx) {
+    var tiers = rowPricelistTiers[idx] || [];
+    var basePl = parseFloat(rowPricelistBase[idx] || 0);
+    var elPl = document.getElementById('pl_' + idx);
+    var elPlInfo = document.getElementById('pl_info_' + idx);
+    var elHrg = document.getElementById('hrg_' + idx);
+    var qtyBox = parseFloat((document.getElementById('qtybox_' + idx) || {value: 0}).value) || 0;
+
+    if (!elPl) return;
+
+    var matched = resolveQtyTierMatch(tiers, qtyBox);
+    if (matched && parseFloat(matched.harga || 0) > 0) {
+        var tierHarga = parseFloat(matched.harga);
+        elPl.value = tierHarga;
+        if (elPlInfo) {
+            elPlInfo.innerHTML = 'Pricelist (' + esc(matched.label || '') + '): <b>Rp <span id="pl_val_' + idx + '">' + fmtNum(tierHarga) + '</span></b>';
+            elPlInfo.classList.remove('d-none');
+            elPlInfo.classList.add('d-block');
+        }
+        if (elHrg) {
+            elHrg.value = formatHargaInput(tierHarga);
+        }
+    } else {
+        elPl.value = basePl;
+        if (elPlInfo) {
+            elPlInfo.innerHTML = 'Pricelist: <b>Rp <span id="pl_val_' + idx + '">' + fmtNum(basePl) + '</span></b>';
+            elPlInfo.classList.toggle('d-block', basePl > 0);
+            elPlInfo.classList.toggle('d-none', !(basePl > 0));
+        }
+        if (elHrg && Array.isArray(tiers) && tiers.length > 0 && basePl > 0) {
+            elHrg.value = formatHargaInput(basePl);
+        }
+    }
+}
+
+function updatePricelistIndicator(idx) {
+    var elHrg = document.getElementById('hrg_' + idx);
+    var elPl = document.getElementById('pl_' + idx);
+    var elPlInfo = document.getElementById('pl_info_' + idx);
+    var elPlVal = document.getElementById('pl_val_' + idx);
+    var elPlWarn = document.getElementById('pl_warn_' + idx);
+    if (!elHrg || !elPl) return;
+
+    var pl = parseFloat(elPl.value || 0);
+    var hrg = parseHargaInput(elHrg.value);
+
+    if (elPlInfo && elPlVal) {
+        if (pl > 0) {
+            elPlVal.textContent = fmtNum(pl);
+            elPlInfo.classList.remove('d-none');
+            elPlInfo.classList.add('d-block');
+        } else {
+            elPlInfo.classList.remove('d-block');
+            elPlInfo.classList.add('d-none');
+        }
+    }
+
+    var isBelow = (pl > 0 && hrg > 0 && (hrg + 0.0001) < pl);
+    elHrg.classList.toggle('text-danger', isBelow);
+    elHrg.classList.toggle('border-danger', isBelow);
+    elHrg.classList.toggle('font-weight-bold', isBelow);
+    if (elPlWarn) {
+        elPlWarn.classList.toggle('d-none', !isBelow);
+        elPlWarn.classList.toggle('d-block', isBelow);
+    }
+}
+
 function hitungBaris(idx) {
+    updatePricelistIndicator(idx);
     function v(id) {
         var e=document.getElementById(id);
         if (!e) return 0;
@@ -1130,9 +1233,16 @@ function renderStock(data) {
         var tempo = (d.tempo_hari !== undefined && d.tempo_hari !== null && d.tempo_hari !== '') ? parseInt(d.tempo_hari, 10) : 30;
         var tempoBadge = getTempoBadgeClass(tempo);
 
+        var itemTiers = Array.isArray(d.pricelist_tiers) ? d.pricelist_tiers : [];
+        var tierSummary = itemTiers.length
+            ? itemTiers.map(function(t){ return esc(t.label) + ': Rp ' + fmtNum(parseFloat(t.harga||0)); }).join(' | ')
+            : '';
+
         html+='<tr class="tr-pick-stock-row" style="cursor:pointer;" tabindex="0" data-stock-key="'+esc(stockKey)+'">';
         html+='<td><span class="stock-code-badge">'+esc(kd)+'</span>'
             +'<span class="stock-name-main">'+esc(d.nama_barang||'')+'</span>'
+            +(parseFloat(d.harga_pricelist||0) > 0 ? '<span class="stock-name-sub text-primary font-weight-bold">Pricelist: Rp '+fmtNum(parseFloat(d.harga_pricelist||0))+'</span>' : '')
+            +(tierSummary ? '<span class="stock-name-sub text-info">'+tierSummary+'</span>' : '')
             +(!isNew?'<span class="stock-name-sub">Lot lain untuk barang yang sama</span>':'')
             +'</td>';
         html+='<td class="text-center"><span class="badge badge-light border">'+esc(fokus)+'</span></td>';
@@ -1150,6 +1260,8 @@ function renderStock(data) {
             +' data-lot="'+esc(d.no_lot||'')+'" data-sat="'+esc(d.satuan||'')+'" data-av="'+avT+'"'
             +' data-ton="'+parseFloat(d.berat_gram||0)+'" data-kub="'+parseFloat(d.kubikasi_m3||0)+'"'
             +' data-isi="'+isi+'" data-gudang="'+esc(gdgId)+'" data-pk="'+parseFloat(d.hpp||0)+'"'
+            +' data-pl="'+parseFloat(d.harga_pricelist||0)+'"'
+            +' data-tiers="'+esc(JSON.stringify(itemTiers))+'"'
             +' data-fokus="'+esc(fokus)+'" data-tempo="'+tempo+'"'
             +' data-stock-key="'+esc(stockKey)+'">'
             +'<i class="fas fa-check mr-1"></i>Pilih</button></td>';
@@ -1181,6 +1293,23 @@ function applyBarangKeBaris(i, btn) {
     document.getElementById('nmlbl_' +i).innerHTML   = esc(btn.dataset.nm);
     document.getElementById('fokuslbl_' +i).textContent = produkFokus;
     document.getElementById('pk_'    +i).value       = btn.dataset.pk;
+    var plBasePicked = parseFloat(btn.dataset.pl || 0);
+    var tiersPicked = [];
+    try {
+        tiersPicked = btn.dataset.tiers ? JSON.parse(btn.dataset.tiers) : [];
+    } catch (err) {
+        tiersPicked = [];
+    }
+    rowPricelistBase[i] = plBasePicked;
+    rowPricelistTiers[i] = Array.isArray(tiersPicked) ? tiersPicked : [];
+    var plEl = document.getElementById('pl_' + i);
+    if (plEl) plEl.value = plBasePicked;
+    var hrgEl = document.getElementById('hrg_' + i);
+    if (hrgEl) {
+        hrgEl.value = plBasePicked > 0 ? formatHargaInput(plBasePicked) : '';
+    }
+    applyQtyTierPrice(i);
+    updatePricelistIndicator(i);
     document.getElementById('sat_'   +i).value       = btn.dataset.sat;
     document.getElementById('satlbl_'+i).value       = btn.dataset.sat;
     document.getElementById('bg_'    +i).value       = beratBarang;

@@ -161,6 +161,7 @@
                                         <th>Barang</th>
                                         <th class="text-center">Tempo</th>
                                         <th>Lot / Exp</th>
+                                        <th class="text-right">Harga</th>
                                         <th class="text-right">Qty</th>
                                         <th>Catatan Verifikasi</th>
                                     </tr>
@@ -232,6 +233,20 @@
                                                      <?php endif; ?>
                                                      Exp: <?= !empty($detail['expired_date']) ? date('d/m/Y', strtotime($detail['expired_date'])) : '-' ?>
                                                  </small>
+                                             </td>
+                                             <?php
+                                                 $is_below_pl = !empty($detail['is_below_pricelist']);
+                                                 $harga_pl = isset($detail['harga_pricelist']) ? (float)$detail['harga_pricelist'] : 0.0;
+                                             ?>
+                                             <td class="text-right">
+                                                 <span class="<?= $is_below_pl ? 'text-danger font-weight-bold' : '' ?>">
+                                                     Rp <?= number_format((float)($detail['hrg_satuan'] ?? 0), 0, ',', '.') ?>
+                                                 </span>
+                                                 <?php if ($is_below_pl): ?>
+                                                     <br><small class="text-danger font-weight-bold"><i class="fas fa-exclamation-circle mr-1"></i>Di bawah pricelist<?= $harga_pl > 0 ? ' (Rp ' . number_format($harga_pl, 0, ',', '.') . ')' : '' ?></small>
+                                                 <?php elseif ($harga_pl > 0): ?>
+                                                     <br><small class="text-muted">PL: Rp <?= number_format($harga_pl, 0, ',', '.') ?></small>
+                                                 <?php endif; ?>
                                              </td>
                                              <td class="text-right font-weight-bold text-success">
                                                  <?php if ($box > 0): ?>

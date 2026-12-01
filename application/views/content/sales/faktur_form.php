@@ -254,13 +254,18 @@ $faktur_back_url = $is_admin_sc_context
                                                 <input type="hidden" class="max-outstanding" value="<?= $outstanding ?>">
                                             </td>
                                             <td class="text-right" style="min-width:150px;">
+                                                <?php
+                                                    $is_below_pl = !empty($d['is_below_pricelist']);
+                                                    $harga_pl = isset($d['harga_pricelist']) ? (float)$d['harga_pricelist'] : 0.0;
+                                                ?>
                                                 <input type="hidden"
                                                        class="harga-satuan-input"
                                                        name="hrg_satuan[]"
                                                        value="<?= (float)$d['hrg_satuan'] ?>"
-                                                       data-row="<?= $i ?>">
+                                                       data-row="<?= $i ?>"
+                                                       data-pricelist="<?= $harga_pl ?>">
                                                 <div class="d-flex align-items-center justify-content-end">
-                                                    <span class="harga-satuan-text mr-2" data-row="<?= $i ?>">
+                                                    <span class="harga-satuan-text mr-2 <?= $is_below_pl ? 'text-danger font-weight-bold' : '' ?>" data-row="<?= $i ?>">
                                                         Rp <?= number_format($d['hrg_satuan'], 0, ',', '.') ?>
                                                     </span>
                                                     <button type="button"
@@ -271,6 +276,14 @@ $faktur_back_url = $is_admin_sc_context
                                                         <i class="fas fa-edit"></i>
                                                     </button>
                                                 </div>
+                                                <small class="text-danger font-weight-bold text-right pricelist-below-label <?= $is_below_pl ? 'd-block' : 'd-none' ?>" data-row="<?= $i ?>">
+                                                    <i class="fas fa-exclamation-circle mr-1"></i>Di bawah pricelist<?= $harga_pl > 0 ? ' (Rp ' . number_format($harga_pl, 0, ',', '.') . ')' : '' ?>
+                                                </small>
+                                                <?php if ($harga_pl > 0): ?>
+                                                    <small class="text-muted text-right pricelist-ref-label <?= $is_below_pl ? 'd-none' : 'd-block' ?>" data-row="<?= $i ?>">
+                                                        PL: Rp <?= number_format($harga_pl, 0, ',', '.') ?>
+                                                    </small>
+                                                <?php endif; ?>
                                                 <?php if (!empty($d['hrg_awal_so']) && !empty($is_faktur_z)): ?>
                                                     <small class="text-muted d-block text-right" style="text-decoration: line-through; font-size: 10.5px;">
                                                         Semula: Rp <?= number_format($d['hrg_awal_so'], 0, ',', '.') ?>
@@ -704,8 +717,24 @@ $(document).ready(function () {
                 }
 
                 const savedHarga = parseFloat(response.harga) || harga;
-                $('.harga-satuan-input[data-row="' + row + '"]').val(savedHarga);
-                $('.harga-satuan-text[data-row="' + row + '"]').text(formatRupiah(savedHarga));
+                const $hargaInput = $('.harga-satuan-input[data-row="' + row + '"]');
+                const $hargaText = $('.harga-satuan-text[data-row="' + row + '"]');
+                const plVal = (response.harga_pricelist !== undefined && response.harga_pricelist !== null)
+                    ? parseFloat(response.harga_pricelist)
+                    : parseFloat($hargaInput.data('pricelist') || 0);
+                const isBelowPl = response.is_below_pricelist !== undefined
+                    ? parseInt(response.is_below_pricelist, 10) === 1
+                    : (plVal > 0 && savedHarga > 0 && (savedHarga + 0.0001) < plVal);
+
+                $hargaInput.val(savedHarga);
+                $hargaText.text(formatRupiah(savedHarga))
+                    .toggleClass('text-danger font-weight-bold', isBelowPl);
+                $('.pricelist-below-label[data-row="' + row + '"]')
+                    .toggleClass('d-block', isBelowPl)
+                    .toggleClass('d-none', !isBelowPl);
+                $('.pricelist-ref-label[data-row="' + row + '"]')
+                    .toggleClass('d-block', !isBelowPl && plVal > 0)
+                    .toggleClass('d-none', isBelowPl || plVal <= 0);
                 hitungSubtotal();
                 $('#modalEditHarga').modal('hide');
                 salesToast('success', response.message || 'Harga SO berhasil diperbarui.');

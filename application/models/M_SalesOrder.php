@@ -156,7 +156,290 @@ class M_SalesOrder extends CI_Model
         if (!$this->db->field_exists('harga_approval_by', 'tbso_sales_order_detail')) {
             unset($detail['harga_approval_by']);
         }
+        if (!$this->db->field_exists('harga_pricelist', 'tbso_sales_order_detail')) {
+            unset($detail['harga_pricelist']);
+        }
+        if (!$this->db->field_exists('is_below_pricelist', 'tbso_sales_order_detail')) {
+            unset($detail['is_below_pricelist']);
+        }
         return $detail;
+    }
+
+    /**
+     * Memastikan kolom integrasi pricelist tersedia pada detail SO dan faktur.
+     */
+    public function ensure_pricelist_columns()
+    {
+        static $checked = false;
+        if ($checked) {
+            return;
+        }
+        $checked = true;
+
+        $this->load->dbforge();
+        foreach (['tbso_sales_order_detail', 'tbso_faktur_detail'] as $table) {
+            if (!$this->db->table_exists($table)) {
+                continue;
+            }
+            if (!$this->db->field_exists('harga_pricelist', $table)) {
+                $this->dbforge->add_column($table, [
+                    'harga_pricelist' => [
+                        'type' => 'DECIMAL',
+                        'constraint' => '18,2',
+                        'null' => true,
+                        'after' => 'hrg_pokok',
+                    ],
+                ]);
+            }
+            if (!$this->db->field_exists('is_below_pricelist', $table)) {
+                $this->dbforge->add_column($table, [
+                    'is_below_pricelist' => [
+                        'type' => 'TINYINT',
+                        'constraint' => 1,
+                        'null' => false,
+                        'default' => 0,
+                        'after' => 'harga_pricelist',
+                    ],
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Mem-parsing label rentang Tier QTY (contoh: "1-3 Box", "30-dst", ">25 Box")
+     * menjadi batas min_qty dan max_qty (null jika tanpa batas atas).
+     *
+     * @param string $label
+     * @return array|null
+     */
+    private function _parseQtyTierRange($label)
+    {
+        $clean = strtolower(trim((string)$label));
+        if ($clean === '') {
+            return null;
+        }
+
+        if (preg_match('/(\d+)\s*[-–]\s*(\d+)/', $clean, $m)) {
+            $min = (int)$m[1];
+            $max = (int)$m[2];
+            if ($max < $min) {
+                $tmp = $min;
+                $min = $max;
+                $max = $tmp;
+            }
+            return ['min_qty' => $min, 'max_qty' => $max];
+        }
+
+        if (preg_match('/(\d+)\s*[-–]\s*(dst|up|\+)/i', $clean, $m)) {
+            return ['min_qty' => (int)$m[1], 'max_qty' => null];
+        }
+
+        if (preg_match('/(>=|≥)\s*(\d+)/', $clean, $m)) {
+            return ['min_qty' => (int)$m[2], 'max_qty' => null];
+        }
+
+        if (preg_match('/>\s*(\d+)/', $clean, $m)) {
+            return ['min_qty' => (int)$m[1] + 1, 'max_qty' => null];
+        }
+
+        if (preg_match('/(<=|≤)\s*(\d+)/', $clean, $m)) {
+            return ['min_qty' => 0, 'max_qty' => (int)$m[2]];
+        }
+
+        if (preg_match('/<\s*(\d+)/', $clean, $m)) {
+            return ['min_qty' => 0, 'max_qty' => max(0, (int)$m[1] - 1)];
+        }
+
+        if (preg_match('/(\d+)/', $clean, $m)) {
+            $val = (int)$m[1];
+            return ['min_qty' => $val, 'max_qty' => $val];
+        }
+
+        return null;
+    }
+
+    /**
+     * Mengambil peta harga acuan pricelist dan daftar Tier QTY berdasarkan daftar kode barang.
+     * Prioritas sheet: UTAMA > PRODUK_ABC > MULSA, dan prioritas harga: R1 > R2 > Program.
+     *
+     * @param array $kodeList
+     * @return array
+     */
+    public function get_pricelist_map_by_kode(array $kodeList)
+    {
+        $uniqueCodes = array_values(array_unique(array_filter(array_map(function ($kd) {
+            return strtoupper(trim((string)$kd));
+        }, $kodeList))));
+
+        if (empty($uniqueCodes) || !$this->db->table_exists('tb_pricelist_sheet_items')) {
+            return [];
+        }
+
+        $rows = $this->db->query("
+            SELECT
+                id_item,
+                UPPER(TRIM(kode_barang)) AS kode_key,
+                sheet_type,
+                satuan_basis,
+                harga_r1_nominal,
+                harga_r2_nominal,
+                harga_program_nominal
+            FROM tb_pricelist_sheet_items
+            WHERE is_active = 1
+              AND kode_barang IS NOT NULL
+              AND TRIM(kode_barang) != ''
+              AND UPPER(TRIM(kode_barang)) IN ?
+            ORDER BY
+                FIELD(sheet_type, 'UTAMA', 'PRODUK_ABC', 'MULSA'),
+                id_item ASC
+        ", [$uniqueCodes])->result_array();
+
+        $map = [];
+        $itemIdToKode = [];
+        foreach ($rows as $row) {
+            $kodeKey = $row['kode_key'] ?? '';
+            if ($kodeKey === '') {
+                continue;
+            }
+            $r1 = (float)($row['harga_r1_nominal'] ?? 0);
+            $r2 = (float)($row['harga_r2_nominal'] ?? 0);
+            $prog = (float)($row['harga_program_nominal'] ?? 0);
+            $hargaAcuan = $r1 > 0 ? $r1 : ($r2 > 0 ? $r2 : ($prog > 0 ? $prog : 0.0));
+
+            if (!isset($map[$kodeKey]) || ((float)$map[$kodeKey]['harga_pricelist'] <= 0 && $hargaAcuan > 0)) {
+                $map[$kodeKey] = [
+                    'id_item' => (int)$row['id_item'],
+                    'harga_pricelist' => $hargaAcuan,
+                    'sheet_type' => $row['sheet_type'] ?? 'UTAMA',
+                    'satuan_basis' => $row['satuan_basis'] ?? 'PCS',
+                    'tiers' => [],
+                ];
+            }
+            $itemIdToKode[(int)$row['id_item']] = $kodeKey;
+        }
+
+        // Ambil daftar harga bertingkat (Tier QTY) jika tabel tersedia
+        if (!empty($itemIdToKode)
+            && $this->db->table_exists('tb_pricelist_qty_values')
+            && $this->db->table_exists('tb_pricelist_qty_headers')
+        ) {
+            $itemIds = array_keys($itemIdToKode);
+            $tierRows = $this->db->query("
+                SELECT
+                    v.id_item,
+                    h.header_label,
+                    h.sort_order,
+                    v.harga_nominal
+                FROM tb_pricelist_qty_values v
+                JOIN tb_pricelist_qty_headers h ON h.id_header = v.id_header
+                WHERE v.id_item IN ?
+                  AND h.is_active = 1
+                  AND v.harga_nominal > 0
+                ORDER BY h.sort_order ASC, v.id_value ASC
+            ", [$itemIds])->result_array();
+
+            foreach ($tierRows as $tr) {
+                $itemId = (int)$tr['id_item'];
+                $kodeKey = $itemIdToKode[$itemId] ?? '';
+                if ($kodeKey === '' || !isset($map[$kodeKey])) {
+                    continue;
+                }
+                // Hanya ambil tier dari id_item utama yang terpilih untuk kode barang ini
+                if ((int)$map[$kodeKey]['id_item'] !== $itemId && !empty($map[$kodeKey]['tiers'])) {
+                    continue;
+                }
+                $range = $this->_parseQtyTierRange($tr['header_label'] ?? '');
+                if ($range === null) {
+                    continue;
+                }
+                $map[$kodeKey]['tiers'][] = [
+                    'label' => trim((string)($tr['header_label'] ?? '')),
+                    'min_qty' => $range['min_qty'],
+                    'max_qty' => $range['max_qty'],
+                    'harga' => (float)$tr['harga_nominal'],
+                ];
+            }
+
+            foreach ($map as &$entry) {
+                if (!empty($entry['tiers'])) {
+                    usort($entry['tiers'], function ($a, $b) {
+                        return $a['min_qty'] <=> $b['min_qty'];
+                    });
+                    if ((float)$entry['harga_pricelist'] <= 0) {
+                        $entry['harga_pricelist'] = (float)$entry['tiers'][0]['harga'];
+                    }
+                }
+            }
+            unset($entry);
+        }
+
+        return $map;
+    }
+
+    /**
+     * Menghitung harga acuan pricelist (memperhitungkan Tier QTY jika qtyBox tersedia)
+     * dan flag apakah harga jual berada di bawah pricelist.
+     *
+     * @param string $kdBarang
+     * @param float $hargaJual
+     * @param array $pricelistMap
+     * @param float|null $qtyBox
+     * @return array
+     */
+    public function resolve_pricelist_flags($kdBarang, $hargaJual, array $pricelistMap = [], $qtyBox = null)
+    {
+        $kodeKey = strtoupper(trim((string)$kdBarang));
+        if ($kodeKey === '') {
+            return ['harga_pricelist' => null, 'is_below_pricelist' => 0];
+        }
+
+        if (!isset($pricelistMap[$kodeKey])) {
+            $fetched = $this->get_pricelist_map_by_kode([$kodeKey]);
+            $pricelistMap = array_merge($pricelistMap, $fetched);
+        }
+
+        $entry = $pricelistMap[$kodeKey] ?? null;
+        if (!$entry) {
+            return ['harga_pricelist' => null, 'is_below_pricelist' => 0];
+        }
+
+        $hargaPricelist = (float)($entry['harga_pricelist'] ?? 0);
+        $tiers = $entry['tiers'] ?? [];
+
+        if (!empty($tiers) && $qtyBox !== null && (float)$qtyBox > 0) {
+            $q = (float)$qtyBox;
+            $matchedTier = null;
+            foreach ($tiers as $tier) {
+                $minOk = $q >= (float)$tier['min_qty'];
+                $maxOk = ($tier['max_qty'] === null) || ($q <= (float)$tier['max_qty']);
+                if ($minOk && $maxOk) {
+                    $matchedTier = $tier;
+                    break;
+                }
+            }
+            if ($matchedTier !== null) {
+                $hargaPricelist = (float)$matchedTier['harga'];
+            } elseif ($hargaPricelist <= 0) {
+                // Fallback ke tier terdekat bila di luar rentang dan tidak ada harga dasar
+                $firstTier = $tiers[0];
+                $lastTier = $tiers[count($tiers) - 1];
+                $hargaPricelist = ($q < (float)$firstTier['min_qty'])
+                    ? (float)$firstTier['harga']
+                    : (float)$lastTier['harga'];
+            }
+        }
+
+        if ($hargaPricelist <= 0) {
+            return ['harga_pricelist' => null, 'is_below_pricelist' => 0];
+        }
+
+        $hargaJualFloat = (float)$hargaJual;
+        $isBelow = ($hargaJualFloat > 0 && $hargaJualFloat + 0.0001 < $hargaPricelist) ? 1 : 0;
+
+        return [
+            'harga_pricelist' => $hargaPricelist,
+            'is_below_pricelist' => $isBelow,
+        ];
     }
 
     private function _stockBatchIdForMovement($kd_barang, $exp_date, $no_lot, $gudang_id, $qty, $mode)
@@ -1365,8 +1648,21 @@ class M_SalesOrder extends CI_Model
             return false;
         }
 
+        $this->ensure_pricelist_columns();
         $disc = (float)($detail['disc'] ?? 0);
         $pajak = (float)($detail['pajak'] ?? 0);
+
+        // Gunakan harga_pricelist yang sudah tersimpan pada baris SO jika ada, atau ambil dari master pricelist
+        $hargaPricelist = isset($detail['harga_pricelist']) && (float)$detail['harga_pricelist'] > 0
+            ? (float)$detail['harga_pricelist']
+            : null;
+        if ($hargaPricelist === null) {
+            $plInfo = $this->resolve_pricelist_flags($detail['kd_barang'] ?? '', $harga);
+            $hargaPricelist = $plInfo['harga_pricelist'];
+            $isBelowPricelist = $plInfo['is_below_pricelist'];
+        } else {
+            $isBelowPricelist = ($harga > 0 && $harga + 0.0001 < $hargaPricelist) ? 1 : 0;
+        }
 
         $this->db->where('id', $id_so_detail);
         $this->db->where('id_so', $id_so);
@@ -1374,6 +1670,12 @@ class M_SalesOrder extends CI_Model
         $this->db->set('subtotal_before_disc', 'qty * ' . $harga, false);
         $this->db->set('subtotal_after_disc', '(qty * ' . $harga . ') * (1 - (' . $disc . ' / 100))', false);
         $this->db->set('total_harga', '((qty * ' . $harga . ') * (1 - (' . $disc . ' / 100)))', false);
+        if ($this->db->field_exists('harga_pricelist', 'tbso_sales_order_detail')) {
+            $this->db->set('harga_pricelist', $hargaPricelist);
+        }
+        if ($this->db->field_exists('is_below_pricelist', 'tbso_sales_order_detail')) {
+            $this->db->set('is_below_pricelist', $isBelowPricelist);
+        }
         if ($this->db->field_exists('update_by', 'tbso_sales_order_detail')) {
             $this->db->set('update_by', $update_by);
         }
@@ -1424,7 +1726,20 @@ class M_SalesOrder extends CI_Model
             ->result_array();
 
         $soHeader = $this->db->select('gudang_id')->get_where('tbso_sales_order', ['id_so' => $id_so])->row_array();
+        $pricelistMap = $this->get_pricelist_map_by_kode(array_column($rows, 'kd_barang'));
         foreach ($rows as &$row) {
+            $kodeKey = strtoupper(trim((string)($row['kd_barang'] ?? '')));
+            $storedPl = isset($row['harga_pricelist']) && $row['harga_pricelist'] !== null ? (float)$row['harga_pricelist'] : 0.0;
+            $masterPl = isset($pricelistMap[$kodeKey]) ? (float)$pricelistMap[$kodeKey]['harga_pricelist'] : 0.0;
+            $effectivePl = $storedPl > 0 ? $storedPl : $masterPl;
+            $row['harga_pricelist'] = $effectivePl > 0 ? $effectivePl : null;
+            $row['pricelist_tiers'] = $pricelistMap[$kodeKey]['tiers'] ?? [];
+            if ($storedPl > 0 && array_key_exists('is_below_pricelist', $row)) {
+                $row['is_below_pricelist'] = (int)$row['is_below_pricelist'];
+            } else {
+                $hrgJual = (float)($row['hrg_satuan'] ?? 0);
+                $row['is_below_pricelist'] = ($effectivePl > 0 && $hrgJual > 0 && $hrgJual + 0.0001 < $effectivePl) ? 1 : 0;
+            }
             $masterFokus = strtoupper(trim((string)($row['master_produk_fokus'] ?? ($row['produk_fokus'] ?? '-')))) ?: '-';
             $row['produk_fokus'] = $masterFokus;
             // Hitung tempo standar berdasarkan master barang dan gudang konsinyasi
@@ -1483,6 +1798,9 @@ class M_SalesOrder extends CI_Model
      */
     public function simpan_so($header, $details)
     {
+        $this->ensure_pricelist_columns();
+        $pricelistMap = $this->get_pricelist_map_by_kode(array_column($details, 'kd_barang'));
+
         $this->db->trans_start();
 
         // Header SO — pastikan tidak ada kolom no_faktur
@@ -1517,6 +1835,9 @@ class M_SalesOrder extends CI_Model
             $d['id_so']          = $id_so;
             $d['no_so']          = $no_so;
             $d['qty_faktur']     = 0;   // belum ada faktur
+            $plFlags = $this->resolve_pricelist_flags($d['kd_barang'] ?? '', $d['hrg_satuan'] ?? 0, $pricelistMap, $d['qty_box'] ?? 0);
+            $d['harga_pricelist']    = $plFlags['harga_pricelist'];
+            $d['is_below_pricelist'] = $plFlags['is_below_pricelist'];
             // qty_outstanding = generated column di DB, tidak perlu diisi
             $d = $this->_prepareSalesOrderDetailData($d);
             $this->db->insert('tbso_sales_order_detail', $d);
@@ -1623,6 +1944,9 @@ class M_SalesOrder extends CI_Model
         $so = $this->db->get_where('tbso_sales_order', ['id_so' => $id_so])->row_array();
         if (!$so || $so['status'] !== 'draft') return false;
 
+        $this->ensure_pricelist_columns();
+        $pricelistMap = $this->get_pricelist_map_by_kode(array_column($details, 'kd_barang'));
+
         $this->db->trans_start();
 
         $no_so    = $so['no_so'];
@@ -1676,6 +2000,9 @@ class M_SalesOrder extends CI_Model
             $d['id_so']      = $id_so;
             $d['no_so']      = $no_so;
             $d['qty_faktur'] = 0;
+            $plFlags = $this->resolve_pricelist_flags($d['kd_barang'] ?? '', $d['hrg_satuan'] ?? 0, $pricelistMap, $d['qty_box'] ?? 0);
+            $d['harga_pricelist']    = $plFlags['harga_pricelist'];
+            $d['is_below_pricelist'] = $plFlags['is_below_pricelist'];
             $d = $this->_prepareSalesOrderDetailData($d);
             $this->db->insert('tbso_sales_order_detail', $d);
 
@@ -1740,13 +2067,35 @@ class M_SalesOrder extends CI_Model
      */
     public function get_faktur_detail($id_faktur)
     {
-        return $this->db
-            ->select('fd.*, sod.checker_loaded, sod.qty_tidak_terkirim')
+        $rows = $this->db
+            ->select('fd.*, sod.checker_loaded, sod.qty_tidak_terkirim, sod.harga_pricelist AS so_harga_pricelist, sod.is_below_pricelist AS so_is_below_pricelist')
             ->from('tbso_faktur_detail fd')
             ->join('tbso_sales_order_detail sod', 'sod.id = fd.id_so_detail', 'left')
             ->where('fd.id_faktur', $id_faktur)
             ->get()
             ->result_array();
+
+        $pricelistMap = $this->get_pricelist_map_by_kode(array_column($rows, 'kd_barang'));
+        foreach ($rows as &$row) {
+            $kodeKey = strtoupper(trim((string)($row['kd_barang'] ?? '')));
+            $storedPl = isset($row['harga_pricelist']) && (float)$row['harga_pricelist'] > 0
+                ? (float)$row['harga_pricelist']
+                : (isset($row['so_harga_pricelist']) && (float)$row['so_harga_pricelist'] > 0 ? (float)$row['so_harga_pricelist'] : 0.0);
+            $masterPl = isset($pricelistMap[$kodeKey]) ? (float)$pricelistMap[$kodeKey]['harga_pricelist'] : 0.0;
+            $effectivePl = $storedPl > 0 ? $storedPl : $masterPl;
+            $row['harga_pricelist'] = $effectivePl > 0 ? $effectivePl : null;
+            $row['pricelist_tiers'] = $pricelistMap[$kodeKey]['tiers'] ?? [];
+
+            $hrgJual = (float)($row['hrg_satuan'] ?? 0);
+            if ($storedPl > 0 && isset($row['is_below_pricelist'])) {
+                $row['is_below_pricelist'] = (int)$row['is_below_pricelist'];
+            } else {
+                $row['is_below_pricelist'] = ($effectivePl > 0 && $hrgJual > 0 && $hrgJual + 0.0001 < $effectivePl) ? 1 : 0;
+            }
+        }
+        unset($row);
+
+        return $rows;
     }
 
     private function _pending_faktur_rute_sql($routeFilter = false)
@@ -1984,6 +2333,9 @@ class M_SalesOrder extends CI_Model
             $this->load->model('M_TestMarket');
         }
 
+        $this->ensure_pricelist_columns();
+        $pricelistMap = $this->get_pricelist_map_by_kode(array_column($faktur_items, 'kd_barang'));
+
         $this->db->trans_start();
 
         $no_faktur = $faktur_header['no_faktur'];
@@ -2072,6 +2424,13 @@ class M_SalesOrder extends CI_Model
                 'gudang_id'           => $gudang_id,
                 'create_by'           => $faktur_header['create_by'],
             ];
+            $plFlags = $this->resolve_pricelist_flags($item['kd_barang'] ?? '', $item['hrg_satuan'] ?? 0, $pricelistMap);
+            if ($this->db->field_exists('harga_pricelist', 'tbso_faktur_detail')) {
+                $fd['harga_pricelist'] = $plFlags['harga_pricelist'];
+            }
+            if ($this->db->field_exists('is_below_pricelist', 'tbso_faktur_detail')) {
+                $fd['is_below_pricelist'] = $plFlags['is_below_pricelist'];
+            }
             $this->db->insert('tbso_faktur_detail', $fd);
 
             $exp_normalized = $this->_normalizeDate($item['expired_date'] ?? '');
