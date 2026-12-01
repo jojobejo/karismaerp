@@ -2,6 +2,10 @@
 $meta  = $report_meta ?? ['slug' => 'jurnal-pembelian', 'title' => 'Jurnal - Pembelian'];
 $slug  = $meta['slug'];
 $title = $meta['title'];
+$filterOptions = $report_filters ?? [];
+$statusFilterSlugs = ['rincian', 'pesanan-rincian', 'sederhana', 'negatif-rangkuman', 'pengiriman-rangkuman', 'purchase-return', 'retur-rincian', 'retur-sederhana', 'pesanan-sederhana', 'pesanan-status-pengiriman', 'penerimaan-barang-harian'];
+$showPurchaseFilters = in_array($slug, $statusFilterSlugs, true);
+$showPoEmployeeFilters = in_array($slug, ['rincian', 'pesanan-rincian', 'sederhana', 'negatif-rangkuman', 'pengiriman-rangkuman', 'purchase-return', 'retur-rincian', 'retur-sederhana', 'pesanan-sederhana', 'pesanan-status-pengiriman'], true);
 ?>
 
 <style>
@@ -283,7 +287,7 @@ $title = $meta['title'];
 
 <!-- Modal Filter Data -->
 <div class="modal fade" id="modalFilterData" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-md" role="document">
+    <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header py-2 bg-light">
                 <h6 class="modal-title font-weight-bold mb-0">Filter Data - <?= htmlspecialchars($title) ?></h6>
@@ -298,6 +302,37 @@ $title = $meta['title'];
                 </div>
 
                 <div id="tabStandar">
+                    <?php if ($slug === 'efaktur' || $showPurchaseFilters): ?>
+                    <div class="form-row">
+                        <div class="form-group col-md-6">
+                            <label class="small font-weight-bold">Pemasok</label>
+                            <select id="filterSupplier" class="form-control form-control-sm"><option value="">Semua</option>
+                                <?php foreach (($filterOptions['supplier'] ?? []) as $value => $label): ?><option value="<?= htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
+                            </select>
+                        </div>
+                        <?php if ($slug === 'efaktur' || $showPurchaseFilters): ?>
+                        <div class="form-group col-md-6">
+                            <label class="small font-weight-bold">Klasifikasi Pemasok</label>
+                            <select class="form-control form-control-sm" disabled><option>Semua</option></select>
+                            <small class="text-muted">Klasifikasi belum tersedia pada data pemasok.</small>
+                        </div>
+                        <?php endif; ?>
+                        <?php if ($showPoEmployeeFilters): ?>
+                        <div class="form-group col-md-6">
+                            <label class="small font-weight-bold">Karyawan Bagian Pembelian</label>
+                            <select id="filterEmployee" class="form-control form-control-sm"><option value="">Semua</option>
+                                <?php foreach (($filterOptions['employee'] ?? []) as $value => $label): ?><option value="<?= htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label class="small font-weight-bold">Klasifikasi Bagian Pembelian</label>
+                            <select id="filterEmployeeClass" class="form-control form-control-sm"><option value="">Semua</option>
+                                <?php foreach (($filterOptions['employee_class'] ?? []) as $value => $label): ?><option value="<?= htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
+                            </select>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+                    <?php endif; ?>
                     <div class="form-row">
                         <div class="form-group col-md-6">
                             <label class="small font-weight-bold">Dari Tanggal</label>
@@ -308,6 +343,18 @@ $title = $meta['title'];
                             <input type="date" id="filterEndDate" class="form-control form-control-sm" value="<?= date('Y-m-t') ?>">
                         </div>
                     </div>
+                    <?php if ($slug === 'efaktur'): ?>
+                    <div class="form-row">
+                        <div class="form-group col-md-6"><label class="small font-weight-bold">Status Export</label><select id="filterExportStatus" class="form-control form-control-sm"><option value="">Semua</option><option>Ya</option><option>Tidak</option></select></div>
+                        <div class="form-group col-md-6"><label class="small font-weight-bold">Nomor Seri</label><select id="filterSerialStatus" class="form-control form-control-sm"><option value="">Semua</option><option value="Ya">Ada</option><option value="Tidak">Tidak Ada</option></select></div>
+                    </div>
+                    <?php elseif ($showPurchaseFilters): ?>
+                    <div class="form-row">
+                        <div class="form-group col-md-6"><label class="small font-weight-bold">Status</label><select id="filterStatus" class="form-control form-control-sm"><option value="">Semua</option>
+                            <?php foreach (($filterOptions['status'] ?? []) as $value => $label): ?><option value="<?= htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
+                        </select></div>
+                    </div>
+                    <?php endif; ?>
                 </div>
 
                 <div id="tabPencarian" style="display:none;">
@@ -1018,7 +1065,13 @@ $title = $meta['title'];
             jenis: SLUG,
             start_date: startDate,
             end_date: endDate,
-            search: search
+            search: search,
+            supplier: $('#filterSupplier').val() || '',
+            employee: $('#filterEmployee').val() || '',
+            employee_class: $('#filterEmployeeClass').val() || '',
+            status: $('#filterStatus').val() || '',
+            export_status: $('#filterExportStatus').val() || '',
+            serial_status: $('#filterSerialStatus').val() || ''
         }).done(function (res) {
             const rows = (res && res.rows) ? res.rows : [];
             $('#pbStatusInfo').text('Menampilkan ' + rows.length + ' data.');

@@ -456,9 +456,9 @@ class M_Keuangan extends CI_Model
             " . $this->master_barang_text_select('grup', '') . ",
             COALESCE(a.produk_fokus, '') AS produk_fokus,
             COALESCE(a.stock_minimum, 0) AS stock_minimum,
-            COALESCE(a.panjang, 0) AS panjang,
-            COALESCE(a.lebar, 0) AS lebar,
-            COALESCE(a.tinggi, 0) AS tinggi,
+            COALESCE(a.kotak, 0) AS kotak,
+            COALESCE(a.pcs, 0) AS pcs,
+            COALESCE(a.dus, 0) AS dus,
             COALESCE(a.berat, 0) AS berat,
             " . ($this->master_barang_field_exists('kubikasi') ? 'COALESCE(a.kubikasi, 0) AS kubikasi,' : '0 AS kubikasi,') . "
             COALESCE(a.isi, 0) AS isi,
@@ -531,9 +531,9 @@ class M_Keuangan extends CI_Model
             'kd_suplier'       => $input['kd_suplier'],
             'nama_barang'      => $input['nama_barang'],
             'satuan'           => $input['satuan'],
-            'panjang'          => $input['panjang'],
-            'lebar'            => $input['lebar'],
-            'tinggi'           => $input['tinggi'],
+            'kotak'          => $input['kotak'],
+            'pcs'            => $input['pcs'],
+            'dus'           => $input['dus'],
             'berat'            => $input['berat'],
             'isi'              => $input['isi'],
             'kemasan'          => $input['kemasan'],
@@ -714,9 +714,9 @@ class M_Keuangan extends CI_Model
     public function master_barang_update_info_lain($id, $input)
     {
         $data = [
-            'panjang' => $input['panjang'],
-            'lebar'   => $input['lebar'],
-            'tinggi'  => $input['tinggi'],
+            'kotak' => $input['kotak'],
+            'pcs'   => $input['pcs'],
+            'dus'  => $input['dus'],
             'berat'   => $input['berat'],
             'isi'     => $input['isi'],
             'kemasan' => $input['kemasan'],

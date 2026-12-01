@@ -2059,10 +2059,12 @@ class M_Stockopname extends CI_Model
         if (
             $this->db->table_exists($this->masterBarangAllTable)
             && $this->db->field_exists('kd_barang', $this->masterBarangAllTable)
-            && $this->db->field_exists('dimensi', $this->masterBarangAllTable)
+            && $this->db->field_exists('kotak', $this->masterBarangAllTable)
+            && $this->db->field_exists('pcs', $this->masterBarangAllTable)
+            && $this->db->field_exists('dus', $this->masterBarangAllTable)
         ) {
             $kodeMatch = $this->kode_barang_match_sql('mba.kd_barang', $kodeColumn);
-            return "COALESCE((SELECT COALESCE(mba.dimensi, 0) FROM {$this->masterBarangAllTable} mba WHERE {$kodeMatch} LIMIT 1), {$fallback})";
+            return "COALESCE((SELECT COALESCE(mba.kotak, 0) * COALESCE(mba.pcs, 0) * COALESCE(mba.dus, 0) FROM {$this->masterBarangAllTable} mba WHERE {$kodeMatch} LIMIT 1), {$fallback})";
         }
 
         return $fallback;
@@ -2077,10 +2079,12 @@ class M_Stockopname extends CI_Model
         if (
             $this->db->table_exists($this->masterBarangAllTable)
             && $this->db->field_exists('kd_barang', $this->masterBarangAllTable)
-            && $this->db->field_exists('dimensi', $this->masterBarangAllTable)
+            && $this->db->field_exists('kotak', $this->masterBarangAllTable)
+            && $this->db->field_exists('pcs', $this->masterBarangAllTable)
+            && $this->db->field_exists('dus', $this->masterBarangAllTable)
         ) {
             $kodeMatch = $this->kode_barang_match_sql('mba.kd_barang', $kodeColumn);
-            return "COALESCE((SELECT COALESCE(mba.dimensi, 0) FROM {$this->masterBarangAllTable} mba WHERE {$kodeMatch} LIMIT 1), {$fallback})";
+            return "COALESCE((SELECT COALESCE(mba.kotak, 0) * COALESCE(mba.pcs, 0) * COALESCE(mba.dus, 0) FROM {$this->masterBarangAllTable} mba WHERE {$kodeMatch} LIMIT 1), {$fallback})";
         }
 
         return $fallback;
@@ -2757,7 +2761,7 @@ class M_Stockopname extends CI_Model
         }
 
         return $this->db
-            ->select('id, kd_barang, kode_barang_system, nama_barang, satuan, p, l, t')
+            ->select('id, kd_barang, kode_barang_system, nama_barang, satuan, kotak, pcs, dus')
             ->from($this->masterBarangAllTable)
             ->group_start()
             ->like('nama_barang', $keyword)
@@ -2795,7 +2799,7 @@ class M_Stockopname extends CI_Model
         }
 
         $this->db
-            ->select('id, kd_barang, kode_barang_system, nama_barang, p, l, t, (COALESCE(p, 0) * COALESCE(l, 0) * COALESCE(t, 0)) AS dimensi, kubikasi', false)
+            ->select('id, kd_barang, kode_barang_system, nama_barang, kotak, pcs, dus, (COALESCE(kotak, 0) * COALESCE(pcs, 0) * COALESCE(dus, 0)) AS dimensi, kubikasi', false)
             ->from($this->masterBarangAllTable);
         if (trim((string)$kodeBarang) !== '') {
             $this->db->like('kd_barang', trim((string)$kodeBarang));
@@ -2826,18 +2830,18 @@ class M_Stockopname extends CI_Model
             }
 
             $kodeSystem = $this->next_master_barang_system_code();
-            $p = (int)($input['p'] ?? 0);
-            $l = (int)($input['l'] ?? 0);
-            $t = (int)($input['t'] ?? 0);
-            $dimensi = $p * $l * $t;
+            $kotak = (int)($input['kotak'] ?? 0);
+            $pcs = (int)($input['pcs'] ?? 0);
+            $dus = (int)($input['dus'] ?? 0);
+            $dimensi = $kotak * $pcs * $dus;
 
             $data = [
                 'kd_barang' => $kodeBarang,
                 'kode_barang_system' => $kodeSystem,
                 'nama_barang' => trim((string)($input['nama_barang'] ?? '')),
-                'p' => $p,
-                'l' => $l,
-                't' => $t,
+                'kotak' => $kotak,
+                'pcs' => $pcs,
+                'dus' => $dus,
                 // Kolom legacy yang NOT NULL tetap diberi nilai standar; input modul hanya enam kolom utama.
                 'kd_supplier' => '-',
                 'bhn_aktif' => '-',
@@ -2887,16 +2891,16 @@ class M_Stockopname extends CI_Model
             return ['status' => false, 'message' => 'Kode barang sudah digunakan oleh master barang lain.'];
         }
 
-        $p = (int)($input['p'] ?? 0);
-        $l = (int)($input['l'] ?? 0);
-        $t = (int)($input['t'] ?? 0);
-        $dimensi = $p * $l * $t;
+        $kotak = (int)($input['kotak'] ?? 0);
+        $pcs = (int)($input['pcs'] ?? 0);
+        $dus = (int)($input['dus'] ?? 0);
+        $dimensi = $kotak * $pcs * $dus;
         $data = [
             'kd_barang' => $kodeBarang,
             'nama_barang' => $namaBarang,
-            'p' => $p,
-            'l' => $l,
-            't' => $t,
+            'kotak' => $kotak,
+            'pcs' => $pcs,
+            'dus' => $dus,
             'kubikasi' => (string)$dimensi,
         ];
 
@@ -2920,7 +2924,7 @@ class M_Stockopname extends CI_Model
             return ['status' => false, 'message' => 'Tabel sumber atau tabel master opname belum tersedia.'];
         }
 
-        $source = $this->db->select('id, kd_barang, kode_barang_system, nama_barang, p, l, t')
+        $source = $this->db->select('id, kd_barang, kode_barang_system, nama_barang, kotak, pcs, dus')
             ->where('id', (int)$sourceId)
             ->limit(1)
             ->get($this->masterBarangAllTable)
@@ -2935,16 +2939,16 @@ class M_Stockopname extends CI_Model
         $noLot = trim((string)($input['no_lot'] ?? ''));
         $qtyPcs = max(0, (int)($input['qty_pcs'] ?? 0));
         $qtyBox = max(0, (int)($input['qty_box'] ?? 0));
-        $p = max(0, (int)($source['p'] ?? 0));
-        $l = max(0, (int)($source['l'] ?? 0));
-        $t = max(0, (int)($source['t'] ?? 0));
-        $dimensi = $p * $l * $t;
+        $kotak = max(0, (int)($source['kotak'] ?? 0));
+        $pcs = max(0, (int)($source['pcs'] ?? 0));
+        $dus = max(0, (int)($source['dus'] ?? 0));
+        $dimensi = $kotak * $pcs * $dus;
 
         if ($kodeBarang === '' || $namaBarang === '') {
             return ['status' => false, 'message' => 'Kode atau nama barang sumber tidak lengkap.'];
         }
         if ($dimensi <= 0) {
-            return ['status' => false, 'message' => 'Dimensi barang tidak valid. Pastikan nilai P, L, dan T pada master barang lebih dari 0.'];
+            return ['status' => false, 'message' => 'Jumlah kemasan tidak valid. Pastikan nilai Kotak, Pcs, dan Dus pada master barang lebih dari 0.'];
         }
 
         $this->db->trans_start();
@@ -2981,7 +2985,7 @@ class M_Stockopname extends CI_Model
             return ['status' => false, 'message' => 'Gagal menyimpan data master opname.'];
         }
 
-        return ['status' => true, 'message' => 'Master opname berhasil ditambahkan.', 'data' => array_merge($data, ['id' => $id, 'p' => $p, 'l' => $l, 't' => $t])];
+        return ['status' => true, 'message' => 'Master opname berhasil ditambahkan.', 'data' => array_merge($data, ['id' => $id, 'kotak' => $kotak, 'pcs' => $pcs, 'dus' => $dus])];
     }
 
     public function ensure_pending_tables()

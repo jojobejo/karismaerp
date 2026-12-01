@@ -46,15 +46,15 @@
                     "render": escHtml
                 },
                 {
-                    "data": "panjang",
+                    "data": "kotak",
                     "render": formatNumber
                 },
                 {
-                    "data": "lebar",
+                    "data": "pcs",
                     "render": formatNumber
                 },
                 {
-                    "data": "tinggi",
+                    "data": "dus",
                     "render": formatNumber
                 },
                 {
@@ -263,9 +263,9 @@
                 setDetailField("satuan", data.nm_satuan || data.satuan || "");
                 setDetailField("merk_barang", data.merk_barang || "");
                 setDetailField("stock_minimum", data.stock_minimum || 0);
-                setDetailField("panjang", data.panjang || 0);
-                setDetailField("lebar", data.lebar || 0);
-                setDetailField("tinggi", data.tinggi || 0);
+                setDetailField("kotak", data.kotak || 0);
+                setDetailField("pcs", data.pcs || 0);
+                setDetailField("dus", data.dus || 0);
                 setDetailField("berat", data.berat || 0);
                 setDetailField("isi", data.isi || 0);
                 setDetailField("kemasan", data.kemasan || 0);
@@ -300,9 +300,9 @@
                     satuan_qty: $selectedSatuan.data("id") || "",
                     merk_barang: getDetailValue("merk_barang"),
                     stock_minimum: getDetailValue("stock_minimum"),
-                    panjang: getDetailValue("panjang"),
-                    lebar: getDetailValue("lebar"),
-                    tinggi: getDetailValue("tinggi"),
+                    kotak: getDetailValue("kotak"),
+                    pcs: getDetailValue("pcs"),
+                    dus: getDetailValue("dus"),
                     berat: getDetailValue("berat"),
                     isi: getDetailValue("isi"),
                     kemasan: getDetailValue("kemasan"),
@@ -364,9 +364,9 @@
                     satuan: "",
                     merk_barang: "",
                     stock_minimum: 0,
-                    panjang: 0,
-                    lebar: 0,
-                    tinggi: 0,
+                    kotak: 0,
+                    pcs: 0,
+                    dus: 0,
                     berat: 0,
                     isi: 0,
                     kemasan: 0,

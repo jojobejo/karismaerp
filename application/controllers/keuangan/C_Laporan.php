@@ -372,10 +372,12 @@ class C_Laporan extends CI_Controller
      */
     public function piutang_zahir_report($jenis = 'kartu-piutang-salesman')
     {
+        $this->load->model('M_Journal');
         $meta = $this->_zahir_piutang_meta($jenis);
         $data['page_title']      = 'KARISMA - ' . strtoupper($meta['title']);
         $data['report_meta']     = $meta;
         $data['report_endpoint'] = base_url('laporan/piutang/zahir-data');
+        $data['filter_options']  = $this->M_Journal->salesReportFilterOptions('efaktur');
 
         $this->load->view('partial/main/header.php', $data);
         $this->load->view('content/keuangan/laporan/laporan_penjualan_piutang/piutang_zahir_report.php', $data);
@@ -393,6 +395,13 @@ class C_Laporan extends CI_Controller
         $startDate = trim((string) $this->input->get('start_date', true));
         $endDate   = trim((string) $this->input->get('end_date', true));
         $search    = trim((string) $this->input->get('search', true));
+        $filters = [
+            'customer' => trim((string)$this->input->get('customer', true)),
+            'customer_class' => trim((string)$this->input->get('customer_class', true)),
+            'filter_by' => trim((string)$this->input->get('filter_by', true)),
+            'date_applies' => trim((string)$this->input->get('date_applies', true)),
+            'show_zero_balance' => $this->input->get('show_zero_balance', true) === '1',
+        ];
 
         if ($startDate === '') {
             $startDate = date('Y-m-01');
@@ -402,7 +411,7 @@ class C_Laporan extends CI_Controller
         }
 
         $meta = $this->_zahir_piutang_meta($jenis);
-        $rows = $this->M_Journal->accounting_receivable_zahir_report($meta['slug'], $startDate, $endDate, $search);
+        $rows = $this->M_Journal->accounting_receivable_zahir_report($meta['slug'], $startDate, $endDate, $search, $filters);
 
         $this->output
             ->set_content_type('application/json')
@@ -490,6 +499,8 @@ class C_Laporan extends CI_Controller
         $data['page_title']      = 'KARISMA - ' . strtoupper($meta['title']);
         $data['report_meta']     = $meta;
         $data['report_endpoint'] = base_url('laporan/pembelian/zahir-data');
+        $this->load->model('M_Journal');
+        $data['report_filters'] = $this->M_Journal->purchaseReportFilterOptions($meta['slug']);
 
         $this->load->view('partial/main/header.php', $data);
         $this->load->view('content/keuangan/laporan/laporan_pembelian_hutang/pembelian_zahir_report.php', $data);
@@ -507,6 +518,15 @@ class C_Laporan extends CI_Controller
         $startDate = trim((string) $this->input->get('start_date', true));
         $endDate   = trim((string) $this->input->get('end_date', true));
         $search    = trim((string) $this->input->get('search', true));
+        $filters = [
+            'supplier' => trim((string) $this->input->get('supplier', true)),
+            'supplier_class' => trim((string) $this->input->get('supplier_class', true)),
+            'employee' => trim((string) $this->input->get('employee', true)),
+            'employee_class' => trim((string) $this->input->get('employee_class', true)),
+            'status' => trim((string) $this->input->get('status', true)),
+            'export_status' => trim((string) $this->input->get('export_status', true)),
+            'serial_status' => trim((string) $this->input->get('serial_status', true)),
+        ];
 
         if ($startDate === '') {
             $startDate = date('Y-m-01');
@@ -516,7 +536,7 @@ class C_Laporan extends CI_Controller
         }
 
         $meta = $this->_zahir_pembelian_meta($jenis);
-        $rows = $this->M_Journal->accounting_purchase_zahir_report($meta['slug'], $startDate, $endDate, $search);
+        $rows = $this->M_Journal->accounting_purchase_zahir_report($meta['slug'], $startDate, $endDate, $search, $filters);
 
         $this->output
             ->set_content_type('application/json')
@@ -568,6 +588,8 @@ class C_Laporan extends CI_Controller
         $data['page_title']      = 'KARISMA - ' . strtoupper($meta['title']);
         $data['report_meta']     = $meta;
         $data['report_endpoint'] = base_url('laporan/hutang/zahir-data');
+        $this->load->model('M_Journal');
+        $data['report_filters'] = $this->M_Journal->payableReportFilterOptions();
 
         $this->load->view('partial/main/header.php', $data);
         $this->load->view('content/keuangan/laporan/laporan_pembelian_hutang/hutang_zahir_report.php', $data);
@@ -585,6 +607,13 @@ class C_Laporan extends CI_Controller
         $startDate = trim((string) $this->input->get('start_date', true));
         $endDate   = trim((string) $this->input->get('end_date', true));
         $search    = trim((string) $this->input->get('search', true));
+        $filters = [
+            'supplier' => trim((string) $this->input->get('supplier', true)),
+            'supplier_class' => trim((string) $this->input->get('supplier_class', true)),
+            'filter_by' => trim((string) $this->input->get('filter_by', true)),
+            'date_applies' => trim((string) $this->input->get('date_applies', true)),
+            'show_zero_balance' => $this->input->get('show_zero_balance', true) === '1',
+        ];
 
         if ($startDate === '') {
             $startDate = date('Y-m-01');
@@ -594,7 +623,7 @@ class C_Laporan extends CI_Controller
         }
 
         $meta = $this->_zahir_hutang_meta($jenis);
-        $rows = $this->M_Journal->accounting_payable_zahir_report($meta['slug'], $startDate, $endDate, $search);
+        $rows = $this->M_Journal->accounting_payable_zahir_report($meta['slug'], $startDate, $endDate, $search, $filters);
 
         $this->output
             ->set_content_type('application/json')
@@ -774,6 +803,10 @@ class C_Laporan extends CI_Controller
         $data['page_title']      = 'KARISMA - ' . strtoupper($meta['title']);
         $data['report_meta']     = $meta;
         $data['report_endpoint'] = base_url('laporan/barang/zahir-data');
+        $this->load->model('M_Journal');
+        $data['report_filters'] = in_array($meta['slug'], ['kartu-stok-umum', 'kartu-stok-per-pemasok-per-gudang', 'jurnal-persediaan'], true)
+            ? []
+            : $this->M_Journal->inventoryReportFilterOptions($meta['slug']);
 
         $this->load->view('partial/main/header.php', $data);
         $this->load->view('content/keuangan/laporan/laporan_barang/barang_zahir_report.php', $data);
@@ -791,6 +824,21 @@ class C_Laporan extends CI_Controller
         $startDate = trim((string) $this->input->get('start_date', true));
         $endDate   = trim((string) $this->input->get('end_date', true));
         $search    = trim((string) $this->input->get('search', true));
+        $filters = [
+            'product' => trim((string) $this->input->get('product', true)),
+            'group' => trim((string) $this->input->get('group', true)),
+            'group_1' => trim((string) $this->input->get('group_1', true)),
+            'group_2' => trim((string) $this->input->get('group_2', true)),
+            'group_3' => trim((string) $this->input->get('group_3', true)),
+            'group_4' => trim((string) $this->input->get('group_4', true)),
+            'warehouse' => trim((string) $this->input->get('warehouse', true)),
+            'warehouse_from' => trim((string) $this->input->get('warehouse_from', true)),
+            'warehouse_to' => trim((string) $this->input->get('warehouse_to', true)),
+            'status' => trim((string) $this->input->get('status', true)),
+            'supplier' => trim((string) $this->input->get('supplier', true)),
+            'employee' => trim((string) $this->input->get('employee', true)),
+            'employee_class' => trim((string) $this->input->get('employee_class', true)),
+        ];
 
         if ($startDate === '') {
             $startDate = date('Y-m-01');
@@ -800,7 +848,7 @@ class C_Laporan extends CI_Controller
         }
 
         $meta = $this->_zahir_barang_meta($jenis);
-        $rows = $this->M_Journal->accounting_inventory_zahir_report($meta['slug'], $startDate, $endDate, $search);
+        $rows = $this->M_Journal->accounting_inventory_zahir_report($meta['slug'], $startDate, $endDate, $search, $filters);
 
         $this->output
             ->set_content_type('application/json')

@@ -222,10 +222,39 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
     }
 
     .master-barang-page .info-lain-grid {
-        display: grid;
-        grid-template-columns: 86px 120px 30px;
-        gap: 14px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .master-barang-page .info-lain-row {
+        display: flex;
         align-items: center;
+        gap: 10px;
+        min-height: 34px;
+    }
+
+    .master-barang-page .info-lain-row label {
+        flex: 0 0 76px;
+        white-space: nowrap;
+    }
+
+    .master-barang-page .info-lain-row .form-control {
+        flex: 0 0 120px;
+        width: 120px;
+    }
+
+    .master-barang-page .info-lain-row .info-lain-unit {
+        flex: 0 0 auto;
+    }
+
+    .master-barang-page .info-lain-kemasan .info-lain-row label {
+        flex-basis: 76px;
+    }
+
+    .master-barang-page .info-lain-kemasan .info-lain-row .form-control {
+        flex-basis: 190px;
+        width: 190px;
     }
 
     .master-barang-page .gambar-preview {
@@ -764,32 +793,41 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                                                 <div>
                                                     <div class="info-lain-section-title">Dimensi</div>
                                                     <div class="info-lain-grid">
-                                                        <label for="panjang">Panjang :</label>
-                                                        <input type="number" class="form-control" id="panjang" name="panjang" min="0">
-                                                        <span>m</span>
+                                                        <div class="info-lain-row">
+                                                            <label for="kotak">Kotak :</label>
+                                                            <input type="number" class="form-control" id="kotak" name="kotak" min="0">
+                                                        </div>
 
-                                                        <label for="lebar">Lebar :</label>
-                                                        <input type="number" class="form-control" id="lebar" name="lebar" min="0">
-                                                        <span>m</span>
+                                                        <div class="info-lain-row">
+                                                            <label for="pcs">Pcs :</label>
+                                                            <input type="number" class="form-control" id="pcs" name="pcs" min="0">
+                                                        </div>
 
-                                                        <label for="tinggi">Tinggi :</label>
-                                                        <input type="number" class="form-control" id="tinggi" name="tinggi" min="0">
-                                                        <span>m</span>
+                                                        <div class="info-lain-row">
+                                                            <label for="dus">Dus :</label>
+                                                            <input type="number" class="form-control" id="dus" name="dus" min="0">
+                                                        </div>
 
-                                                        <label for="berat">Berat :</label>
-                                                        <input type="number" step="0.01" class="form-control" id="berat" name="berat" min="0">
-                                                        <span>kg</span>
+                                                        <div class="info-lain-row">
+                                                            <label for="berat">Berat :</label>
+                                                            <input type="number" step="0.01" class="form-control" id="berat" name="berat" min="0">
+                                                            <span class="info-lain-unit">kg</span>
+                                                        </div>
                                                     </div>
                                                 </div>
 
                                                 <div>
                                                     <div class="info-lain-section-title">Isi dan Kemasan</div>
-                                                    <div class="info-lain-grid" style="grid-template-columns: 86px 190px;">
-                                                        <label for="isi">Isi :</label>
-                                                        <input type="number" step="0.01" class="form-control" id="isi" name="isi" min="0">
+                                                    <div class="info-lain-grid info-lain-kemasan">
+                                                        <div class="info-lain-row">
+                                                            <label for="isi">Isi :</label>
+                                                            <input type="number" step="0.01" class="form-control" id="isi" name="isi" min="0">
+                                                        </div>
 
-                                                        <label for="kemasan">Kemasan :</label>
-                                                        <input type="number" step="0.01" class="form-control" id="kemasan" name="kemasan" min="0">
+                                                        <div class="info-lain-row">
+                                                            <label for="kemasan">Kemasan :</label>
+                                                            <input type="number" step="0.01" class="form-control" id="kemasan" name="kemasan" min="0">
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>

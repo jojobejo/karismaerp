@@ -1475,7 +1475,7 @@ class C_Stockopname extends CI_Controller
             return $this->json(false, 'Nama barang wajib diisi.');
         }
 
-        foreach (['p' => 'Panjang', 'l' => 'Lebar', 't' => 'Tinggi'] as $field => $label) {
+        foreach (['kotak' => 'Kotak', 'pcs' => 'Pcs', 'dus' => 'Dus'] as $field => $label) {
             $value = trim((string)($input[$field] ?? ''));
             if ($value === '' || !ctype_digit($value) || (int)$value <= 0) {
                 return $this->json(false, $label . ' harus berupa bilangan bulat lebih dari 0.');
@@ -1485,9 +1485,9 @@ class C_Stockopname extends CI_Controller
         $saved = $this->stockopname->create_master_barang_catalog([
             'kd_barang' => $kodeBarang,
             'nama_barang' => $namaBarang,
-            'p' => (int)$input['p'],
-            'l' => (int)$input['l'],
-            't' => (int)$input['t'],
+            'kotak' => (int)$input['kotak'],
+            'pcs' => (int)$input['pcs'],
+            'dus' => (int)$input['dus'],
         ]);
         if (empty($saved['status'])) {
             return $this->json(false, $saved['message'] ?? 'Gagal menyimpan master barang.');
@@ -1512,7 +1512,7 @@ class C_Stockopname extends CI_Controller
             return $this->json(false, 'Nama barang wajib diisi.');
         }
 
-        foreach (['p' => 'Panjang', 'l' => 'Lebar', 't' => 'Tinggi'] as $field => $label) {
+        foreach (['kotak' => 'Kotak', 'pcs' => 'Pcs', 'dus' => 'Dus'] as $field => $label) {
             $value = trim((string)($input[$field] ?? ''));
             if ($value === '' || !ctype_digit($value) || (int)$value <= 0) {
                 return $this->json(false, $label . ' harus berupa bilangan bulat lebih dari 0.');
@@ -1522,9 +1522,9 @@ class C_Stockopname extends CI_Controller
         $saved = $this->stockopname->update_master_barang_catalog((int)$id, [
             'kd_barang' => $kodeBarang,
             'nama_barang' => $namaBarang,
-            'p' => (int)$input['p'],
-            'l' => (int)$input['l'],
-            't' => (int)$input['t'],
+            'kotak' => (int)$input['kotak'],
+            'pcs' => (int)$input['pcs'],
+            'dus' => (int)$input['dus'],
         ]);
         if (empty($saved['status'])) {
             return $this->json(false, $saved['message'] ?? 'Gagal memperbarui master barang.');

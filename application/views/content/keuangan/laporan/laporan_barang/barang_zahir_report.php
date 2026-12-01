@@ -2,6 +2,35 @@
 $meta  = $report_meta ?? ['slug' => 'kartu-stok-umum', 'title' => 'Kartu Stok - Umum'];
 $slug  = $meta['slug'];
 $title = $meta['title'];
+$filterOptions = $report_filters ?? [];
+$isCardReport = in_array($slug, ['kartu-stok-umum', 'kartu-stok-per-pemasok-per-gudang'], true);
+$isJournalReport = $slug === 'jurnal-persediaan';
+$isTransactionReport = in_array($slug, ['transaksi-semua', 'transaksi-pemakaian-penyesuaian'], true);
+$isProductAnalysisReport = in_array($slug, [
+    'penjualan-barang-pelanggan-faktur',
+    'analisa-umum',
+    'laris-top10',
+    'laris-per-kelompok',
+    'laris-keuntungan',
+    'laba-rugi-rincian',
+    'laba-rugi-total',
+    'pembelian-barang-pemasok-faktur',
+    'pembelian-pemasok-barang-invoice',
+    'pembelian-pemasok-barang-total',
+    'pembelian-barang-pemasok-total',
+    'perputaran-cepat-per-kelompok',
+    'perputaran-cepat-semua',
+    'penjualan-pelanggan-barang-total',
+    'penjualan-pelanggan-barang-faktur',
+    'penjualan-salesman-barang-total',
+    'penjualan-barang-pelanggan-total',
+    'penjualan-barang-salesman-total',
+    'penjualan-salesman-pelanggan-barang-faktur',
+    'penjualan-salesman-barang-non-retur',
+    'penjualan-salesman-pelanggan',
+], true);
+$isPurchaseAnalysis = strpos($slug, 'pembelian-') === 0 && !$isProductAnalysisReport;
+$isStandardInventoryReport = $isProductAnalysisReport || (!$isCardReport && !$isJournalReport && !$isTransactionReport && !$isPurchaseAnalysis);
 ?>
 
 <style>
@@ -251,10 +280,10 @@ $title = $meta['title'];
 
 <!-- Modal Filter Data -->
 <div class="modal fade" id="modalFilterData" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-md" role="document">
+    <div class="modal-dialog <?= ($isStandardInventoryReport || $isPurchaseAnalysis) ? 'modal-lg' : 'modal-md' ?>" role="document">
         <div class="modal-content">
             <div class="modal-header py-2 bg-light">
-                <h6 class="modal-title font-weight-bold mb-0">Filter Data - <?= htmlspecialchars($title) ?></h6>
+                <h6 class="modal-title font-weight-bold mb-0"><?= $isStandardInventoryReport ? 'Filter Persediaan' : ($isPurchaseAnalysis ? 'Filter Penerimaan Barang / PO Gudang' : 'Filter Data - ' . htmlspecialchars($title)) ?></h6>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Tutup">
                     <span aria-hidden="true">&times;</span>
                 </button>
@@ -262,28 +291,45 @@ $title = $meta['title'];
             <div class="modal-body">
                 <div class="zahir-filter-tabs">
                     <button type="button" class="zahir-filter-tab active" data-tab="standar">Standar</button>
-                    <button type="button" class="zahir-filter-tab" data-tab="pencarian">Pencarian</button>
+                    <?php if ($isStandardInventoryReport): ?><button type="button" class="zahir-filter-tab" data-tab="group_barang">Group Barang</button><?php elseif (!$isTransactionReport): ?><button type="button" class="zahir-filter-tab" data-tab="pencarian">Pencarian</button><?php endif; ?>
                 </div>
 
                 <div id="tabStandar">
+                    <?php if ($isStandardInventoryReport): ?>
                     <div class="form-row">
-                        <div class="form-group col-md-6">
-                            <label class="small font-weight-bold">Dari Tanggal</label>
-                            <input type="date" id="filterStartDate" class="form-control form-control-sm" value="<?= date('Y-m-01') ?>">
-                        </div>
-                        <div class="form-group col-md-6">
-                            <label class="small font-weight-bold">Sampai Tanggal</label>
-                            <input type="date" id="filterEndDate" class="form-control form-control-sm" value="<?= date('Y-m-t') ?>">
-                        </div>
+                        <div class="form-group col-md-6"><label class="small font-weight-bold">Produk</label><select id="filterProduct" class="form-control form-control-sm"><option value="">Semua</option><?php foreach (($filterOptions['products'] ?? []) as $value => $label): ?><option value="<?= htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select><div class="custom-control custom-checkbox mt-1"><input type="checkbox" class="custom-control-input" id="filterProductAll" checked><label class="custom-control-label small" for="filterProductAll">Semua</label></div></div>
+                        <div class="form-group col-md-6"><label class="small font-weight-bold">Kelompok Barang</label><select id="filterGroup" class="form-control form-control-sm"><option value="">Semua</option><?php foreach (($filterOptions['groups'] ?? []) as $value => $label): ?><option value="<?= htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select><div class="custom-control custom-checkbox mt-1"><input type="checkbox" class="custom-control-input" id="filterGroupAll" checked><label class="custom-control-label small" for="filterGroupAll">Semua</label></div></div>
                     </div>
+                    <?php elseif ($isPurchaseAnalysis): ?>
+                    <div class="form-row">
+                        <div class="form-group col-md-6"><label class="small font-weight-bold">Pemasok - Nama</label><select id="filterSupplier" class="form-control form-control-sm"><option value="">Semua</option><?php foreach (($filterOptions['suppliers'] ?? []) as $value => $label): ?><option value="<?= htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
+                        <div class="form-group col-md-6"><label class="small font-weight-bold">Klasifikasi Pemasok</label><select class="form-control form-control-sm" disabled><option>Semua</option></select><small class="text-muted">Klasifikasi belum tersedia pada data pemasok.</small></div>
+                        <div class="form-group col-md-6"><label class="small font-weight-bold">Bag. Pembelian - Karyawan</label><select id="filterEmployee" class="form-control form-control-sm"><option value="">Semua</option><?php foreach (($filterOptions['employees'] ?? []) as $value => $label): ?><option value="<?= htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
+                        <div class="form-group col-md-6"><label class="small font-weight-bold">Bag. Pembelian - Klasifikasi</label><select id="filterEmployeeClass" class="form-control form-control-sm"><option value="">Semua</option><?php foreach (($filterOptions['employee_classes'] ?? []) as $value => $label): ?><option value="<?= htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
+                    </div>
+                    <?php elseif ($isTransactionReport): ?>
+                    <div class="form-row">
+                        <div class="form-group col-md-6"><label class="small font-weight-bold">Gudang - Dari</label><input type="number" id="filterWarehouseFrom" class="form-control form-control-sm" value="0"></div>
+                        <div class="form-group col-md-6"><label class="small font-weight-bold">Gudang - Ke</label><input type="number" id="filterWarehouseTo" class="form-control form-control-sm" value="99999999"></div>
+                    </div>
+                    <?php endif; ?>
+                    <?php if ($isStandardInventoryReport): ?>
+                    <div class="form-group"><label class="small font-weight-bold">Gudang</label><select id="filterWarehouse" class="form-control form-control-sm"><option value="">Semua</option><?php foreach (($filterOptions['warehouses'] ?? []) as $value => $label): ?><option value="<?= htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select><div class="custom-control custom-checkbox mt-1"><input type="checkbox" class="custom-control-input" id="filterWarehouseAll" checked><label class="custom-control-label small" for="filterWarehouseAll">Semua</label></div></div>
+                    <?php elseif ($isPurchaseAnalysis): ?>
+                    <div class="form-group col-md-6 px-0"><label class="small font-weight-bold">Status</label><select id="filterStatus" class="form-control form-control-sm"><option value="">Semua</option><?php foreach (($filterOptions['statuses'] ?? []) as $value => $label): ?><option value="<?= htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
+                    <?php elseif ($isTransactionReport): ?>
+                    <div class="form-group col-md-6 px-0"><label class="small font-weight-bold">Status</label><select id="filterStatus" class="form-control form-control-sm"><option value="">Semua</option><?php foreach (($filterOptions['statuses'] ?? []) as $value => $label): ?><option value="<?= htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
+                    <?php endif; ?>
+                    <div class="form-row">
+                        <div class="form-group col-md-6"><label class="small font-weight-bold"><?= $isCardReport ? 'Dari Tanggal' : 'Dari' ?></label><input type="date" id="filterStartDate" class="form-control form-control-sm" value="<?= date('Y-m-01') ?>" <?= $isProductAnalysisReport ? 'disabled' : '' ?>></div>
+                        <div class="form-group col-md-6"><label class="small font-weight-bold"><?= $isCardReport ? 'Sampai Tanggal' : 'Hingga' ?></label><input type="date" id="filterEndDate" class="form-control form-control-sm" value="<?= date('Y-m-t') ?>" <?= $isProductAnalysisReport ? 'disabled' : '' ?>></div>
+                    </div>
+                    <?php if ($isStandardInventoryReport): ?><button type="button" class="btn btn-primary btn-sm" id="btnMoreFilters">Lengkap &gt;</button><div id="tabPencarian" class="mt-3" style="display:none"><label class="small font-weight-bold">Kata Kunci Pencarian</label><input type="text" id="filterSearch" class="form-control form-control-sm" placeholder="Kode Barang, Nama Barang, Gudang, Kelompok..."></div><?php endif; ?>
                 </div>
 
-                <div id="tabPencarian" style="display:none;">
-                    <div class="form-group">
-                        <label class="small font-weight-bold">Kata Kunci Pencarian</label>
-                        <input type="text" id="filterSearch" class="form-control form-control-sm" placeholder="Kode Barang, Nama Barang, Gudang, Kelompok...">
-                    </div>
-                </div>
+                <?php if ($isStandardInventoryReport): ?><div id="tabGroupBarang" style="display:none"><div class="form-row"><?php for ($groupLevel = 1; $groupLevel <= 4; $groupLevel++): ?><div class="form-group col-md-6"><label class="small font-weight-bold">Group <?= $groupLevel ?></label><select id="filterGroup<?= $groupLevel ?>" class="form-control form-control-sm"><option value="">Semua</option><?php foreach (($filterOptions['group_' . $groupLevel] ?? []) as $value => $label): ?><option value="<?= htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div><?php endfor; ?></div><button type="button" class="btn btn-primary btn-sm" id="btnMoreFiltersGroup">Lengkap &gt;</button></div><?php endif; ?>
+
+                <?php if (!$isStandardInventoryReport && !$isTransactionReport): ?><div id="tabPencarian" style="display:none"><div class="form-group"><label class="small font-weight-bold">Kata Kunci Pencarian</label><input type="text" id="filterSearch" class="form-control form-control-sm" placeholder="Kode Barang, Nama Barang, Gudang, Kelompok..."></div></div><?php endif; ?>
             </div>
             <div class="modal-footer py-2">
                 <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Tutup</button>
@@ -1888,11 +1934,11 @@ $title = $meta['title'];
     }
 
     function loadReport() {
-        const startDate = $('#filterStartDate').val();
-        const endDate = $('#filterEndDate').val();
-        const search = $('#filterSearch').val().trim();
+        const startDate = $('#filterStartDate').prop('disabled') ? '' : $('#filterStartDate').val();
+        const endDate = $('#filterEndDate').prop('disabled') ? '' : $('#filterEndDate').val();
+        const search = ($('#filterSearch').val() || '').trim();
 
-        $('#brPeriodLabel').text(fmtPeriodText(startDate, endDate));
+        $('#brPeriodLabel').text(startDate && endDate ? fmtPeriodText(startDate, endDate) : 'Semua Periode');
         $('#brStatusInfo').text('Memuat data...');
         $('#brContainer').html('<div class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin mr-1"></i> Memuat laporan...</div>');
 
@@ -1900,7 +1946,20 @@ $title = $meta['title'];
             jenis: SLUG,
             start_date: startDate,
             end_date: endDate,
-            search: search
+            search: search,
+            product: $('#filterProductAll').is(':checked') ? '' : ($('#filterProduct').val() || ''),
+            group: $('#filterGroupAll').is(':checked') ? '' : ($('#filterGroup').val() || ''),
+            group_1: $('#filterGroup1').val() || '',
+            group_2: $('#filterGroup2').val() || '',
+            group_3: $('#filterGroup3').val() || '',
+            group_4: $('#filterGroup4').val() || '',
+            warehouse: $('#filterWarehouseAll').is(':checked') ? '' : ($('#filterWarehouse').val() || ''),
+            warehouse_from: $('#filterWarehouseFrom').val() || '',
+            warehouse_to: $('#filterWarehouseTo').val() || '',
+            status: $('#filterStatus').val() || '',
+            supplier: $('#filterSupplier').val() || '',
+            employee: $('#filterEmployee').val() || '',
+            employee_class: $('#filterEmployeeClass').val() || ''
         }).done(function (res) {
             const rows = (res && res.rows) ? res.rows : [];
             $('#brStatusInfo').text('Menampilkan ' + rows.length + ' data.');
@@ -1986,11 +2045,31 @@ $title = $meta['title'];
             const tab = $(this).data('tab');
             if (tab === 'standar') {
                 $('#tabStandar').show();
+                $('#tabGroupBarang').hide();
+                $('#tabPencarian').hide();
+            } else if (tab === 'group_barang') {
+                $('#tabStandar').hide();
+                $('#tabGroupBarang').show();
                 $('#tabPencarian').hide();
             } else {
                 $('#tabStandar').hide();
+                $('#tabGroupBarang').hide();
                 $('#tabPencarian').show();
             }
+        });
+
+        $('#filterProductAll').on('change', function () { $('#filterProduct').prop('disabled', $(this).is(':checked')); });
+        $('#filterGroupAll').on('change', function () { $('#filterGroup').prop('disabled', $(this).is(':checked')); });
+        $('#filterWarehouseAll').on('change', function () { $('#filterWarehouse').prop('disabled', $(this).is(':checked')); });
+        $('#filterProductAll, #filterGroupAll, #filterWarehouseAll').trigger('change');
+        $('#btnMoreFilters, #btnMoreFiltersGroup').on('click', function () {
+            $('#tabPencarian').toggle();
+            const opened = $('#tabPencarian').is(':visible');
+            $('#btnMoreFilters, #btnMoreFiltersGroup').text(opened ? 'Ringkas <' : 'Lengkap >');
+        });
+        $('#btnMoreFiltersGroup').on('click', function () {
+            $('.zahir-filter-tab[data-tab="standar"]').trigger('click');
+            $('#tabPencarian').show();
         });
 
         $('#btnOpenFilter').on('click', function () {

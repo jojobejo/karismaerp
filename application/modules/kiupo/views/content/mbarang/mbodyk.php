@@ -589,19 +589,16 @@ if (!function_exists('mbk_list_h')) {
                                         <div class="col-lg-3">
                                             <h3 class="mbk-section-title">Dimensi</h3>
                                             <div class="mbk-form-row">
-                                                <label class="mbk-form-label" style="width:98px;">Panjang :</label>
-                                                <input type="number" min="0" step="0.01" class="form-control mbk-control mbk-number" style="width:82px;" data-field="panjang">
-                                                <span class="mbk-unit">m</span>
+                                                <label class="mbk-form-label" style="width:98px;">Kotak :</label>
+                                                <input type="number" min="0" step="0.01" class="form-control mbk-control mbk-number" style="width:82px;" data-field="kotak">
                                             </div>
                                             <div class="mbk-form-row">
-                                                <label class="mbk-form-label" style="width:98px;">Lebar :</label>
-                                                <input type="number" min="0" step="0.01" class="form-control mbk-control mbk-number" style="width:82px;" data-field="lebar">
-                                                <span class="mbk-unit">m</span>
+                                                <label class="mbk-form-label" style="width:98px;">Pcs :</label>
+                                                <input type="number" min="0" step="0.01" class="form-control mbk-control mbk-number" style="width:82px;" data-field="pcs">
                                             </div>
                                             <div class="mbk-form-row">
-                                                <label class="mbk-form-label" style="width:98px;">Tinggi :</label>
-                                                <input type="number" min="0" step="0.01" class="form-control mbk-control mbk-number" style="width:82px;" data-field="tinggi">
-                                                <span class="mbk-unit">m</span>
+                                                <label class="mbk-form-label" style="width:98px;">Dus :</label>
+                                                <input type="number" min="0" step="0.01" class="form-control mbk-control mbk-number" style="width:82px;" data-field="dus">
                                             </div>
                                             <div class="mbk-form-row">
                                                 <label class="mbk-form-label" style="width:98px;">Berat :</label>

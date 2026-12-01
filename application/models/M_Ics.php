@@ -491,14 +491,14 @@ class M_Ics extends CI_Model
         x.nama_barang,
         x.exp_date,
         COALESCE(x.saldo_awal_qty, 0) AS saldo_awal_qty,
-        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_box,
-        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_pcs,
+        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_box,
+        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_pcs,
         COALESCE(p.qty_in, 0) AS qty_in,
-        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS in_box,
-        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS in_pcs,
+        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_box,
+        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_pcs,
         COALESCE(d.qty_out, 0) AS qty_out,
-        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS out_box,
-        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS out_pcs,
+        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_box,
+        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_pcs,
         COALESCE(rjual.qty_rjual, 0) AS qty_rjual,
         COALESCE(rbeli.qty_rbeli, 0) AS qty_rbeli,
         (
@@ -514,17 +514,17 @@ class M_Ics extends CI_Model
             COALESCE(d.qty_out, 0) +
             COALESCE(rjual.qty_rjual, 0) -
             COALESCE(rbeli.qty_rbeli, 0)
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_box,
         MOD((
             COALESCE(x.saldo_awal_qty, 0) +
             COALESCE(p.qty_in, 0) -
             COALESCE(d.qty_out, 0) +
             COALESCE(rjual.qty_rjual, 0) -
             COALESCE(rbeli.qty_rbeli, 0)
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_pcs,
         COALESCE(o.qty_opname, 0) AS fisik_ics,
-        FLOOR(COALESCE(o.qty_opname, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS fisik_box,
-        MOD(COALESCE(o.qty_opname, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS fisik_pcs,
+        FLOOR(COALESCE(o.qty_opname, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS fisik_box,
+        MOD(COALESCE(o.qty_opname, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS fisik_pcs,
         (
             COALESCE(o.qty_opname, 0) -
             (
@@ -544,7 +544,7 @@ class M_Ics extends CI_Model
             COALESCE(rjual.qty_rjual, 0) -
             COALESCE(rbeli.qty_rbeli, 0)
             )
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_box,
         MOD((
             COALESCE(o.qty_opname, 0) -
             (
@@ -554,7 +554,7 @@ class M_Ics extends CI_Model
             COALESCE(rjual.qty_rjual, 0) -
             COALESCE(rbeli.qty_rbeli, 0)
             )
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_pcs,
         CASE
             WHEN (
                 COALESCE(x.saldo_awal_qty, 0) +
@@ -587,7 +587,7 @@ class M_Ics extends CI_Model
             GROUP BY exp_date , kd_system
         ) o ON o.kd_system = x.kode_barang_zahir AND o.exp_date = x.exp_date
         LEFT JOIN (
-            SELECT nama_barang, MAX(panjang) AS p, MAX(lebar) AS l, MAX(tinggi) AS t , kode_barang as kd
+            SELECT nama_barang, MAX(kotak) AS kotak, MAX(pcs) AS pcs, MAX(dus) AS dus , kode_barang as kd
             FROM tbpo_barang
             GROUP BY kode_barang
         ) mb ON mb.kd = x.kode_barang_zahir
@@ -618,14 +618,14 @@ class M_Ics extends CI_Model
         x.id,
         x.nama_barang,
         COALESCE(x.saldo_awal_qty, 0) AS saldo_awal_qty,
-        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_box,
-        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_pcs,
+        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_box,
+        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_pcs,
         COALESCE(p.qty_in, 0) AS qty_in,
-        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS in_box,
-        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS in_pcs,
+        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_box,
+        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_pcs,
         COALESCE(d.qty_out, 0) AS qty_out,
-        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS out_box,
-        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS out_pcs,
+        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_box,
+        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_pcs,
         (
             COALESCE(x.saldo_awal_qty, 0) +
             COALESCE(p.qty_in, 0) -
@@ -635,15 +635,15 @@ class M_Ics extends CI_Model
             COALESCE(x.saldo_awal_qty, 0) +
             COALESCE(p.qty_in, 0) -
             COALESCE(d.qty_out, 0)
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_box,
         MOD((
             COALESCE(x.saldo_awal_qty, 0) +
             COALESCE(p.qty_in, 0) -
             COALESCE(d.qty_out, 0)
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_pcs,
         COALESCE(o.qty_opname, 0) AS fisik_ics,
-        FLOOR(COALESCE(o.qty_opname, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS fisik_box,
-        MOD(COALESCE(o.qty_opname, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS fisik_pcs,
+        FLOOR(COALESCE(o.qty_opname, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS fisik_box,
+        MOD(COALESCE(o.qty_opname, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS fisik_pcs,
         (
             COALESCE(o.qty_opname, 0) -
             (
@@ -659,7 +659,7 @@ class M_Ics extends CI_Model
                 COALESCE(p.qty_in, 0) -
                 COALESCE(d.qty_out, 0)
             )
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_box,
         MOD((
             COALESCE(o.qty_opname, 0) -
             (
@@ -667,7 +667,7 @@ class M_Ics extends CI_Model
                 COALESCE(p.qty_in, 0) -
                 COALESCE(d.qty_out, 0)
             )
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_pcs,
         CASE
             WHEN (
                 COALESCE(x.saldo_awal_qty, 0) +
@@ -698,7 +698,7 @@ class M_Ics extends CI_Model
             GROUP BY kd_system, nama_barang
         ) o ON o.kd_system = x.kode_barang_zahir
         LEFT JOIN (
-            SELECT nama_barang, MAX(panjang) AS p, MAX(lebar) AS l, MAX(tinggi) AS t , kode_barang as kd_barang
+            SELECT nama_barang, MAX(kotak) AS kotak, MAX(pcs) AS pcs, MAX(dus) AS dus , kode_barang as kd_barang
             FROM tbpo_barang
             GROUP BY kode_barang,nama_barang
         ) mb ON mb.kd_barang = x.kode_barang_zahir
@@ -756,7 +756,7 @@ class M_Ics extends CI_Model
         b.nama_suplier as nama_suplier,
         a.bhn_aktif as bahan_aktif,
         a.satuan as satuan,
-        (a.panjang * a.lebar * a.tinggi) as dimensi,
+        (a.kotak * a.pcs * a.dus) as dimensi,
         a.berat as berat,
         a.kubikasi as kubikasi
         FROM tbpo_barang a
@@ -790,7 +790,7 @@ class M_Ics extends CI_Model
             a.id,
             opname.id AS opname_id,
             b.kode_barang as kd_barang,
-            (b.panjang * b.lebar * b.tinggi) AS dimensi,
+            (b.kotak * b.pcs * b.dus) AS dimensi,
             a.nama_barang,
             a.exp_date AS expired,
             (COALESCE(sum(a.qty),0) - COALESCE(mutasi.qty_mutasi,0)) AS qty,
@@ -907,17 +907,17 @@ class M_Ics extends CI_Model
         x.exp_date,
         x.kordinat,
         COALESCE(x.saldo_awal_qty, 0) AS saldo_awal_qty,
-        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_box,
-        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_pcs,
+        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_box,
+        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_pcs,
         COALESCE(mutasi.qty_mutasi,0) as qty_mutasi,       
         COALESCE(p.qty_in, 0) AS qty_in,
-        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS in_box,
-        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS in_pcs,
+        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_box,
+        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_pcs,
         COALESCE(rjual.qty_rjual,0) as qty_rjual,
         COALESCE(rbeli.qty_rbeli,0) as qty_rbeli,
         COALESCE(d.qty_out, 0) AS qty_out,
-        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS out_box,
-        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS out_pcs,
+        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_box,
+        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_pcs,
         (
             COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
             COALESCE(p.qty_in, 0) -
@@ -931,14 +931,14 @@ class M_Ics extends CI_Model
             COALESCE(d.qty_out, 0) + 
             COALESCE(rjual.qty_rjual,0) - 
             COALESCE(rbeli.qty_rbeli,0)
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_box,
         MOD((
             COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
             COALESCE(p.qty_in, 0) -
             COALESCE(d.qty_out, 0) + 
             COALESCE(rjual.qty_rjual,0) - 
             COALESCE(rbeli.qty_rbeli,0)
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_pcs,
         COALESCE(o.qty_opname, 0) AS fisik_ics,
         COALESCE(o.qty_box, 0) AS fisik_box,
         COALESCE(o.qty_pcs, 0)AS fisik_pcs,     
@@ -961,7 +961,7 @@ class M_Ics extends CI_Model
                 COALESCE(rjual.qty_rjual,0) - 
                 COALESCE(rbeli.qty_rbeli,0)
             )
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_box,
         MOD((
             COALESCE(o.qty_opname, 0) -
             (
@@ -971,7 +971,7 @@ class M_Ics extends CI_Model
                 COALESCE(rjual.qty_rjual,0) - 
                 COALESCE(rbeli.qty_rbeli,0)
             )
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_pcs,
         CASE
             WHEN (
                 COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
@@ -1007,7 +1007,7 @@ class M_Ics extends CI_Model
         GROUP BY kd_system , exp_date
     ) o ON o.kd_system = x.kode_barang_zahir AND o.exp_date = x.exp_date
     LEFT JOIN (
-        SELECT nama_barang, MAX(panjang) AS p, MAX(lebar) AS l, MAX(tinggi) AS t , MAX(kode_barang) AS kd
+        SELECT nama_barang, MAX(kotak) AS kotak, MAX(pcs) AS pcs, MAX(dus) AS dus , MAX(kode_barang) AS kd
         FROM tbpo_barang
         GROUP BY kode_barang
     ) mb ON mb.kd = x.kode_barang_zahir
@@ -1044,17 +1044,17 @@ class M_Ics extends CI_Model
         x.exp_date,
         x.kordinat,
         COALESCE(x.saldo_awal_qty, 0) AS saldo_awal_qty,
-        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_box,
-        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_pcs,
+        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_box,
+        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_pcs,
         COALESCE(mutasi.qty_mutasi,0) as qty_mutasi,       
         COALESCE(p.qty_in, 0) AS qty_in,
-        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS in_box,
-        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS in_pcs,
+        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_box,
+        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_pcs,
         COALESCE(rjual.qty_rjual,0) as qty_rjual,
         COALESCE(rbeli.qty_rbeli,0) as qty_rbeli,
         COALESCE(d.qty_out, 0) AS qty_out,
-        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS out_box,
-        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS out_pcs,
+        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_box,
+        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_pcs,
         (
             COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
             COALESCE(p.qty_in, 0) -
@@ -1068,14 +1068,14 @@ class M_Ics extends CI_Model
             COALESCE(d.qty_out, 0) + 
             COALESCE(rjual.qty_rjual,0) - 
             COALESCE(rbeli.qty_rbeli,0)
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_box,
         MOD((
             COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
             COALESCE(p.qty_in, 0) -
             COALESCE(d.qty_out, 0) + 
             COALESCE(rjual.qty_rjual,0) - 
             COALESCE(rbeli.qty_rbeli,0)
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_pcs,
         COALESCE(o.qty_opname, 0) AS fisik_ics,
         COALESCE(o.qty_box, 0) AS fisik_box,
         COALESCE(o.qty_pcs, 0)AS fisik_pcs,     
@@ -1098,7 +1098,7 @@ class M_Ics extends CI_Model
                 COALESCE(rjual.qty_rjual,0) - 
                 COALESCE(rbeli.qty_rbeli,0)
             )
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_box,
         MOD((
             COALESCE(o.qty_opname, 0) -
             (
@@ -1108,7 +1108,7 @@ class M_Ics extends CI_Model
                 COALESCE(rjual.qty_rjual,0) - 
                 COALESCE(rbeli.qty_rbeli,0)
             )
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_pcs,
         CASE
             WHEN (
                 COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
@@ -1144,7 +1144,7 @@ class M_Ics extends CI_Model
         GROUP BY kd_system , exp_date
     ) o ON o.kd_system = x.kode_barang_zahir AND o.exp_date = x.exp_date
     LEFT JOIN (
-        SELECT nama_barang, MAX(panjang) AS p, MAX(lebar) AS l, MAX(tinggi) AS t , MAX(kode_barang) AS kd
+        SELECT nama_barang, MAX(kotak) AS kotak, MAX(pcs) AS pcs, MAX(dus) AS dus , MAX(kode_barang) AS kd
         FROM tbpo_barang
         GROUP BY kode_barang
     ) mb ON mb.kd = x.kode_barang_zahir
@@ -1181,17 +1181,17 @@ class M_Ics extends CI_Model
         x.exp_date,
         x.kordinat,
         COALESCE(x.saldo_awal_qty, 0) AS saldo_awal_qty,
-        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_box,
-        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_pcs,
+        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_box,
+        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_pcs,
         COALESCE(mutasi.qty_mutasi,0) as qty_mutasi,       
         COALESCE(p.qty_in, 0) AS qty_in,
-        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS in_box,
-        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS in_pcs,
+        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_box,
+        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_pcs,
         COALESCE(rjual.qty_rjual,0) as qty_rjual,
         COALESCE(rbeli.qty_rbeli,0) as qty_rbeli,
         COALESCE(d.qty_out, 0) AS qty_out,
-        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS out_box,
-        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS out_pcs,
+        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_box,
+        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_pcs,
         (
             COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
             COALESCE(p.qty_in, 0) -
@@ -1205,14 +1205,14 @@ class M_Ics extends CI_Model
             COALESCE(d.qty_out, 0) + 
             COALESCE(rjual.qty_rjual,0) - 
             COALESCE(rbeli.qty_rbeli,0)
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_box,
         MOD((
             COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
             COALESCE(p.qty_in, 0) -
             COALESCE(d.qty_out, 0) + 
             COALESCE(rjual.qty_rjual,0) - 
             COALESCE(rbeli.qty_rbeli,0)
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_pcs,
         COALESCE(o.qty_opname, 0) AS fisik_ics,
         COALESCE(o.qty_box, 0) AS fisik_box,
         COALESCE(o.qty_pcs, 0)AS fisik_pcs,     
@@ -1235,7 +1235,7 @@ class M_Ics extends CI_Model
                 COALESCE(rjual.qty_rjual,0) - 
                 COALESCE(rbeli.qty_rbeli,0)
             )
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_box,
         MOD((
             COALESCE(o.qty_opname, 0) -
             (
@@ -1245,7 +1245,7 @@ class M_Ics extends CI_Model
                 COALESCE(rjual.qty_rjual,0) - 
                 COALESCE(rbeli.qty_rbeli,0)
             )
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_pcs,
         CASE
             WHEN (
                 COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
@@ -1281,7 +1281,7 @@ class M_Ics extends CI_Model
         GROUP BY kd_system , exp_date
     ) o ON o.kd_system = x.kode_barang_zahir AND o.exp_date = x.exp_date
     LEFT JOIN (
-        SELECT nama_barang, MAX(panjang) AS p, MAX(lebar) AS l, MAX(tinggi) AS t , MAX(kode_barang) AS kd
+        SELECT nama_barang, MAX(kotak) AS kotak, MAX(pcs) AS pcs, MAX(dus) AS dus , MAX(kode_barang) AS kd
         FROM tbpo_barang
         GROUP BY kode_barang
     ) mb ON mb.kd = x.kode_barang_zahir
@@ -1318,17 +1318,17 @@ class M_Ics extends CI_Model
         x.exp_date,
         x.kordinat,
         COALESCE(x.saldo_awal_qty, 0) AS saldo_awal_qty,
-        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_box,
-        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_pcs,
+        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_box,
+        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_pcs,
         COALESCE(mutasi.qty_mutasi,0) as qty_mutasi,       
         COALESCE(p.qty_in, 0) AS qty_in,
-        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS in_box,
-        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS in_pcs,
+        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_box,
+        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_pcs,
         COALESCE(rjual.qty_rjual,0) as qty_rjual,
         COALESCE(rbeli.qty_rbeli,0) as qty_rbeli,
         COALESCE(d.qty_out, 0) AS qty_out,
-        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS out_box,
-        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS out_pcs,
+        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_box,
+        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_pcs,
         (
             COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
             COALESCE(p.qty_in, 0) -
@@ -1342,14 +1342,14 @@ class M_Ics extends CI_Model
             COALESCE(d.qty_out, 0) + 
             COALESCE(rjual.qty_rjual,0) - 
             COALESCE(rbeli.qty_rbeli,0)
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_box,
         MOD((
             COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
             COALESCE(p.qty_in, 0) -
             COALESCE(d.qty_out, 0) + 
             COALESCE(rjual.qty_rjual,0) - 
             COALESCE(rbeli.qty_rbeli,0)
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_pcs,
         COALESCE(o.qty_opname, 0) AS fisik_ics,
         COALESCE(o.qty_box, 0) AS fisik_box,
         COALESCE(o.qty_pcs, 0)AS fisik_pcs,     
@@ -1372,7 +1372,7 @@ class M_Ics extends CI_Model
                 COALESCE(rjual.qty_rjual,0) - 
                 COALESCE(rbeli.qty_rbeli,0)
             )
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_box,
         MOD((
             COALESCE(o.qty_opname, 0) -
             (
@@ -1382,7 +1382,7 @@ class M_Ics extends CI_Model
                 COALESCE(rjual.qty_rjual,0) - 
                 COALESCE(rbeli.qty_rbeli,0)
             )
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_pcs,
         CASE
             WHEN (
                 COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
@@ -1418,7 +1418,7 @@ class M_Ics extends CI_Model
         GROUP BY kd_system , exp_date
     ) o ON o.kd_system = x.kode_barang_zahir AND o.exp_date = x.exp_date
     LEFT JOIN (
-        SELECT nama_barang, MAX(panjang) AS p, MAX(lebar) AS l, MAX(tinggi) AS t , MAX(kode_barang) AS kd
+        SELECT nama_barang, MAX(kotak) AS kotak, MAX(pcs) AS pcs, MAX(dus) AS dus , MAX(kode_barang) AS kd
         FROM tbpo_barang
         GROUP BY kode_barang
     ) mb ON mb.kd = x.kode_barang_zahir
@@ -1455,17 +1455,17 @@ class M_Ics extends CI_Model
         x.exp_date,
         x.kordinat,
         COALESCE(x.saldo_awal_qty, 0) AS saldo_awal_qty,
-        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_box,
-        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_pcs,
+        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_box,
+        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_pcs,
         COALESCE(mutasi.qty_mutasi,0) as qty_mutasi,       
         COALESCE(p.qty_in, 0) AS qty_in,
-        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS in_box,
-        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS in_pcs,
+        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_box,
+        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_pcs,
         COALESCE(rjual.qty_rjual,0) as qty_rjual,
         COALESCE(rbeli.qty_rbeli,0) as qty_rbeli,
         COALESCE(d.qty_out, 0) AS qty_out,
-        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS out_box,
-        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS out_pcs,
+        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_box,
+        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_pcs,
         (
             COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
             COALESCE(p.qty_in, 0) -
@@ -1479,14 +1479,14 @@ class M_Ics extends CI_Model
             COALESCE(d.qty_out, 0) + 
             COALESCE(rjual.qty_rjual,0) - 
             COALESCE(rbeli.qty_rbeli,0)
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_box,
         MOD((
             COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
             COALESCE(p.qty_in, 0) -
             COALESCE(d.qty_out, 0) + 
             COALESCE(rjual.qty_rjual,0) - 
             COALESCE(rbeli.qty_rbeli,0)
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_pcs,
         COALESCE(o.qty_opname, 0) AS fisik_ics,
         COALESCE(o.qty_box, 0) AS fisik_box,
         COALESCE(o.qty_pcs, 0)AS fisik_pcs,     
@@ -1509,7 +1509,7 @@ class M_Ics extends CI_Model
                 COALESCE(rjual.qty_rjual,0) - 
                 COALESCE(rbeli.qty_rbeli,0)
             )
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_box,
         MOD((
             COALESCE(o.qty_opname, 0) -
             (
@@ -1519,7 +1519,7 @@ class M_Ics extends CI_Model
                 COALESCE(rjual.qty_rjual,0) - 
                 COALESCE(rbeli.qty_rbeli,0)
             )
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_pcs,
         CASE
             WHEN (
                 COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
@@ -1555,7 +1555,7 @@ class M_Ics extends CI_Model
         GROUP BY kd_system , exp_date
     ) o ON o.kd_system = x.kode_barang_zahir AND o.exp_date = x.exp_date
     LEFT JOIN (
-        SELECT nama_barang, MAX(panjang) AS p, MAX(lebar) AS l, MAX(tinggi) AS t , MAX(kode_barang) AS kd
+        SELECT nama_barang, MAX(kotak) AS kotak, MAX(pcs) AS pcs, MAX(dus) AS dus , MAX(kode_barang) AS kd
         FROM tbpo_barang
         GROUP BY kode_barang
     ) mb ON mb.kd = x.kode_barang_zahir
@@ -1592,17 +1592,17 @@ class M_Ics extends CI_Model
         x.exp_date,
         x.kordinat,
         COALESCE(x.saldo_awal_qty, 0) AS saldo_awal_qty,
-        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_box,
-        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_awal_pcs,
+        FLOOR(COALESCE(x.saldo_awal_qty, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_box,
+        MOD(COALESCE(x.saldo_awal_qty, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_awal_pcs,
         COALESCE(mutasi.qty_mutasi,0) as qty_mutasi,       
         COALESCE(p.qty_in, 0) AS qty_in,
-        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS in_box,
-        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS in_pcs,
+        FLOOR(COALESCE(p.qty_in, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_box,
+        MOD(COALESCE(p.qty_in, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS in_pcs,
         COALESCE(rjual.qty_rjual,0) as qty_rjual,
         COALESCE(rbeli.qty_rbeli,0) as qty_rbeli,
         COALESCE(d.qty_out, 0) AS qty_out,
-        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.p * mb.l * mb.t, 0)) AS out_box,
-        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.p * mb.l * mb.t, 0)) AS out_pcs,
+        FLOOR(COALESCE(d.qty_out, 0) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_box,
+        MOD(COALESCE(d.qty_out, 0), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS out_pcs,
         (
             COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
             COALESCE(p.qty_in, 0) -
@@ -1616,14 +1616,14 @@ class M_Ics extends CI_Model
             COALESCE(d.qty_out, 0) + 
             COALESCE(rjual.qty_rjual,0) - 
             COALESCE(rbeli.qty_rbeli,0)
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_box,
         MOD((
             COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
             COALESCE(p.qty_in, 0) -
             COALESCE(d.qty_out, 0) + 
             COALESCE(rjual.qty_rjual,0) - 
             COALESCE(rbeli.qty_rbeli,0)
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS saldo_akhir_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS saldo_akhir_pcs,
         COALESCE(o.qty_opname, 0) AS fisik_ics,
         COALESCE(o.qty_box, 0) AS fisik_box,
         COALESCE(o.qty_pcs, 0)AS fisik_pcs,     
@@ -1646,7 +1646,7 @@ class M_Ics extends CI_Model
                 COALESCE(rjual.qty_rjual,0) - 
                 COALESCE(rbeli.qty_rbeli,0)
             )
-        ) / NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_box,
+        ) / NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_box,
         MOD((
             COALESCE(o.qty_opname, 0) -
             (
@@ -1656,7 +1656,7 @@ class M_Ics extends CI_Model
                 COALESCE(rjual.qty_rjual,0) - 
                 COALESCE(rbeli.qty_rbeli,0)
             )
-        ), NULLIF(mb.p * mb.l * mb.t, 0)) AS selisih_pcs,
+        ), NULLIF(mb.kotak * mb.pcs * mb.dus, 0)) AS selisih_pcs,
         CASE
             WHEN (
                 COALESCE(x.saldo_awal_qty, 0) - COALESCE(mutasi.qty_mutasi,0) +
@@ -1692,7 +1692,7 @@ class M_Ics extends CI_Model
         GROUP BY kd_system , exp_date
     ) o ON o.kd_system = x.kode_barang_zahir AND o.exp_date = x.exp_date
     LEFT JOIN (
-        SELECT nama_barang, MAX(panjang) AS p, MAX(lebar) AS l, MAX(tinggi) AS t , MAX(kode_barang) AS kd
+        SELECT nama_barang, MAX(kotak) AS kotak, MAX(pcs) AS pcs, MAX(dus) AS dus , MAX(kode_barang) AS kd
         FROM tbpo_barang
         GROUP BY kode_barang
     ) mb ON mb.kd = x.kode_barang_zahir
@@ -1766,8 +1766,8 @@ class M_Ics extends CI_Model
             a.kd_faktur,
             a.nama_barang,
             SUM(a.qty) AS qty,
-            COALESCE(FLOOR(SUM(a.qty) / NULLIF((MAX(m.panjang) * MAX(m.lebar) * MAX(m.tinggi)), 0)), 0) AS qty_box,
-            COALESCE(MOD(SUM(a.qty), NULLIF((MAX(m.panjang) * MAX(m.lebar) * MAX(m.tinggi)), 0)), SUM(a.qty))    AS qty_pcs,
+            COALESCE(FLOOR(SUM(a.qty) / NULLIF((MAX(m.kotak) * MAX(m.pcs) * MAX(m.dus)), 0)), 0) AS qty_box,
+            COALESCE(MOD(SUM(a.qty), NULLIF((MAX(m.kotak) * MAX(m.pcs) * MAX(m.dus)), 0)), SUM(a.qty))    AS qty_pcs,
             a.no_lot,
             a.exp_date,
             MAX(c.nama_kios) as nm_kios,
@@ -1802,8 +1802,8 @@ FROM (
         a.kd_barang,
         a.nama_barang,
         SUM(a.qty) AS qty,
-        COALESCE(FLOOR(SUM(a.qty) / NULLIF((MAX(m.panjang) * MAX(m.lebar) * MAX(m.tinggi)), 0)), 0) AS qty_box,
-        COALESCE(MOD(SUM(a.qty), NULLIF((MAX(m.panjang) * MAX(m.lebar) * MAX(m.tinggi)), 0)), SUM(a.qty))    AS qty_pcs,
+        COALESCE(FLOOR(SUM(a.qty) / NULLIF((MAX(m.kotak) * MAX(m.pcs) * MAX(m.dus)), 0)), 0) AS qty_box,
+        COALESCE(MOD(SUM(a.qty), NULLIF((MAX(m.kotak) * MAX(m.pcs) * MAX(m.dus)), 0)), SUM(a.qty))    AS qty_pcs,
         a.no_lot,
         a.exp_date
     FROM tb_ics_do a
@@ -1833,14 +1833,14 @@ LEFT JOIN tb_customer c
             a.nama_barang,
             a.qty,
             a.exp_date,
-            (m.panjang * m.lebar * m.tinggi) AS dimensi,
-            COALESCE(FLOOR(a.qty / NULLIF((m.panjang * m.lebar * m.tinggi), 0)), 0) AS qty_box,
-            COALESCE(MOD(a.qty, NULLIF((m.panjang * m.lebar * m.tinggi), 0)), a.qty)    AS qty_pcs,
+            (m.kotak * m.pcs * m.dus) AS dimensi,
+            COALESCE(FLOOR(a.qty / NULLIF((m.kotak * m.pcs * m.dus), 0)), 0) AS qty_box,
+            COALESCE(MOD(a.qty, NULLIF((m.kotak * m.pcs * m.dus), 0)), a.qty)    AS qty_pcs,
             a.lpb_note as note
         FROM tb_ics_po a
         LEFT JOIN tbpo_barang m ON m.nama_barang = a.nama_barang
         WHERE DATE(a.tgl_transaksi) = '$tgl'
-        AND (m.panjang * m.lebar * m.tinggi) > 0")->result();
+        AND (m.kotak * m.pcs * m.dus) > 0")->result();
     }
 
     public function list_po()
@@ -1853,9 +1853,9 @@ LEFT JOIN tb_customer c
             a.nama_barang,
             a.qty,
             a.exp_date,
-            COALESCE((m.panjang * m.lebar * m.tinggi),0) AS dimensi,
-            COALESCE(FLOOR(a.qty / NULLIF((m.panjang * m.lebar * m.tinggi), 0)), 0) AS qty_box,
-            COALESCE(MOD(a.qty, NULLIF((m.panjang * m.lebar * m.tinggi), 0)), a.qty)    AS qty_pcs,
+            COALESCE((m.kotak * m.pcs * m.dus),0) AS dimensi,
+            COALESCE(FLOOR(a.qty / NULLIF((m.kotak * m.pcs * m.dus), 0)), 0) AS qty_box,
+            COALESCE(MOD(a.qty, NULLIF((m.kotak * m.pcs * m.dus), 0)), a.qty)    AS qty_pcs,
             a.lpb_note as note,
             a.lpb_status as status
         FROM tb_ics_po a
@@ -2115,9 +2115,9 @@ LEFT JOIN tb_customer c
         return $this->db->query("
         SELECT
             a.*,
-            (b.panjang * b.lebar * b.tinggi) AS dimensi,
-            COALESCE(FLOOR(a.qty / NULLIF((b.panjang * b.lebar * b.tinggi), 0)), 0) AS qty_box,
-            COALESCE(MOD(a.qty, NULLIF((b.panjang * b.lebar * b.tinggi), 0)), a.qty) AS qty_pcs
+            (b.kotak * b.pcs * b.dus) AS dimensi,
+            COALESCE(FLOOR(a.qty / NULLIF((b.kotak * b.pcs * b.dus), 0)), 0) AS qty_box,
+            COALESCE(MOD(a.qty, NULLIF((b.kotak * b.pcs * b.dus), 0)), a.qty) AS qty_pcs
         FROM v_stock_per_gudang a
         JOIN tbpo_barang b
             ON b.kode_barang = a.kode_barang
@@ -2135,9 +2135,9 @@ LEFT JOIN tb_customer c
                 a.exp_date,
                 a.gudang,
                 a.qty,
-                (b.panjang * b.lebar * b.tinggi) AS dimensi,
-                COALESCE(FLOOR(a.qty / NULLIF((b.panjang * b.lebar * b.tinggi), 0)), 0) AS qty_box,
-                COALESCE(MOD(a.qty, NULLIF((b.panjang * b.lebar * b.tinggi), 0)), a.qty) AS qty_pcs
+                (b.kotak * b.pcs * b.dus) AS dimensi,
+                COALESCE(FLOOR(a.qty / NULLIF((b.kotak * b.pcs * b.dus), 0)), 0) AS qty_box,
+                COALESCE(MOD(a.qty, NULLIF((b.kotak * b.pcs * b.dus), 0)), a.qty) AS qty_pcs
             FROM v_stock_per_gudang a
             JOIN tbpo_barang b
                 ON b.kode_barang = a.kode_barang

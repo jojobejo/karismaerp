@@ -227,9 +227,9 @@ class M_SalesOrderLoby extends CI_Model
             }
         }
 
-        $p = (int)($row['p'] ?? $row['panjang'] ?? $row['length'] ?? 0);
-        $l = (int)($row['l'] ?? $row['lebar']   ?? $row['width']  ?? 0);
-        $t = (int)($row['t'] ?? $row['tinggi']  ?? $row['height'] ?? 0);
+        $kotak = (int)($row['kotak'] ?? 0);
+        $pcs = (int)($row['pcs'] ?? 0);
+        $dus = (int)($row['dus'] ?? 0);
 
         $isi = 0;
         foreach (['isi_box', 'qty_isi', 'isi', 'isi_per_box', 'qty_per_box', 'jumlah_isi'] as $c) {
@@ -238,7 +238,7 @@ class M_SalesOrderLoby extends CI_Model
                 break;
             }
         }
-        if ($isi < 1 && $p > 0 && $l > 0 && $t > 0) $isi = $p * $l * $t;
+        if ($isi < 1 && $kotak > 0 && $pcs > 0 && $dus > 0) $isi = $kotak * $pcs * $dus;
         if ($isi < 1) $isi = 1;
 
         $satuan = '';
@@ -252,9 +252,9 @@ class M_SalesOrderLoby extends CI_Model
         $row['berat_gram']  = $berat;
         $row['kubikasi_m3'] = $kubikasi;
         $row['hpp']         = $hpp;
-        $row['p']           = $p;
-        $row['l']           = $l;
-        $row['t']           = $t;
+        $row['kotak']       = $kotak;
+        $row['pcs']         = $pcs;
+        $row['dus']         = $dus;
         $row['isi_per_box'] = $isi;
         $row['satuan']      = $satuan;
 
@@ -346,9 +346,9 @@ class M_SalesOrderLoby extends CI_Model
             $row['berat_gram']  = $m['berat_gram']  ?? 0;
             $row['kubikasi_m3'] = $m['kubikasi_m3'] ?? 0;
             $row['hpp']         = $m['hpp']         ?? 0;
-            $row['p']           = $m['p']           ?? 0;
-            $row['l']           = $m['l']           ?? 0;
-            $row['t']           = $m['t']           ?? 0;
+            $row['kotak']       = $m['kotak']       ?? 0;
+            $row['pcs']         = $m['pcs']         ?? 0;
+            $row['dus']         = $m['dus']         ?? 0;
             $row['isi_per_box'] = $m['isi_per_box'] ?? 1;
             $row['satuan']      = $m['satuan']      ?? ($row['satuan'] ?? '');
 

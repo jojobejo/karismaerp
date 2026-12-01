@@ -205,7 +205,7 @@
             if ($.fn.select2) {
                 $('#kd_suplier').prop('disabled', !canFullEdit).trigger('change.select2');
             }
-            $('#panjang, #lebar, #tinggi, #berat, #isi, #kemasan').prop('disabled', !canInfoLainEdit);
+            $('#kotak, #pcs, #dus, #berat, #isi, #kemasan').prop('disabled', !canInfoLainEdit);
             $('.note-barang-check, .notepo-check').prop('disabled', !canPurchasingEdit);
         }
 
@@ -267,9 +267,9 @@
             }
             $('#stock_minimum').val(row.stock_minimum || 0);
             $('#produk_fokus').val(row.produk_fokus || '');
-            $('#panjang').val(row.panjang || 0);
-            $('#lebar').val(row.lebar || 0);
-            $('#tinggi').val(row.tinggi || 0);
+            $('#kotak').val(row.kotak || 0);
+            $('#pcs').val(row.pcs || 0);
+            $('#dus').val(row.dus || 0);
             $('#berat').val(row.berat || 0);
             $('#isi').val(row.isi || 0);
             $('#kemasan').val(row.kemasan || 0);
@@ -489,9 +489,9 @@
                     merk_barang: $('#merk_barang').val(),
                     stock_minimum: $('#stock_minimum').val(),
                     produk_fokus: $('#produk_fokus').val(),
-                    panjang: $('#panjang').val(),
-                    lebar: $('#lebar').val(),
-                    tinggi: $('#tinggi').val(),
+                    kotak: $('#kotak').val(),
+                    pcs: $('#pcs').val(),
+                    dus: $('#dus').val(),
                     berat: $('#berat').val(),
                     isi: $('#isi').val(),
                     kemasan: $('#kemasan').val(),

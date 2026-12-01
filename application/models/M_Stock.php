@@ -22,8 +22,8 @@ class M_Stock extends CI_Model
     private function _isiExpr()
     {
         return "CASE
-            WHEN (COALESCE(b.panjang, 0) * COALESCE(b.lebar, 0) * COALESCE(b.tinggi, 0)) > 0
-                THEN (COALESCE(b.panjang, 0) * COALESCE(b.lebar, 0) * COALESCE(b.tinggi, 0))
+            WHEN (COALESCE(b.kotak, 0) * COALESCE(b.pcs, 0) * COALESCE(b.dus, 0)) > 0
+                THEN (COALESCE(b.kotak, 0) * COALESCE(b.pcs, 0) * COALESCE(b.dus, 0))
             WHEN COALESCE(b.isi, 0) > 0 THEN b.isi
             ELSE 1
         END";
@@ -147,9 +147,9 @@ class M_Stock extends CI_Model
                     b.nama_barang,
                     b.satuan,
                     b.isi,
-                    b.panjang,
-                    b.lebar,
-                    b.tinggi,
+                    b.kotak,
+                    b.pcs,
+                    b.dus,
                     b.stock_minimum
             ) x
         ";
@@ -206,9 +206,9 @@ class M_Stock extends CI_Model
         $row['berat_gram'] = (float)($row['berat_gram'] ?? 0);
         $row['kubikasi_m3'] = (float)($row['kubikasi_m3'] ?? 0);
         $row['hpp'] = 0;
-        $row['p'] = (float)($row['p'] ?? 0);
-        $row['l'] = (float)($row['l'] ?? 0);
-        $row['t'] = (float)($row['t'] ?? 0);
+        $row['kotak'] = (float)($row['kotak'] ?? 0);
+        $row['pcs'] = (float)($row['pcs'] ?? 0);
+        $row['dus'] = (float)($row['dus'] ?? 0);
 
         return $row;
     }
@@ -329,13 +329,13 @@ class M_Stock extends CI_Model
             sb.kd_barang,
             b.nama_barang,
             b.satuan,
-            b.panjang AS p,
-            b.lebar AS l,
-            b.tinggi AS t,
+            b.kotak AS kotak,
+            b.pcs AS pcs,
+            b.dus AS dus,
             b.berat AS berat_gram,
             CASE
-                WHEN b.panjang > 0 AND b.lebar > 0 AND b.tinggi > 0
-                    THEN (b.panjang * b.lebar * b.tinggi) / 1000000
+                WHEN b.kotak > 0 AND b.pcs > 0 AND b.dus > 0
+                    THEN (b.kotak * b.pcs * b.dus) / 1000000
                 ELSE 0
             END AS kubikasi_m3,
             {$isiExpr} AS isi_per_box,
@@ -935,9 +935,9 @@ class M_Stock extends CI_Model
                 b.kd_suplier,
                 COALESCE(sp.nama_suplier, '-') AS nama_suplier,
                 b.satuan,
-                COALESCE(b.panjang, 0) AS panjang,
-                COALESCE(b.lebar, 0) AS lebar,
-                COALESCE(b.tinggi, 0) AS tinggi,
+                COALESCE(b.kotak, 0) AS kotak,
+                COALESCE(b.pcs, 0) AS pcs,
+                COALESCE(b.dus, 0) AS dus,
                 COALESCE(b.isi, 0) AS isi,
                 {$noteBarangExpr} AS note_barang,
                 {$notepoExpr} AS notepo,
@@ -971,9 +971,9 @@ class M_Stock extends CI_Model
             $qtyOnHand = (float)$r['qty_on_hand'];
             $qtyReserved = (float)$r['qty_reserved'];
             $qtyAvailable = (float)$r['qty_available'];
-            $panjang = (int)$r['panjang'];
-            $lebar = (int)$r['lebar'];
-            $tinggi = (int)$r['tinggi'];
+            $kotak = (int)$r['kotak'];
+            $pcs = (int)$r['pcs'];
+            $dus = (int)$r['dus'];
             $isiPerBox = max(1, (int)$r['isi_per_box']);
 
             $noteBarangCode = strtoupper(trim((string)($r['note_barang'] ?? '')));
@@ -992,9 +992,9 @@ class M_Stock extends CI_Model
                 $notepoLabel = 'TP (Tidak PO)';
             }
 
-            $dimensiVolume = $panjang * $lebar * $tinggi;
+            $dimensiVolume = $kotak * $pcs * $dus;
             $dimensiLabel = $dimensiVolume > 0
-                ? "{$panjang}x{$lebar}x{$tinggi} ({$isiPerBox}/Box)"
+                ? "{$kotak}x{$pcs}x{$dus} ({$isiPerBox}/Box)"
                 : "Isi {$isiPerBox}/Box";
 
             $defisit = max(0, $stockMinimum - $qtyAvailable);
@@ -1036,9 +1036,9 @@ class M_Stock extends CI_Model
                 'kd_suplier' => $r['kd_suplier'],
                 'nama_suplier' => $r['nama_suplier'],
                 'satuan' => $r['satuan'] ?: 'PCS',
-                'panjang' => $panjang,
-                'lebar' => $lebar,
-                'tinggi' => $tinggi,
+                'kotak' => $kotak,
+                'pcs' => $pcs,
+                'dus' => $dus,
                 'dimensi_label' => $dimensiLabel,
                 'isi_per_box' => $isiPerBox,
                 'note_barang' => $noteBarangCode,

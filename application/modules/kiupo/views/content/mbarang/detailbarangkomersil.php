@@ -399,19 +399,16 @@ $supplierMatched = false;
                                 <div class="col-lg-3">
                                     <h2 class="mbk-section-title">Dimensi</h2>
                                     <div class="mbk-form-row">
-                                        <label class="mbk-form-label" style="width:98px;">Panjang :</label>
-                                        <input type="number" min="0" step="0.01" class="form-control mbk-control mbk-control-sm mbk-number" style="width:82px;" value="<?= mbk_h(mbk_num($barang->panjang)) ?>" data-field="panjang">
-                                        <span class="mbk-unit">m</span>
+                                        <label class="mbk-form-label" style="width:98px;">Kotak :</label>
+                                        <input type="number" min="0" step="0.01" class="form-control mbk-control mbk-control-sm mbk-number" style="width:82px;" value="<?= mbk_h(mbk_num($barang->kotak)) ?>" data-field="kotak">
                                     </div>
                                     <div class="mbk-form-row">
-                                        <label class="mbk-form-label" style="width:98px;">Lebar :</label>
-                                        <input type="number" min="0" step="0.01" class="form-control mbk-control mbk-control-sm mbk-number" style="width:82px;" value="<?= mbk_h(mbk_num($barang->lebar)) ?>" data-field="lebar">
-                                        <span class="mbk-unit">m</span>
+                                        <label class="mbk-form-label" style="width:98px;">Pcs :</label>
+                                        <input type="number" min="0" step="0.01" class="form-control mbk-control mbk-control-sm mbk-number" style="width:82px;" value="<?= mbk_h(mbk_num($barang->pcs)) ?>" data-field="pcs">
                                     </div>
                                     <div class="mbk-form-row">
-                                        <label class="mbk-form-label" style="width:98px;">Tinggi :</label>
-                                        <input type="number" min="0" step="0.01" class="form-control mbk-control mbk-control-sm mbk-number" style="width:82px;" value="<?= mbk_h(mbk_num($barang->tinggi)) ?>" data-field="tinggi">
-                                        <span class="mbk-unit">m</span>
+                                        <label class="mbk-form-label" style="width:98px;">Dus :</label>
+                                        <input type="number" min="0" step="0.01" class="form-control mbk-control mbk-control-sm mbk-number" style="width:82px;" value="<?= mbk_h(mbk_num($barang->dus)) ?>" data-field="dus">
                                     </div>
                                     <div class="mbk-form-row">
                                         <label class="mbk-form-label" style="width:98px;">Berat :</label>

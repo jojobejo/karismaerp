@@ -2,6 +2,10 @@
 $meta  = $report_meta ?? ['slug' => 'rincian-mata-uang-dasar', 'title' => 'Rincian Hutang - Mata Uang Dasar'];
 $slug  = $meta['slug'];
 $title = $meta['title'];
+$filterOptions = $report_filters ?? [];
+$isPaymentReport = $slug === 'pembayaran-hutang-mata-uang-dasar';
+$isMovementReport = $slug === 'mutasi-hutang-mata-uang-dasar';
+$showBalanceFilters = in_array($slug, ['rincian-mata-uang-dasar', 'kartu-hutang-mata-uang-dasar', 'rangkuman-hutang-mata-uang-dasar'], true);
 ?>
 
 <style>
@@ -225,10 +229,10 @@ $title = $meta['title'];
 
 <!-- Modal Filter Data -->
 <div class="modal fade" id="modalFilterData" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-md" role="document">
+    <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header py-2 bg-light">
-                <h6 class="modal-title font-weight-bold mb-0">Filter Data - <?= htmlspecialchars($title) ?></h6>
+                <h6 class="modal-title font-weight-bold mb-0"><?= $isMovementReport ? 'Filter Klasifikasi Alamat' : ($isPaymentReport ? 'Filter Data' : 'Filter Hutang Usaha') ?></h6>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Tutup">
                     <span aria-hidden="true">&times;</span>
                 </button>
@@ -240,16 +244,43 @@ $title = $meta['title'];
                 </div>
 
                 <div id="tabStandar">
+                    <?php if (!$isMovementReport): ?>
+                    <div class="form-row">
+                        <div class="form-group col-md-6"><label class="small font-weight-bold">Pemasok</label><select id="filterSupplier" class="form-control form-control-sm"><option value="">Semua</option>
+                            <?php foreach (($filterOptions['supplier'] ?? []) as $value => $label): ?><option value="<?= htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
+                        </select></div>
+                        <?php if (!$isPaymentReport): ?><div class="form-group col-md-6"><label class="small font-weight-bold">Klasifikasi</label><select id="filterSupplierClass" class="form-control form-control-sm" disabled><option value="">Semua</option></select><small class="text-muted">Klasifikasi pemasok belum tersedia pada data master.</small></div><?php endif; ?>
+                    </div>
+                    <?php endif; ?>
+                    <?php if ($isMovementReport): ?>
+                    <div class="form-row"><div class="form-group col-md-6"><label class="small font-weight-bold">Klasifikasi</label><select id="filterSupplierClass" class="form-control form-control-sm" disabled><option value="">Semua</option></select><small class="text-muted">Klasifikasi pemasok belum tersedia pada data master.</small></div></div>
+                    <?php endif; ?>
+                    <?php if ($showBalanceFilters): ?>
+                    <div class="form-group border rounded p-2 mb-3">
+                        <label class="small font-weight-bold mb-1">Filter By</label>
+                        <div class="custom-control custom-checkbox custom-control-inline"><input class="custom-control-input" type="checkbox" id="filterDateTransaction" value="transaction" checked><label class="custom-control-label small" for="filterDateTransaction">Tanggal Transaksi</label></div>
+                        <div class="custom-control custom-checkbox custom-control-inline"><input class="custom-control-input" type="checkbox" id="filterDateDue" value="due"><label class="custom-control-label small" for="filterDateDue">Jatuh Tempo</label></div>
+                    </div>
+                    <?php endif; ?>
                     <div class="form-row">
                         <div class="form-group col-md-6">
-                            <label class="small font-weight-bold">Dari Tanggal</label>
+                            <label class="small font-weight-bold">Dari</label>
                             <input type="date" id="filterStartDate" class="form-control form-control-sm" value="<?= date('Y-m-01') ?>">
                         </div>
                         <div class="form-group col-md-6">
-                            <label class="small font-weight-bold">Sampai Tanggal</label>
+                            <label class="small font-weight-bold">Hingga</label>
                             <input type="date" id="filterEndDate" class="form-control form-control-sm" value="<?= date('Y-m-t') ?>">
                         </div>
                     </div>
+                    <?php if ($showBalanceFilters): ?>
+                    <div class="custom-control custom-checkbox mb-3"><input class="custom-control-input" type="checkbox" id="filterShowZeroBalance"><label class="custom-control-label small" for="filterShowZeroBalance">Tampilkan yang Bersaldo Nol</label></div>
+                    <div class="form-group border rounded p-2 mb-0">
+                        <label class="small font-weight-bold mb-1">Filter Tanggal Berlaku Untuk</label>
+                        <div class="custom-control custom-checkbox custom-control-inline"><input class="custom-control-input" type="checkbox" id="filterDatePurchase" value="purchase" checked><label class="custom-control-label small" for="filterDatePurchase">Penjualan/Pembelian</label></div>
+                        <div class="custom-control custom-checkbox custom-control-inline"><input class="custom-control-input" type="checkbox" id="filterDatePayment" value="payment"><label class="custom-control-label small" for="filterDatePayment">Pembayaran</label></div>
+                        <div class="custom-control custom-checkbox"><input class="custom-control-input" type="checkbox" id="filterDateBoth" value="both"><label class="custom-control-label small" for="filterDateBoth">Kedua - duanya</label></div>
+                    </div>
+                    <?php endif; ?>
                 </div>
 
                 <div id="tabPencarian" style="display:none;">
@@ -571,6 +602,12 @@ $title = $meta['title'];
         const startDate = $('#filterStartDate').val();
         const endDate = $('#filterEndDate').val();
         const search = $('#filterSearch').val().trim();
+        const dateBy = [];
+        if ($('#filterDateTransaction').is(':checked')) dateBy.push('transaction');
+        if ($('#filterDateDue').is(':checked')) dateBy.push('due');
+        const dateApplies = $('#filterDateBoth').is(':checked')
+            ? 'both'
+            : [$('#filterDatePurchase').is(':checked') ? 'purchase' : '', $('#filterDatePayment').is(':checked') ? 'payment' : ''].filter(Boolean).join(',');
 
         $('#huPeriodLabel').text(fmtPeriodText(startDate, endDate));
         $('#huStatusInfo').text('Memuat data...');
@@ -580,7 +617,12 @@ $title = $meta['title'];
             jenis: SLUG,
             start_date: startDate,
             end_date: endDate,
-            search: search
+            search: search,
+            supplier: $('#filterSupplier').val() || '',
+            supplier_class: $('#filterSupplierClass').val() || '',
+            filter_by: dateBy.join(','),
+            date_applies: dateApplies,
+            show_zero_balance: $('#filterShowZeroBalance').is(':checked') ? '1' : '0'
         }).done(function (res) {
             const rows = (res && res.rows) ? res.rows : [];
             $('#huStatusInfo').text('Menampilkan ' + rows.length + ' data.');

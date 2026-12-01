@@ -38,9 +38,9 @@ $nextCode = $next_kode_barang_system ?? 'KIUBR00001';
                                     <textarea name="nama_barang" class="form-control" rows="3" required></textarea>
                                 </div>
                                 <div class="form-row">
-                                    <div class="col-4 form-group"><label>Panjang</label><input name="p" type="number" min="1" step="1" class="form-control" required></div>
-                                    <div class="col-4 form-group"><label>Lebar</label><input name="l" type="number" min="1" step="1" class="form-control" required></div>
-                                    <div class="col-4 form-group"><label>Tinggi</label><input name="t" type="number" min="1" step="1" class="form-control" required></div>
+                                    <div class="col-4 form-group"><label>Kotak</label><input name="kotak" type="number" min="1" step="1" class="form-control" required></div>
+                                    <div class="col-4 form-group"><label>Pcs</label><input name="pcs" type="number" min="1" step="1" class="form-control" required></div>
+                                    <div class="col-4 form-group"><label>Dus</label><input name="dus" type="number" min="1" step="1" class="form-control" required></div>
                                 </div>
                                 <div class="form-group">
                                     <label>Dimensi</label>
@@ -61,7 +61,7 @@ $nextCode = $next_kode_barang_system ?? 'KIUBR00001';
                             </div>
                             <div class="catalog-table-wrap">
                                 <table class="table table-sm table-hover mb-0">
-                                    <thead><tr><th>Kode</th><th>Kode System</th><th>Nama Barang</th><th class="text-right">P</th><th class="text-right">L</th><th class="text-right">T</th><th class="text-right">Dimensi</th><th class="text-center">Aksi</th></tr></thead>
+                                    <thead><tr><th>Kode</th><th>Kode System</th><th>Nama Barang</th><th class="text-right">Kotak</th><th class="text-right">Pcs</th><th class="text-right">Dus</th><th class="text-right">Jumlah</th><th class="text-center">Aksi</th></tr></thead>
                                     <tbody id="masterBarangCatalogRows"><tr><td colspan="8" class="text-center text-muted p-4">Memuat data...</td></tr></tbody>
                                 </table>
                             </div>
@@ -89,9 +89,9 @@ $nextCode = $next_kode_barang_system ?? 'KIUBR00001';
                         <textarea name="nama_barang" class="form-control" id="editNamaBarang" rows="2" required></textarea>
                     </div>
                     <div class="form-row">
-                        <div class="col-4 form-group"><label>Panjang</label><input name="p" id="editPanjang" type="number" min="1" step="1" class="form-control" required></div>
-                        <div class="col-4 form-group"><label>Lebar</label><input name="l" id="editLebar" type="number" min="1" step="1" class="form-control" required></div>
-                        <div class="col-4 form-group"><label>Tinggi</label><input name="t" id="editTinggi" type="number" min="1" step="1" class="form-control" required></div>
+                        <div class="col-4 form-group"><label>Kotak</label><input name="kotak" id="editKotak" type="number" min="1" step="1" class="form-control" required></div>
+                        <div class="col-4 form-group"><label>Pcs</label><input name="pcs" id="editPcs" type="number" min="1" step="1" class="form-control" required></div>
+                        <div class="col-4 form-group"><label>Dus</label><input name="dus" id="editDus" type="number" min="1" step="1" class="form-control" required></div>
                     </div>
                     <div class="form-group mb-0">
                         <label>Dimensi</label>
@@ -113,16 +113,16 @@ window.addEventListener('load', function () {
     function esc(value) { return String(value === null || value === undefined ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;'); }
     function notify(icon, message) { if (typeof Swal !== 'undefined') { Swal.fire({toast:true,position:'top-end',icon:icon,title:message,showConfirmButton:false,timer:2500}); } else { alert(message); } }
     function updateDimensi() {
-        var p = parseInt($('#formMasterBarangCatalog [name="p"]').val(), 10) || 0;
-        var l = parseInt($('#formMasterBarangCatalog [name="l"]').val(), 10) || 0;
-        var t = parseInt($('#formMasterBarangCatalog [name="t"]').val(), 10) || 0;
-        $('#inputDimensiBarang').val(p * l * t);
+        var kotak = parseInt($('#formMasterBarangCatalog [name="kotak"]').val(), 10) || 0;
+        var pcs = parseInt($('#formMasterBarangCatalog [name="pcs"]').val(), 10) || 0;
+        var dus = parseInt($('#formMasterBarangCatalog [name="dus"]').val(), 10) || 0;
+        $('#inputDimensiBarang').val(kotak * pcs * dus);
     }
     function updateEditDimensi() {
-        var p = parseInt($('#editPanjang').val(), 10) || 0;
-        var l = parseInt($('#editLebar').val(), 10) || 0;
-        var t = parseInt($('#editTinggi').val(), 10) || 0;
-        $('#editDimensiBarang').val(p * l * t);
+        var kotak = parseInt($('#editKotak').val(), 10) || 0;
+        var pcs = parseInt($('#editPcs').val(), 10) || 0;
+        var dus = parseInt($('#editDus').val(), 10) || 0;
+        $('#editDimensiBarang').val(kotak * pcs * dus);
     }
     function loadRows(resetSearch) {
         if (resetSearch) { $('#searchKodeBarang').val(''); }
@@ -135,12 +135,12 @@ window.addEventListener('load', function () {
             if (!rows.length) { $('#masterBarangCatalogRows').html('<tr><td colspan="8" class="text-center text-muted p-4">Belum ada data.</td></tr>'); return; }
             $('#masterBarangCatalogRows').html(rows.map(function (row) {
                 catalogRows[row.id] = row;
-                return '<tr><td>' + esc(row.kd_barang) + '</td><td class="catalog-code">' + esc(row.kode_barang_system) + '</td><td>' + esc(row.nama_barang) + '</td><td class="text-right">' + esc(row.p) + '</td><td class="text-right">' + esc(row.l) + '</td><td class="text-right">' + esc(row.t) + '</td><td class="text-right catalog-code">' + esc(row.dimensi) + '</td><td class="text-center"><button type="button" class="btn btn-outline-primary btn-sm btn-edit-dimensi" data-id="' + esc(row.id) + '"><i class="fas fa-edit"></i> Edit</button></td></tr>';
+                return '<tr><td>' + esc(row.kd_barang) + '</td><td class="catalog-code">' + esc(row.kode_barang_system) + '</td><td>' + esc(row.nama_barang) + '</td><td class="text-right">' + esc(row.kotak) + '</td><td class="text-right">' + esc(row.pcs) + '</td><td class="text-right">' + esc(row.dus) + '</td><td class="text-right catalog-code">' + esc(row.dimensi) + '</td><td class="text-center"><button type="button" class="btn btn-outline-primary btn-sm btn-edit-dimensi" data-id="' + esc(row.id) + '"><i class="fas fa-edit"></i> Edit</button></td></tr>';
             }).join(''));
         }).fail(function () { $('#masterBarangCatalogRows').html('<tr><td colspan="8" class="text-center text-danger p-4">Gagal memuat data.</td></tr>'); });
     }
-    $('#formMasterBarangCatalog [name="p"], #formMasterBarangCatalog [name="l"], #formMasterBarangCatalog [name="t"]').on('input', updateDimensi);
-    $('#editPanjang, #editLebar, #editTinggi').on('input', updateEditDimensi);
+    $('#formMasterBarangCatalog [name="kotak"], #formMasterBarangCatalog [name="pcs"], #formMasterBarangCatalog [name="dus"]').on('input', updateDimensi);
+    $('#editKotak, #editPcs, #editDus').on('input', updateEditDimensi);
     $('#btnRefreshCatalog').on('click', function () { loadRows(true); });
     $('#btnCariKodeBarang').on('click', function () { loadRows(false); });
     $('#searchKodeBarang').on('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); loadRows(false); } });
@@ -150,9 +150,9 @@ window.addEventListener('load', function () {
         $('#editBarangId').val(row.id);
         $('#editKodeBarang').val(row.kd_barang);
         $('#editNamaBarang').val(row.nama_barang);
-        $('#editPanjang').val(row.p);
-        $('#editLebar').val(row.l);
-        $('#editTinggi').val(row.t);
+        $('#editKotak').val(row.kotak);
+        $('#editPcs').val(row.pcs);
+        $('#editDus').val(row.dus);
         updateEditDimensi();
         $('#modalEditDimensiBarang').modal('show');
     });

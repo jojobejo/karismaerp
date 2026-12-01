@@ -1548,8 +1548,8 @@ class C_Checker extends CI_Controller
                 (CASE 
                     WHEN COALESCE(sod.isi_per_box, 0) > 0 THEN sod.isi_per_box
                     WHEN COALESCE(b.isi, 0) > 0 THEN b.isi
-                    WHEN (COALESCE(b.panjang, 0) * COALESCE(b.lebar, 0) * COALESCE(b.tinggi, 0)) > 0 
-                        THEN (COALESCE(b.panjang, 0) * COALESCE(b.lebar, 0) * COALESCE(b.tinggi, 0))
+                    WHEN (COALESCE(b.kotak, 0) * COALESCE(b.pcs, 0) * COALESCE(b.dus, 0)) > 0
+                        THEN (COALESCE(b.kotak, 0) * COALESCE(b.pcs, 0) * COALESCE(b.dus, 0))
                     ELSE 1 
                 END) AS isi_per_box
             FROM tbso_sales_order_detail sod

@@ -2556,11 +2556,18 @@ class M_Journal extends CI_Model
     /**
      * Laporan Piutang Usaha format Zahir Accounting (6 varian).
      */
-    public function accounting_receivable_zahir_report($type, $start_date = '', $end_date = '', $search = '')
+    public function accounting_receivable_zahir_report($type, $start_date = '', $end_date = '', $search = '', array $filters = [])
     {
         $start_date = trim((string) $start_date);
         $end_date   = trim((string) $end_date);
         $search     = trim((string) $search);
+        $customer = trim((string)($filters['customer'] ?? ''));
+        $customerClass = trim((string)($filters['customer_class'] ?? ''));
+        $filterBy = ($filters['filter_by'] ?? '') === 'due' ? 'due' : 'transaction';
+        $dateApplies = in_array(($filters['date_applies'] ?? 'sales'), ['sales', 'payments', 'both'], true)
+            ? $filters['date_applies']
+            : 'sales';
+        $showZeroBalance = !empty($filters['show_zero_balance']);
 
         if ($type === 'pembayaran-pelanggan') {
             $this->db->select("
@@ -2578,6 +2585,12 @@ class M_Journal extends CI_Model
             $this->db->join('tbso_faktur_penjualan f', 'f.id_faktur = pf.id_faktur', 'left');
             $this->db->join('tb_customer c', 'c.kd_customer = f.kd_customer', 'left');
             $this->db->where("COALESCE(pf.status, '') NOT IN ('cancelled', 'unposted')", null, false);
+            if ($customer !== '') {
+                $this->db->where('f.kd_customer', $customer);
+            }
+            if ($customerClass !== '') {
+                $this->db->where('c.karakteristik_kios', $customerClass);
+            }
 
             if ($start_date !== '' && $end_date !== '') {
                 $this->db->where('pf.tanggal_pembayaran >=', $start_date);
@@ -2599,8 +2612,16 @@ class M_Journal extends CI_Model
         if ($type === 'mutasi-piutang') {
             $whereCust = '';
             $params    = [$start_date, $start_date, $start_date, $end_date, $start_date, $end_date];
+            if ($customer !== '') {
+                $whereCust .= ' AND c.kd_customer = ?';
+                $params[] = $customer;
+            }
+            if ($customerClass !== '') {
+                $whereCust .= ' AND TRIM(c.karakteristik_kios) = ?';
+                $params[] = $customerClass;
+            }
             if ($search !== '') {
-                $whereCust = ' AND (c.nama_kios LIKE ? OR c.nama_customer LIKE ? OR c.kd_customer LIKE ? OR c.nama_sales LIKE ?)';
+                $whereCust .= ' AND (c.nama_kios LIKE ? OR c.nama_customer LIKE ? OR c.kd_customer LIKE ? OR c.nama_sales LIKE ?)';
                 $like      = '%' . $search . '%';
                 array_push($params, $like, $like, $like, $like);
             }
@@ -2637,13 +2658,31 @@ class M_Journal extends CI_Model
 
         if ($type === 'piutang-per-mata-uang-rangkuman') {
             $asOf = $end_date !== '' ? $end_date : date('Y-m-d');
-            $whereSearch = '';
+            $whereSummary = [];
             $params = [$asOf, $asOf, $asOf];
+            if (!$showZeroBalance) {
+                $whereSummary[] = 'ABS(t.sisa) > 0.001';
+            }
+            if ($customer !== '') {
+                $whereSummary[] = 't.kd_customer = ?';
+                $params[] = $customer;
+            }
+            if ($customerClass !== '') {
+                $whereSummary[] = 't.customer_class = ?';
+                $params[] = $customerClass;
+            }
+            if ($start_date !== '' && $end_date !== '') {
+                $dateColumn = $filterBy === 'due' ? 't.jatuh_tempo' : 't.tanggal_faktur';
+                $whereSummary[] = "{$dateColumn} >= ? AND {$dateColumn} <= ?";
+                $params[] = $start_date;
+                $params[] = $end_date;
+            }
             if ($search !== '') {
-                $whereSearch = ' AND (t.nama_pelanggan LIKE ? OR t.kd_customer LIKE ?)';
+                $whereSummary[] = '(t.nama_pelanggan LIKE ? OR t.kd_customer LIKE ?)';
                 $like = '%' . $search . '%';
                 array_push($params, $like, $like);
             }
+            $whereSummarySql = $whereSummary ? 'WHERE ' . implode(' AND ', $whereSummary) : '';
 
             $sql = "
                 SELECT
@@ -2657,7 +2696,10 @@ class M_Journal extends CI_Model
                 FROM (
                     SELECT
                         f.kd_customer,
+                        f.tanggal_faktur,
+                        COALESCE(f.tanggal_jatuh_tempo, f.tanggal_faktur) AS jatuh_tempo,
                         COALESCE(NULLIF(TRIM(c.nama_kios), ''), f.customer_name, '-') AS nama_pelanggan,
+                        TRIM(COALESCE(c.karakteristik_kios, '')) AS customer_class,
                         DATEDIFF(?, COALESCE(f.tanggal_jatuh_tempo, f.tanggal_faktur)) AS umur_hari,
                         (
                             COALESCE((SELECT SUM(d.total_harga) FROM tbso_faktur_detail d WHERE d.id_faktur = f.id_faktur), 0)
@@ -2670,7 +2712,7 @@ class M_Journal extends CI_Model
                       AND (f.parent_id_faktur IS NULL OR f.parent_id_faktur = 0)
                       AND f.tanggal_faktur <= ?
                 ) t
-                WHERE ABS(t.sisa) > 0.001 {$whereSearch}
+                {$whereSummarySql}
                 GROUP BY t.kd_customer, t.nama_pelanggan
                 ORDER BY t.nama_pelanggan ASC
             ";
@@ -2691,8 +2733,22 @@ class M_Journal extends CI_Model
 
             if ($type === 'surat-tagihan-pelanggan') {
                 $whereParts[] = 't.sisa > 0.001';
-            } else {
+            } elseif (!$showZeroBalance) {
                 $whereParts[] = 'ABS(t.sisa) > 0.001';
+            }
+            if ($customer !== '') {
+                $whereParts[] = 't.kd_customer = ?';
+                $params[] = $customer;
+            }
+            if ($customerClass !== '') {
+                $whereParts[] = 't.customer_class = ?';
+                $params[] = $customerClass;
+            }
+            if ($start_date !== '' && $end_date !== '') {
+                $dateColumn = $filterBy === 'due' ? 't.jatuh_tempo' : 't.tanggal_faktur';
+                $whereParts[] = "{$dateColumn} >= ? AND {$dateColumn} <= ?";
+                $params[] = $start_date;
+                $params[] = $end_date;
             }
 
             if ($search !== '') {
@@ -2721,6 +2777,7 @@ class M_Journal extends CI_Model
                         COALESCE(f.tanggal_jatuh_tempo, f.tanggal_faktur) AS jatuh_tempo,
                         f.kd_customer,
                         COALESCE(NULLIF(TRIM(c.nama_kios), ''), f.customer_name, '-') AS nama_pelanggan,
+                        TRIM(COALESCE(c.karakteristik_kios, '')) AS customer_class,
                         COALESCE(NULLIF(TRIM(f.salesman), ''), NULLIF(TRIM(c.nama_sales), ''), 'Umum') AS salesman,
                         'IDR' AS mata_uang,
                         DATEDIFF(?, COALESCE(f.tanggal_jatuh_tempo, f.tanggal_faktur)) AS umur_hari,
@@ -2758,9 +2815,18 @@ class M_Journal extends CI_Model
         $this->db->join('tb_customer c', 'c.kd_customer = f.kd_customer', 'left');
         $this->db->where('f.status <>', 'cancelled');
         $this->db->where('(f.parent_id_faktur IS NULL OR f.parent_id_faktur = 0)', null, false);
-        if ($start_date !== '' && $end_date !== '') {
-            $this->db->where('f.tanggal_faktur >=', $start_date);
-            $this->db->where('f.tanggal_faktur <=', $end_date);
+        $applySalesDate = in_array($dateApplies, ['sales', 'both'], true);
+        $applyPaymentDate = in_array($dateApplies, ['payments', 'both'], true);
+        $invoiceDateColumn = $filterBy === 'due' ? 'COALESCE(f.tanggal_jatuh_tempo, f.tanggal_faktur)' : 'f.tanggal_faktur';
+        if ($customer !== '') {
+            $this->db->where('f.kd_customer', $customer);
+        }
+        if ($customerClass !== '') {
+            $this->db->where("TRIM(COALESCE(c.karakteristik_kios, '')) = " . $this->db->escape($customerClass), null, false);
+        }
+        if ($start_date !== '' && $end_date !== '' && $applySalesDate) {
+            $this->db->where("{$invoiceDateColumn} >= " . $this->db->escape($start_date), null, false);
+            $this->db->where("{$invoiceDateColumn} <= " . $this->db->escape($end_date), null, false);
         } else {
             $this->db->where('f.tanggal_faktur <=', $asOf);
         }
@@ -2787,11 +2853,15 @@ class M_Journal extends CI_Model
         }
 
         $fakturIds = array_column($fakturs, 'id_faktur');
-        $payRows = $this->db
+        $payQuery = $this->db
             ->select("id_faktur, id_pembayaran, tanggal_pembayaran, COALESCE(NULLIF(no_bg, ''), CONCAT('PAY-', id_pembayaran)) AS no_ref, jumlah_pembayaran, COALESCE(jumlah_diskon, 0) AS jumlah_diskon", false)
             ->from('tbkeu_pembayaran_faktur')
             ->where_in('id_faktur', $fakturIds)
-            ->where("COALESCE(status, '') NOT IN ('cancelled', 'unposted')", null, false)
+            ->where("COALESCE(status, '') NOT IN ('cancelled', 'unposted')", null, false);
+        if ($applyPaymentDate && $start_date !== '' && $end_date !== '') {
+            $payQuery->where('tanggal_pembayaran >=', $start_date)->where('tanggal_pembayaran <=', $end_date);
+        }
+        $payRows = $payQuery
             ->order_by('tanggal_pembayaran', 'ASC')
             ->order_by('id_pembayaran', 'ASC')
             ->get()
@@ -2834,6 +2904,12 @@ class M_Journal extends CI_Model
             $f['pembayaran']  = $payList;
         }
         unset($f);
+
+        if (!$showZeroBalance) {
+            $fakturs = array_values(array_filter($fakturs, static function ($f) {
+                return abs((float)($f['saldo'] ?? 0)) > 0.001;
+            }));
+        }
 
         return $fakturs;
     }
@@ -5346,12 +5422,93 @@ class M_Journal extends CI_Model
      * Data Laporan Pembelian format Zahir Accounting.
      * Mendukung: jurnal-pembelian, jurnal-diskon, penerimaan-barang-harian, rincian, efaktur.
      */
-    public function accounting_purchase_zahir_report($type, $start_date, $end_date, $search = '')
+    public function purchaseReportFilterOptions($type)
+    {
+        $options = [
+            'supplier' => [], 'supplier_class' => [], 'employee' => [], 'employee_class' => [],
+            'status' => [], 'used' => [], 'export_status' => [], 'serial_status' => [],
+        ];
+        if ($this->db->table_exists('tbpo_suplier')) {
+            $rows = $this->db->select("kd_suplier, COALESCE(NULLIF(TRIM(nama_suplier), ''), kd_suplier) AS nama_suplier", false)
+                ->order_by('nama_suplier', 'ASC')->get('tbpo_suplier')->result_array();
+            foreach ($rows as $row) {
+                $options['supplier'][$row['kd_suplier']] = $row['nama_suplier'] . ' (' . $row['kd_suplier'] . ')';
+            }
+            if ($type === 'pembayaran-hutang-mata-uang-dasar') {
+                $options['supplier'] = [];
+                foreach ($this->db->select("id_suplier, kd_suplier, COALESCE(NULLIF(TRIM(nama_suplier), ''), kd_suplier) AS nama_suplier", false)->order_by('nama_suplier', 'ASC')->get('tbpo_suplier')->result_array() as $row) {
+                    $options['supplier'][$row['id_suplier']] = $row['nama_suplier'] . ' (' . $row['kd_suplier'] . ')';
+                }
+            }
+        }
+        if ($this->db->table_exists('tbpo_detail_po') && $this->db->table_exists('tb_karyawan')) {
+            $rows = $this->db->select("d.kd_user, COALESCE(NULLIF(TRIM(k.nm_karyawan), ''), d.kd_user) AS nama_karyawan, TRIM(k.departemen) AS departemen", false)
+                ->from('tbpo_detail_po d')->join('tb_karyawan k', 'k.username = d.kd_user', 'left')
+                ->where("COALESCE(TRIM(d.kd_user), '') <> ''", null, false)->group_by('d.kd_user')->order_by('nama_karyawan', 'ASC')->get()->result_array();
+            foreach ($rows as $row) {
+                $options['employee'][$row['kd_user']] = $row['nama_karyawan'];
+                if (!empty($row['departemen'])) $options['employee_class'][$row['departemen']] = $row['departemen'];
+            }
+        }
+        if ($type === 'pembayaran-hutang-mata-uang-dasar') {
+            if ($this->db->table_exists('tbkeu_pembayaran')) {
+                foreach ($this->db->distinct()->select('status')->where('payment_type', 'SUPPLIER_PAYMENT')->get('tbkeu_pembayaran')->result_array() as $row) {
+                    $value = trim((string) ($row['status'] ?? ''));
+                    if ($value !== '') $options['status'][$value] = ucfirst(strtolower($value));
+                }
+            }
+        } else {
+            $isPurchaseOrder = strpos($type, 'pesanan-') === 0;
+            $isReturn = strpos($type, 'retur-') === 0 || $type === 'purchase-return';
+            $table = $isPurchaseOrder ? 'tbpo_po' : ($isReturn ? 'tb_retur_pembelian' : 'tb_lpb');
+            $column = $table === 'tb_lpb' ? 'status_lpb' : 'status';
+            if ($this->db->table_exists($table) && $this->db->field_exists($column, $table)) {
+                foreach ($this->db->distinct()->select($column . ' AS status')->where($column . ' IS NOT NULL', null, false)->get($table)->result_array() as $row) {
+                    $value = trim((string) $row['status']);
+                    if ($value !== '') {
+                        $label = ($table === 'tb_lpb' && $value === '1') ? 'Posting' : (($table === 'tb_lpb' && $value === '0') ? 'Draft' : ucfirst(str_replace('_', ' ', $value)));
+                        $options['status'][$value] = $label;
+                    }
+                }
+            }
+        }
+        foreach (['Semua', 'Ya', 'Tidak'] as $value) {
+            $options['export_status'][$value] = $value;
+            $options['serial_status'][$value] = $value;
+            $options['used'][$value] = $value;
+        }
+        foreach ($options as &$values) asort($values, SORT_NATURAL | SORT_FLAG_CASE);
+        unset($values);
+        return $options;
+    }
+
+    public function payableReportFilterOptions()
+    {
+        $options = ['supplier' => [], 'supplier_class' => []];
+        if ($this->db->table_exists('tbpo_suplier')) {
+            $supplierIdColumn = $this->db->field_exists('id_suplier', 'tbpo_suplier') ? 'id_suplier' : 'id';
+            $rows = $this->db->select($supplierIdColumn . " AS supplier_id, kd_suplier, COALESCE(NULLIF(TRIM(nama_suplier), ''), kd_suplier) AS nama_suplier", false)
+                ->order_by('nama_suplier', 'ASC')->get('tbpo_suplier')->result_array();
+            foreach ($rows as $row) {
+                $options['supplier'][$row['supplier_id']] = $row['nama_suplier'] . ' (' . $row['kd_suplier'] . ')';
+            }
+        }
+        return $options;
+    }
+
+    public function accounting_purchase_zahir_report($type, $start_date, $end_date, $search = '', array $filters = [])
     {
         $type       = trim((string) $type);
         $start_date = trim((string) $start_date);
         $end_date   = trim((string) $end_date);
         $search     = trim((string) $search);
+
+        $supplier = trim((string) ($filters['supplier'] ?? ''));
+        $status = trim((string) ($filters['status'] ?? ''));
+        $exportStatus = trim((string) ($filters['export_status'] ?? ''));
+        $serialStatus = trim((string) ($filters['serial_status'] ?? ''));
+        $employee = trim((string) ($filters['employee'] ?? ''));
+        $employeeClass = trim((string) ($filters['employee_class'] ?? ''));
 
         // 1. Jurnal Pembelian & Jurnal Diskon Pembelian
         if ($type === 'jurnal-pembelian' || $type === 'jurnal-diskon') {
@@ -5466,6 +5623,10 @@ class M_Journal extends CI_Model
             $this->db->join('tbpo_po p', 'p.kd_po = l.kd_po', 'left');
             $this->db->join('tbpo_suplier s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
             $this->db->join('tb_gudang g', 'g.id_gudang = l.gudang_id', 'left');
+            if ($supplier !== '') $this->db->where("COALESCE(NULLIF(TRIM(l.kd_suplier), ''), p.kd_suplier) =", $supplier);
+            if ($status !== '') $this->db->where('l.status_lpb', $status);
+            if ($employee !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf WHERE dpf.kd_po = p.kd_po AND dpf.kd_user = " . $this->db->escape($employee) . ")", null, false);
+            if ($employeeClass !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf JOIN tb_karyawan kf ON kf.username = dpf.kd_user WHERE dpf.kd_po = p.kd_po AND kf.departemen = " . $this->db->escape($employeeClass) . ")", null, false);
             $this->db->join('tbpo_barang b', 'b.kode_barang = ld.kd_barang', 'left');
 
             if ($start_date !== '') {
@@ -5578,6 +5739,10 @@ class M_Journal extends CI_Model
             $this->db->join('tbpo_po p', 'p.kd_po = l.kd_po', 'left');
             $this->db->join('tbpo_suplier s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
             $this->db->join('tb_gudang g', 'g.id_gudang = l.gudang_id', 'left');
+            if ($supplier !== '') $this->db->where("COALESCE(NULLIF(TRIM(l.kd_suplier), ''), p.kd_suplier) =", $supplier);
+            if ($status !== '') $this->db->where('l.status_lpb', $status);
+            if ($employee !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf WHERE dpf.kd_po = p.kd_po AND dpf.kd_user = " . $this->db->escape($employee) . ")", null, false);
+            if ($employeeClass !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf JOIN tb_karyawan kf ON kf.username = dpf.kd_user WHERE dpf.kd_po = p.kd_po AND kf.departemen = " . $this->db->escape($employeeClass) . ")", null, false);
 
             if ($start_date !== '') {
                 $this->db->where('DATE(COALESCE(l.tanggal_invoice, l.tgl_sj, l.input_at)) >=', $start_date);
@@ -5678,7 +5843,10 @@ class M_Journal extends CI_Model
             $this->db->join('tb_lpb_detail ld', 'ld.id_lpb = l.id_lpb', 'left');
             $this->db->join('tbpo_po p', 'p.kd_po = l.kd_po', 'left');
             $this->db->join('tbpo_suplier s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
-            $this->db->where("COALESCE(NULLIF(TRIM(fp.no_seri_fp), ''), NULLIF(TRIM(l.kode_faktur_pajak), '')) IS NOT NULL", null, false);
+            if ($serialStatus !== 'Tidak') {
+                $this->db->where("COALESCE(NULLIF(TRIM(fp.no_seri_fp), ''), NULLIF(TRIM(l.kode_faktur_pajak), '')) IS NOT NULL", null, false);
+            }
+            if ($supplier !== '') $this->db->where("COALESCE(NULLIF(TRIM(l.kd_suplier), ''), p.kd_suplier) =", $supplier);
 
             if ($start_date !== '') {
                 $this->db->where('COALESCE(fp.tgl_fp, l.tanggal_faktur_pajak, l.tanggal_invoice, l.tgl_sj, DATE(l.input_at)) >=', $start_date);
@@ -5686,6 +5854,10 @@ class M_Journal extends CI_Model
             if ($end_date !== '') {
                 $this->db->where('COALESCE(fp.tgl_fp, l.tanggal_faktur_pajak, l.tanggal_invoice, l.tgl_sj, DATE(l.input_at)) <=', $end_date);
             }
+            if ($exportStatus === 'Ya') $this->db->where("COALESCE(fp.lapor_spt_masa, '') <> ''", null, false);
+            if ($exportStatus === 'Tidak') $this->db->where("COALESCE(fp.lapor_spt_masa, '') = ''", null, false);
+            if ($serialStatus === 'Ya') $this->db->where("COALESCE(NULLIF(TRIM(fp.no_seri_fp), ''), NULLIF(TRIM(l.kode_faktur_pajak), '')) IS NOT NULL", null, false);
+            if ($serialStatus === 'Tidak') $this->db->where("COALESCE(NULLIF(TRIM(fp.no_seri_fp), ''), NULLIF(TRIM(l.kode_faktur_pajak), '')) IS NULL", null, false);
             if ($search !== '') {
                 $this->db->group_start();
                 $this->db->like('l.nomor_lpb', $search);
@@ -5719,6 +5891,10 @@ class M_Journal extends CI_Model
             ", false);
             $this->db->from('tbpo_po p');
             $this->db->join('tbpo_suplier s', 's.kd_suplier = p.kd_suplier', 'left');
+            if ($supplier !== '') $this->db->where('p.kd_suplier', $supplier);
+            if ($status !== '') $this->db->where('p.status', $status);
+            if ($employee !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf WHERE dpf.kd_po = p.kd_po AND dpf.kd_user = " . $this->db->escape($employee) . ")", null, false);
+            if ($employeeClass !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf JOIN tb_karyawan kf ON kf.username = dpf.kd_user WHERE dpf.kd_po = p.kd_po AND kf.departemen = " . $this->db->escape($employeeClass) . ")", null, false);
 
             if ($start_date !== '') {
                 $this->db->where('p.tgl_transaksi >=', $start_date);
@@ -5822,6 +5998,10 @@ class M_Journal extends CI_Model
             $this->db->join('tb_lpb_detail ld', 'ld.id_lpb = l.id_lpb', 'left');
             $this->db->join('tbpo_po p', 'p.kd_po = l.kd_po', 'left');
             $this->db->join('tbpo_suplier s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
+            if ($supplier !== '') $this->db->where("COALESCE(NULLIF(TRIM(l.kd_suplier), ''), p.kd_suplier) =", $supplier);
+            if ($status !== '') $this->db->where('l.status_lpb', $status);
+            if ($employee !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf WHERE dpf.kd_po = p.kd_po AND dpf.kd_user = " . $this->db->escape($employee) . ")", null, false);
+            if ($employeeClass !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf JOIN tb_karyawan kf ON kf.username = dpf.kd_user WHERE dpf.kd_po = p.kd_po AND kf.departemen = " . $this->db->escape($employeeClass) . ")", null, false);
 
             if ($start_date !== '') {
                 $this->db->where('DATE(COALESCE(l.tanggal_invoice, l.tgl_sj, l.input_at)) >=', $start_date);
@@ -5864,6 +6044,10 @@ class M_Journal extends CI_Model
             $this->db->join('tb_lpb_detail ld', 'ld.id_lpb = l.id_lpb', 'left');
             $this->db->join('tbpo_po p', 'p.kd_po = l.kd_po', 'left');
             $this->db->join('tbpo_suplier s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
+            if ($supplier !== '') $this->db->where("COALESCE(NULLIF(TRIM(l.kd_suplier), ''), p.kd_suplier) =", $supplier);
+            if ($status !== '') $this->db->where('l.status_lpb', $status);
+            if ($employee !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf WHERE dpf.kd_po = p.kd_po AND dpf.kd_user = " . $this->db->escape($employee) . ")", null, false);
+            if ($employeeClass !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf JOIN tb_karyawan kf ON kf.username = dpf.kd_user WHERE dpf.kd_po = p.kd_po AND kf.departemen = " . $this->db->escape($employeeClass) . ")", null, false);
 
             if ($type === 'pengiriman-rangkuman') {
                 // Pengiriman Pembelian = penerimaan barang yang belum difakturkan (draft/belum ada nomor invoice)
@@ -5917,6 +6101,10 @@ class M_Journal extends CI_Model
             $this->db->join('tbpo_suplier s', 's.kd_suplier = r.kd_supplier', 'left');
             $this->db->join('tb_gudang g', 'g.id_gudang = r.gudang_id', 'left');
             $this->db->where("COALESCE(r.status, '') NOT IN ('CANCELLED', 'VOID', 'REJECTED')", null, false);
+            if ($supplier !== '') $this->db->where('r.kd_supplier', $supplier);
+            if ($status !== '') $this->db->where('r.status', $status);
+            if ($employee !== '') $this->db->where('r.purchasing_verified_by', $employee);
+            if ($employeeClass !== '') $this->db->where("EXISTS (SELECT 1 FROM tb_karyawan kf WHERE kf.username = r.purchasing_verified_by AND kf.departemen = " . $this->db->escape($employeeClass) . ")", null, false);
 
             if ($start_date !== '') {
                 $this->db->where('r.tanggal_retur >=', $start_date);
@@ -6008,6 +6196,10 @@ class M_Journal extends CI_Model
             $this->db->from('tb_retur_pembelian r');
             $this->db->join('tbpo_suplier s', 's.kd_suplier = r.kd_supplier', 'left');
             $this->db->where("COALESCE(r.status, '') NOT IN ('CANCELLED', 'VOID', 'REJECTED')", null, false);
+            if ($supplier !== '') $this->db->where('r.kd_supplier', $supplier);
+            if ($status !== '') $this->db->where('r.status', $status);
+            if ($employee !== '') $this->db->where('r.purchasing_verified_by', $employee);
+            if ($employeeClass !== '') $this->db->where("EXISTS (SELECT 1 FROM tb_karyawan kf WHERE kf.username = r.purchasing_verified_by AND kf.departemen = " . $this->db->escape($employeeClass) . ")", null, false);
 
             if ($start_date !== '') {
                 $this->db->where('r.tanggal_retur >=', $start_date);
@@ -6047,6 +6239,10 @@ class M_Journal extends CI_Model
             ", false);
             $this->db->from('tbpo_po p');
             $this->db->join('tbpo_suplier s', 's.kd_suplier = p.kd_suplier', 'left');
+            if ($supplier !== '') $this->db->where('p.kd_suplier', $supplier);
+            if ($status !== '') $this->db->where('p.status', $status);
+            if ($employee !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf WHERE dpf.kd_po = p.kd_po AND dpf.kd_user = " . $this->db->escape($employee) . ")", null, false);
+            if ($employeeClass !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf JOIN tb_karyawan kf ON kf.username = dpf.kd_user WHERE dpf.kd_po = p.kd_po AND kf.departemen = " . $this->db->escape($employeeClass) . ")", null, false);
 
             if ($start_date !== '') {
                 $this->db->where('p.tgl_transaksi >=', $start_date);
@@ -6086,6 +6282,10 @@ class M_Journal extends CI_Model
             ", false);
             $this->db->from('tbpo_po p');
             $this->db->join('tbpo_suplier s', 's.kd_suplier = p.kd_suplier', 'left');
+            if ($supplier !== '') $this->db->where('p.kd_suplier', $supplier);
+            if ($status !== '') $this->db->where('p.status', $status);
+            if ($employee !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf WHERE dpf.kd_po = p.kd_po AND dpf.kd_user = " . $this->db->escape($employee) . ")", null, false);
+            if ($employeeClass !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf JOIN tb_karyawan kf ON kf.username = dpf.kd_user WHERE dpf.kd_po = p.kd_po AND kf.departemen = " . $this->db->escape($employeeClass) . ")", null, false);
 
             if ($start_date !== '') {
                 $this->db->where('p.tgl_transaksi >=', $start_date);
@@ -6164,7 +6364,40 @@ class M_Journal extends CI_Model
      * Mendukung: rincian-mata-uang-dasar, kartu-hutang-mata-uang-dasar,
      * mutasi-hutang-mata-uang-dasar, pembayaran-hutang-mata-uang-dasar, rangkuman-hutang-mata-uang-dasar.
      */
-    public function accounting_payable_zahir_report($type, $start_date, $end_date, $search = '')
+    private function applyPayableReportDateScope($startDate, $endDate, array $dateBy, $dateApplies)
+    {
+        if ($startDate === '' || $endDate === '' || empty($dateBy)) return;
+        $choices = array_values(array_unique(array_filter(explode(',', (string) $dateApplies))));
+        if (in_array('both', $choices, true) || (in_array('purchase', $choices, true) && in_array('payment', $choices, true))) {
+            $scope = 'both';
+        } elseif (in_array('purchase', $choices, true)) {
+            $scope = 'purchase';
+        } elseif (in_array('payment', $choices, true)) {
+            $scope = 'payment';
+        } else {
+            return;
+        }
+        $start = $this->db->escape($startDate);
+        $end = $this->db->escape($endDate);
+        $conditions = [];
+        if (in_array('transaction', $dateBy, true)) {
+            $conditions[] = "(DATE(j.tanggal_transaksi) >= {$start} AND DATE(j.tanggal_transaksi) <= {$end})";
+        }
+        if (in_array('due', $dateBy, true)) {
+            $conditions[] = "(DATE(COALESCE(d.tanggal_jatuh_tempo, j.tanggal_transaksi)) >= {$start} AND DATE(COALESCE(d.tanggal_jatuh_tempo, j.tanggal_transaksi)) <= {$end})";
+        }
+        if (empty($conditions)) return;
+        $dateCondition = '(' . implode(' OR ', $conditions) . ')';
+        if ($scope === 'both') {
+            $this->db->where($dateCondition, null, false);
+        } elseif ($scope === 'purchase') {
+            $this->db->where("((j.source_type = 'SUPPLIER_PAYMENT' AND DATE(j.tanggal_transaksi) <= {$end}) OR (COALESCE(j.source_type, '') <> 'SUPPLIER_PAYMENT' AND {$dateCondition}))", null, false);
+        } else {
+            $this->db->where("((j.source_type = 'SUPPLIER_PAYMENT' AND {$dateCondition}) OR (COALESCE(j.source_type, '') <> 'SUPPLIER_PAYMENT' AND DATE(j.tanggal_transaksi) <= {$end}))", null, false);
+        }
+    }
+
+    public function accounting_payable_zahir_report($type, $start_date, $end_date, $search = '', array $filters = [])
     {
         if (!$this->accounting_journal_schema_ready()) {
             return [];
@@ -6174,6 +6407,11 @@ class M_Journal extends CI_Model
         $start_date = trim((string) $start_date);
         $end_date   = trim((string) $end_date);
         $search     = trim((string) $search);
+        $supplierFilter = trim((string) ($filters['supplier'] ?? ''));
+        $dateBy = array_values(array_intersect(explode(',', (string) ($filters['filter_by'] ?? 'transaction')), ['transaction', 'due']));
+        if (empty($dateBy)) $dateBy = ['transaction'];
+        $dateApplies = trim((string) ($filters['date_applies'] ?? 'purchase'));
+        $showZeroBalance = !empty($filters['show_zero_balance']);
         $asOf       = ($end_date !== '') ? $end_date : date('Y-m-d');
 
         // 1. Rincian Hutang & Rangkuman Hutang (Aging Hutang per Faktur / per Pemasok)
@@ -6196,6 +6434,8 @@ class M_Journal extends CI_Model
             $this->db->where('a.kode_akun', '21098');
             $this->db->where('j.status', 'POSTED');
             $this->db->where('j.tanggal_transaksi <=', $asOf);
+            if ($supplierFilter !== '') $this->db->where('d.id_supplier', $supplierFilter);
+            $this->applyPayableReportDateScope($start_date, $end_date, $dateBy, $dateApplies);
 
             if ($search !== '') {
                 $this->db->group_start();
@@ -6212,7 +6452,7 @@ class M_Journal extends CI_Model
                 "COALESCE(NULLIF(TRIM(s.nama_suplier), ''), 'Pemasok Umum')",
                 "COALESCE(NULLIF(TRIM(d.nomor_dokumen), ''), NULLIF(TRIM(j.source_no), ''), j.nomor_jurnal)",
             ]);
-            $this->db->having('ABS(SUM(d.kredit - d.debit)) >', 0.0001);
+            if (!$showZeroBalance) $this->db->having('ABS(SUM(d.kredit - d.debit)) >', 0.0001);
             $this->db->order_by('nama_suplier', 'ASC');
             $this->db->order_by('tanggal', 'ASC');
             $rows = $this->db->get()->result_array();
@@ -6294,12 +6534,8 @@ class M_Journal extends CI_Model
             $this->db->join('tbpo_suplier s', 's.id_suplier = d.id_supplier', 'left');
             $this->db->where('a.kode_akun', '21098');
             $this->db->where('j.status', 'POSTED');
-            if ($start_date !== '') {
-                $this->db->where('j.tanggal_transaksi >=', $start_date);
-            }
-            if ($end_date !== '') {
-                $this->db->where('j.tanggal_transaksi <=', $end_date);
-            }
+            if ($supplierFilter !== '') $this->db->where('d.id_supplier', $supplierFilter);
+            $this->applyPayableReportDateScope($start_date, $end_date, $dateBy, $dateApplies);
             if ($search !== '') {
                 $this->db->group_start();
                 $this->db->like('s.nama_suplier', $search);
@@ -6358,9 +6594,17 @@ class M_Journal extends CI_Model
             }
 
             foreach ($bySupplier as &$sup) {
+                foreach ($sup['invoices'] as $invoiceKey => $invoice) {
+                    if (!$showZeroBalance && abs((float) $invoice['saldo']) <= 0.0001) unset($sup['invoices'][$invoiceKey]);
+                }
                 $sup['invoices'] = array_values($sup['invoices']);
             }
             unset($sup);
+            if (!$showZeroBalance) {
+                foreach ($bySupplier as $supplierKey => $supplierRow) {
+                    if (empty($supplierRow['invoices'])) unset($bySupplier[$supplierKey]);
+                }
+            }
 
             return array_values($bySupplier);
         }
@@ -6385,6 +6629,8 @@ class M_Journal extends CI_Model
             $this->db->where('a.kode_akun', '21098');
             $this->db->where('j.status', 'POSTED');
             $this->db->where('j.tanggal_transaksi <=', ($end_date !== '' ? $end_date : date('Y-m-d')));
+            if ($supplierFilter !== '') $this->db->where('d.id_supplier', $supplierFilter);
+            $this->applyPayableReportDateScope($start_date, $end_date, ['transaction'], $dateApplies);
 
             if ($search !== '') {
                 $this->db->group_start();
@@ -6429,7 +6675,8 @@ class M_Journal extends CI_Model
             $this->db->join('tbpo_suplier s', 's.id_suplier = p.id_supplier', 'left');
             $this->db->join('tbkeu_pembayaran_alokasi pa', 'pa.id_pembayaran = p.id_pembayaran', 'left');
             $this->db->where('p.payment_type', 'SUPPLIER_PAYMENT');
-            $this->db->where('p.status', 'POSTED');
+            if ($supplierFilter !== '') $this->db->where('p.id_supplier', $supplierFilter);
+            if ($statusFilter !== '') $this->db->where('p.status', $statusFilter);
 
             if ($start_date !== '') {
                 $this->db->where('p.tanggal_pembayaran >=', $start_date);
@@ -6482,12 +6729,103 @@ class M_Journal extends CI_Model
     /**
      * Data Laporan Persediaan Barang format Zahir Accounting.
      */
-    public function accounting_inventory_zahir_report($type, $start_date, $end_date, $search = '')
+    public function inventoryReportFilterOptions($type = '')
+    {
+        $options = ['products' => [], 'groups' => [], 'group_1' => [], 'group_2' => [], 'group_3' => [], 'group_4' => [], 'warehouses' => [], 'suppliers' => [], 'employees' => [], 'employee_classes' => [], 'statuses' => []];
+        if ($this->db->table_exists('tbpo_barang')) {
+            foreach ($this->db->select('kode_barang, nama_barang')->order_by('nama_barang', 'ASC')->get('tbpo_barang')->result_array() as $row) {
+                $options['products'][$row['kode_barang']] = trim($row['nama_barang']) . ' (' . $row['kode_barang'] . ')';
+            }
+            foreach (['kelompok_dagang' => 'group_1', 'kelompok_barang' => 'group_2', 'kategori_barang' => 'group_3', 'grup' => 'group_4'] as $column => $key) {
+                if ($this->db->field_exists($column, 'tbpo_barang')) {
+                    foreach ($this->db->distinct()->select($column . ' AS value')->where("COALESCE(TRIM($column), '') <> ''", null, false)->order_by($column, 'ASC')->get('tbpo_barang')->result_array() as $row) {
+                        $options[$key][$row['value']] = $row['value'];
+                    }
+                }
+            }
+            $options['groups'] = $options['group_1'];
+        }
+        if ($this->db->table_exists('tb_gudang')) {
+            foreach ($this->db->select('id_gudang, nama_gudang')->order_by('nama_gudang', 'ASC')->get('tb_gudang')->result_array() as $row) {
+                $options['warehouses'][$row['id_gudang']] = $row['nama_gudang'];
+            }
+        }
+        if (strpos($type, 'pembelian-') === 0) {
+            if ($this->db->table_exists('tbpo_suplier')) {
+                foreach ($this->db->select('kd_suplier, nama_suplier')->order_by('nama_suplier', 'ASC')->get('tbpo_suplier')->result_array() as $row) {
+                    $options['suppliers'][$row['kd_suplier']] = trim($row['nama_suplier']) . ' (' . $row['kd_suplier'] . ')';
+                }
+            }
+            if ($this->db->table_exists('tbpo_detail_po') && $this->db->table_exists('tb_karyawan')) {
+                foreach ($this->db->select("d.kd_user, COALESCE(NULLIF(TRIM(k.nm_karyawan), ''), d.kd_user) AS name, TRIM(k.departemen) AS departemen", false)->from('tbpo_detail_po d')->join('tb_karyawan k', 'k.username = d.kd_user', 'left')->where("COALESCE(TRIM(d.kd_user), '') <> ''", null, false)->group_by('d.kd_user')->order_by('name', 'ASC')->get()->result_array() as $row) {
+                    $options['employees'][$row['kd_user']] = $row['name'];
+                    if (!empty($row['departemen'])) $options['employee_classes'][$row['departemen']] = $row['departemen'];
+                }
+            }
+            foreach (['tb_lpb' => 'status_lpb'] as $table => $column) {
+                if ($this->db->table_exists($table) && $this->db->field_exists($column, $table)) {
+                    foreach ($this->db->distinct()->select($column . ' AS value')->where($column . ' IS NOT NULL', null, false)->get($table)->result_array() as $row) {
+                        $value = (string) $row['value'];
+                        $options['statuses'][$value] = ($table === 'tb_lpb' && $value === '1') ? 'Posting' : (($table === 'tb_lpb' && $value === '0') ? 'Draft' : $value);
+                    }
+                }
+            }
+        } elseif (strpos($type, 'transaksi-') === 0) {
+            $options['statuses'] = ['Posting' => 'Posting'];
+        }
+        foreach ($options as &$values) asort($values, SORT_NATURAL | SORT_FLAG_CASE);
+        unset($values);
+        return $options;
+    }
+
+    private function applyInventoryReportFilters(array $filters, $productColumn = '', $groupColumn = '', $warehouseColumn = '', $statusColumn = '')
+    {
+        $product = trim((string) ($filters['product'] ?? ''));
+        $group = trim((string) ($filters['group'] ?? ''));
+        $warehouse = trim((string) ($filters['warehouse'] ?? ''));
+        $groupLevels = ['group_1' => 'kelompok_dagang', 'group_2' => 'kelompok_barang', 'group_3' => 'kategori_barang', 'group_4' => 'grup'];
+        if ($product !== '' && $productColumn !== '') $this->db->where($productColumn, $product);
+        if ($group !== '' && $groupColumn !== '') $this->db->where($groupColumn, $group);
+        foreach ($groupLevels as $key => $column) {
+            $value = trim((string) ($filters[$key] ?? ''));
+            if ($value !== '') $this->db->where('b.' . $column, $value);
+        }
+        if ($warehouse !== '' && $warehouseColumn !== '') $this->db->where($warehouseColumn, $warehouse);
+        if ($warehouseColumn !== '') {
+            $warehouseFrom = trim((string) ($filters['warehouse_from'] ?? ''));
+            $warehouseTo = trim((string) ($filters['warehouse_to'] ?? ''));
+            if ($warehouseFrom !== '' && is_numeric($warehouseFrom)) $this->db->where($warehouseColumn . ' >=', (int) $warehouseFrom);
+            if ($warehouseTo !== '' && is_numeric($warehouseTo)) $this->db->where($warehouseColumn . ' <=', (int) $warehouseTo);
+        }
+        $status = trim((string) ($filters['status'] ?? ''));
+        if ($status !== '' && $statusColumn !== '') $this->db->where($statusColumn, $status);
+        if (strpos((string) ($filters['type'] ?? ''), 'pembelian-') === 0) {
+            if (!empty($filters['supplier'])) $this->db->where("COALESCE(NULLIF(TRIM(l.kd_suplier), ''), p.kd_suplier) = " . $this->db->escape($filters['supplier']), null, false);
+            if (!empty($filters['employee'])) $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf WHERE dpf.kd_po = p.kd_po AND dpf.kd_user = " . $this->db->escape($filters['employee']) . ")", null, false);
+            if (!empty($filters['employee_class'])) $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf JOIN tb_karyawan kf ON kf.username = dpf.kd_user WHERE dpf.kd_po = p.kd_po AND kf.departemen = " . $this->db->escape($filters['employee_class']) . ")", null, false);
+        }
+    }
+
+    private function applyInventoryWarehouseExistsFilter(array $filters, $productColumn)
+    {
+        $conditions = [];
+        $warehouse = trim((string) ($filters['warehouse'] ?? ''));
+        $warehouseFrom = trim((string) ($filters['warehouse_from'] ?? ''));
+        $warehouseTo = trim((string) ($filters['warehouse_to'] ?? ''));
+        if ($warehouse !== '' && is_numeric($warehouse)) $conditions[] = 'sbf.gudang_id = ' . $this->db->escape((int) $warehouse);
+        if ($warehouseFrom !== '' && is_numeric($warehouseFrom)) $conditions[] = 'sbf.gudang_id >= ' . $this->db->escape((int) $warehouseFrom);
+        if ($warehouseTo !== '' && is_numeric($warehouseTo)) $conditions[] = 'sbf.gudang_id <= ' . $this->db->escape((int) $warehouseTo);
+        if (empty($conditions)) return;
+        $this->db->where("EXISTS (SELECT 1 FROM tberp_stock_batch sbf WHERE sbf.kd_barang = {$productColumn} AND " . implode(' AND ', $conditions) . ")", null, false);
+    }
+
+    public function accounting_inventory_zahir_report($type, $start_date, $end_date, $search = '', array $filters = [])
     {
         $type       = trim((string) $type);
         $start_date = trim((string) $start_date);
         $end_date   = trim((string) $end_date);
         $search     = trim((string) $search);
+        $filters['type'] = $type;
 
         // 1. Jurnal Persediaan
         if ($type === 'jurnal-persediaan') {
@@ -6577,6 +6915,7 @@ class M_Journal extends CI_Model
             $this->db->from('tb_lpb_detail ld');
             $this->db->join('tb_lpb l', 'l.id_lpb = ld.id_lpb', 'inner');
             $this->db->join('tbpo_barang b', 'b.kode_barang = ld.kd_barang', 'left');
+            $this->applyInventoryReportFilters($filters, 'ld.kd_barang', 'b.kelompok_dagang', 'l.gudang_id');
 
             if ($start_date !== '') {
                 $this->db->where('DATE(COALESCE(l.tanggal_invoice, l.tgl_sj, l.input_at)) >=', $start_date);
@@ -6611,6 +6950,7 @@ class M_Journal extends CI_Model
             $this->db->from('tbso_faktur_detail fd');
             $this->db->join('tbso_faktur_penjualan f', 'f.id_faktur = fd.id_faktur', 'inner');
             $this->db->join('tbpo_barang b', 'b.kode_barang = fd.kd_barang', 'left');
+            $this->applyInventoryReportFilters($filters, 'fd.kd_barang', 'b.kelompok_dagang', 'fd.gudang_id');
             $this->db->where('f.status <>', 'cancelled');
             $this->db->where('(f.parent_id_faktur IS NULL OR f.parent_id_faktur = 0)', null, false);
 
@@ -6651,6 +6991,8 @@ class M_Journal extends CI_Model
             ", false);
             $this->db->from('tbpo_barang b');
             $this->db->where('b.is_active', 'T');
+            $this->applyInventoryReportFilters($filters, 'b.kode_barang', 'b.kelompok_dagang');
+            $this->applyInventoryWarehouseExistsFilter($filters, 'b.kode_barang');
 
             if ($search !== '') {
                 $this->db->group_start();
@@ -6689,6 +7031,7 @@ class M_Journal extends CI_Model
             $this->db->from('tberp_stock_batch sb');
             $this->db->join('tb_gudang g', 'g.id_gudang = sb.gudang_id', 'left');
             $this->db->join('tbpo_barang b', 'b.kode_barang = sb.kd_barang', 'left');
+            $this->applyInventoryReportFilters($filters, 'sb.kd_barang', 'b.kelompok_dagang', 'sb.gudang_id');
 
             if ($search !== '') {
                 $this->db->group_start();
@@ -6831,6 +7174,7 @@ class M_Journal extends CI_Model
             $this->db->where('DATE(l.created_at) >=', $sDate);
             $this->db->where('DATE(l.created_at) <=', $eDate);
             $this->db->where_not_in('l.tipe', ['RESERVE', 'RELEASE']);
+            $this->applyInventoryReportFilters($filters, 'l.kd_barang', 'b.kelompok_dagang', 'l.gudang_id');
 
             if ($type === 'transaksi-pemakaian-penyesuaian') {
                 $this->db->where_in('l.tipe', ['SALDO_AWAL', 'ADJIN', 'ADJOUT', 'MUTASI']);
@@ -6906,6 +7250,7 @@ class M_Journal extends CI_Model
             $this->db->join('tb_gudang g', 'g.id_gudang = l.gudang_id', 'left');
             $this->db->where('DATE(l.created_at) <=', $eDate);
             $this->db->where_not_in('l.tipe', ['RESERVE', 'RELEASE']);
+            $this->applyInventoryReportFilters($filters, 'l.kd_barang', 'b.kelompok_dagang', 'l.gudang_id');
 
             if ($search !== '') {
                 $this->db->group_start();
@@ -6995,6 +7340,7 @@ class M_Journal extends CI_Model
             $this->db->where('DATE(l.created_at) >=', $sDate);
             $this->db->where('DATE(l.created_at) <=', $eDate);
             $this->db->where_not_in('l.tipe', ['RESERVE', 'RELEASE']);
+            $this->applyInventoryReportFilters($filters, 'l.kd_barang', 'b.kelompok_dagang', 'l.gudang_id');
 
             if ($search !== '') {
                 $this->db->group_start();
@@ -7048,6 +7394,7 @@ class M_Journal extends CI_Model
             $this->db->from('tberp_stock_batch sb');
             $this->db->join('tbpo_barang b', 'b.kode_barang = sb.kd_barang', 'left');
             $this->db->join('tb_gudang g', 'g.id_gudang = sb.gudang_id', 'left');
+            $this->applyInventoryReportFilters($filters, 'sb.kd_barang', 'b.kelompok_dagang', 'sb.gudang_id');
 
             if ($search !== '') {
                 $this->db->group_start();
@@ -7078,6 +7425,8 @@ class M_Journal extends CI_Model
             ", false);
             $this->db->from('tbpo_barang b');
             $this->db->where('b.is_active', 'T');
+            $this->applyInventoryReportFilters($filters, 'b.kode_barang', 'b.kelompok_dagang');
+            $this->applyInventoryWarehouseExistsFilter($filters, 'b.kode_barang');
             if ($search !== '') {
                 $this->db->group_start();
                 $this->db->like('b.kode_barang', $search);
@@ -7114,6 +7463,7 @@ class M_Journal extends CI_Model
             $this->db->join('tbpo_barang b', 'b.kode_barang = fd.kd_barang', 'left');
             $this->db->where('f.status <>', 'cancelled');
             $this->db->where('(f.parent_id_faktur IS NULL OR f.parent_id_faktur = 0)', null, false);
+            $this->applyInventoryReportFilters($filters, 'fd.kd_barang', 'b.kelompok_dagang', 'fd.gudang_id');
 
             if ($start_date !== '') {
                 $this->db->where('f.tanggal_faktur >=', $start_date);
@@ -7198,6 +7548,7 @@ class M_Journal extends CI_Model
             $this->db->join('tbpo_barang b', 'b.kode_barang = fd.kd_barang', 'left');
             $this->db->where('f.status <>', 'cancelled');
             $this->db->where('(f.parent_id_faktur IS NULL OR f.parent_id_faktur = 0)', null, false);
+            $this->applyInventoryReportFilters($filters, 'fd.kd_barang', 'b.kelompok_dagang', 'fd.gudang_id');
 
             if ($start_date !== '') {
                 $this->db->where('f.tanggal_faktur >=', $start_date);
@@ -7264,6 +7615,7 @@ class M_Journal extends CI_Model
             $this->db->join('tbpo_barang b', 'b.kode_barang = fd.kd_barang', 'left');
             $this->db->where('f.status <>', 'cancelled');
             $this->db->where('(f.parent_id_faktur IS NULL OR f.parent_id_faktur = 0)', null, false);
+            $this->applyInventoryReportFilters($filters, 'fd.kd_barang', 'b.kelompok_dagang', 'fd.gudang_id');
             if ($type === 'penjualan-salesman-barang-non-retur') {
                 $this->db->where('COALESCE(fd.qty, 0) >', 0, false);
             }
@@ -7319,6 +7671,7 @@ class M_Journal extends CI_Model
             $this->db->join('tbpo_suplier s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
             $this->db->join('tb_gudang g', 'g.id_gudang = l.gudang_id', 'left');
             $this->db->join('tbpo_barang b', 'b.kode_barang = ld.kd_barang', 'left');
+            $this->applyInventoryReportFilters($filters, 'ld.kd_barang', 'b.kelompok_dagang', 'l.gudang_id', 'l.status_lpb');
 
             if ($start_date !== '') {
                 $this->db->where('DATE(COALESCE(l.tanggal_invoice, l.tgl_sj, l.input_at)) >=', $start_date);

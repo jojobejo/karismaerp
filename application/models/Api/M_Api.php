@@ -735,7 +735,7 @@ class M_Api extends CI_Model
             return ['status' => true, 'rows' => 0];
         }
 
-        // Payload audit dapat panjang; jaga paket tetap kecil pada konfigurasi XAMPP.
+        // Payload audit dapat kotak; jaga paket tetap kecil pada konfigurasi XAMPP.
         foreach (array_chunk($rows, 20) as $chunk) {
             $values = [];
             foreach ($chunk as $row) {

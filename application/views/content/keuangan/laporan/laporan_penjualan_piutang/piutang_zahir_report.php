@@ -2,6 +2,12 @@
 $meta  = $report_meta ?? ['slug' => 'kartu-piutang-salesman', 'title' => 'Kartu Piutang Per Salesman'];
 $slug  = $meta['slug'];
 $title = $meta['title'];
+$filterOptions = $filter_options ?? [];
+$isKartuPiutang = strpos($slug, 'kartu-piutang') === 0;
+$isMutasiPiutang = $slug === 'mutasi-piutang';
+$isPembayaranPelanggan = $slug === 'pembayaran-pelanggan';
+$isPiutangUsaha = strpos($slug, 'piutang-per-') === 0 || $slug === 'surat-tagihan-pelanggan';
+$filterTitle = $isMutasiPiutang ? 'Filter Klasifikasi Alamat' : ($isPembayaranPelanggan ? 'Filter Data' : 'Filter Piutang Usaha');
 ?>
 
 <style>
@@ -132,6 +138,70 @@ $title = $meta['title'];
     margin-bottom: 14px;
 }
 
+.piutang-filter-grid {
+    display: grid;
+    grid-template-columns: 150px minmax(220px, 330px);
+    gap: 10px 14px;
+    align-items: center;
+}
+
+.piutang-filter-grid > label,
+.piutang-filter-label {
+    margin: 0;
+    font-size: 13px;
+}
+
+.piutang-filter-box {
+    border: 1px solid #d8dee4;
+    padding: 6px 8px;
+    margin: 10px 0 0 164px;
+    max-width: 480px;
+}
+
+.piutang-filter-box-title {
+    font-size: 12px;
+    margin-bottom: 5px;
+}
+
+.piutang-filter-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px 16px;
+}
+
+.piutang-date-row {
+    display: flex;
+    align-items: end;
+    gap: 12px;
+    margin: 12px 0 0 164px;
+}
+
+.piutang-date-field {
+    width: 150px;
+}
+
+.piutang-date-field label {
+    display: block;
+    font-size: 12px;
+    margin-bottom: 3px;
+}
+
+@media (max-width: 575.98px) {
+    .piutang-filter-grid {
+        grid-template-columns: 1fr;
+        gap: 5px;
+    }
+
+    .piutang-filter-box,
+    .piutang-date-row {
+        margin-left: 0;
+    }
+
+    .piutang-date-row {
+        flex-wrap: wrap;
+    }
+}
+
 .zahir-filter-tab {
     border: 1px solid #cbd5e1;
     background: #f8fafc;
@@ -239,39 +309,94 @@ $title = $meta['title'];
 
 <!-- Modal Filter Data -->
 <div class="modal fade" id="modalFilterData" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-md" role="document">
+    <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header py-2 bg-light">
-                <h6 class="modal-title font-weight-bold mb-0">Filter Data - <?= htmlspecialchars($title) ?></h6>
+                <h6 class="modal-title font-weight-bold mb-0"><?= htmlspecialchars($filterTitle) ?></h6>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Tutup">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
             <div class="modal-body">
-                <div class="zahir-filter-tabs">
-                    <button type="button" class="zahir-filter-tab active" data-tab="standar">Standar</button>
-                    <button type="button" class="zahir-filter-tab" data-tab="pencarian">Pencarian</button>
-                </div>
-
-                <div id="filterTabStandar">
-                    <div class="form-row">
-                        <div class="form-group col-md-6 mb-0">
-                            <label class="small font-weight-bold">Dari Tanggal :</label>
-                            <input type="date" class="form-control form-control-sm" id="filterStartDate" value="<?= date('Y-m-01') ?>">
+                <?php if ($isPembayaranPelanggan): ?>
+                    <div class="zahir-filter-tabs">
+                        <button type="button" class="zahir-filter-tab active" data-tab="standar">Standar</button>
+                        <button type="button" class="zahir-filter-tab" data-tab="pencarian">Pencarian</button>
+                    </div>
+                    <div id="filterTabStandar">
+                        <div class="piutang-filter-grid">
+                            <label for="filterCustomer">Pelanggan :</label>
+                            <select class="form-control form-control-sm" id="filterCustomer">
+                                <option value="">Semua</option>
+                                <?php foreach (($filterOptions['customer'] ?? []) as $value => $label): ?>
+                                    <option value="<?= htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string)$label, ENT_QUOTES, 'UTF-8') ?></option>
+                                <?php endforeach; ?>
+                            </select>
                         </div>
-                        <div class="form-group col-md-6 mb-0">
-                            <label class="small font-weight-bold">Hingga Tanggal :</label>
-                            <input type="date" class="form-control form-control-sm" id="filterEndDate" value="<?= date('Y-m-t') ?>">
+                        <div class="piutang-date-row">
+                            <div class="piutang-date-field"><label for="filterStartDate">Dari :</label><input type="date" class="form-control form-control-sm" id="filterStartDate" value="<?= date('Y-m-01') ?>"></div>
+                            <div class="piutang-date-field"><label for="filterEndDate">Hingga :</label><input type="date" class="form-control form-control-sm" id="filterEndDate" value="<?= date('Y-m-t') ?>"></div>
                         </div>
                     </div>
-                </div>
-
-                <div id="filterTabPencarian" style="display: none;">
-                    <div class="form-group mb-0">
-                        <label class="small font-weight-bold">Pelanggan / Salesman / No. Faktur :</label>
-                        <input type="text" class="form-control form-control-sm" id="filterSearch" placeholder="Ketik nama pelanggan, salesman, atau no. faktur...">
+                    <div id="filterTabPencarian" style="display: none;">
+                        <div class="form-group mb-0"><label class="small font-weight-bold">Pelanggan / No. Faktur :</label><input type="text" class="form-control form-control-sm" id="filterSearch" placeholder="Ketik nama pelanggan atau no. faktur..."></div>
                     </div>
-                </div>
+                <?php else: ?>
+                    <div class="piutang-filter-grid">
+                        <?php if (!$isMutasiPiutang): ?>
+                            <label for="filterCustomer">Pelanggan :</label>
+                            <select class="form-control form-control-sm" id="filterCustomer">
+                                <option value="">Semua</option>
+                                <?php foreach (($filterOptions['customer'] ?? []) as $value => $label): ?>
+                                    <option value="<?= htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string)$label, ENT_QUOTES, 'UTF-8') ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        <?php endif; ?>
+                        <?php if (!$isPembayaranPelanggan): ?>
+                            <label for="filterCustomerClass">Klasifikasi :</label>
+                            <select class="form-control form-control-sm" id="filterCustomerClass">
+                                <option value="">Semua</option>
+                                <?php foreach (($filterOptions['customer_class'] ?? []) as $value => $label): ?>
+                                    <option value="<?= htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string)$label, ENT_QUOTES, 'UTF-8') ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        <?php endif; ?>
+                    </div>
+
+                    <?php if ($isKartuPiutang || $isPiutangUsaha): ?>
+                        <div class="piutang-filter-box">
+                            <div class="piutang-filter-box-title">Filter By</div>
+                            <div class="piutang-filter-options">
+                                <label class="mb-0"><input type="checkbox" name="filterBy" value="transaction" checked> Tanggal Transaksi</label>
+                                <label class="mb-0"><input type="checkbox" name="filterBy" value="due"> Jatuh Tempo</label>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="piutang-date-row">
+                        <div class="piutang-filter-label">Tanggal :</div>
+                        <div class="piutang-date-field"><label for="filterStartDate">Dari :</label><input type="date" class="form-control form-control-sm" id="filterStartDate" value="<?= date('Y-m-01') ?>"></div>
+                        <div class="piutang-date-field"><label for="filterEndDate">Hingga :</label><input type="date" class="form-control form-control-sm" id="filterEndDate" value="<?= date('Y-m-t') ?>"></div>
+                    </div>
+
+                    <?php if ($isKartuPiutang || $isPiutangUsaha): ?>
+                        <div class="piutang-filter-box">
+                            <label class="mb-0"><input type="checkbox" id="filterShowZeroBalance"> Tampilkan yang Bersaldo Nol</label>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if ($isKartuPiutang): ?>
+                        <div class="piutang-filter-box">
+                            <div class="piutang-filter-box-title">Filter Tanggal Berlaku Untuk</div>
+                            <div class="piutang-filter-options">
+                                <label class="mb-0"><input type="checkbox" name="dateApplies" value="sales" checked> Penjualan/Pembelian</label>
+                                <label class="mb-0"><input type="checkbox" name="dateApplies" value="payments"> Pembayaran</label>
+                                <label class="mb-0"><input type="checkbox" name="dateApplies" value="both"> Kedua - duanya</label>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                <?php endif; ?>
             </div>
             <div class="modal-footer py-2">
                 <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Batal</button>
@@ -893,7 +1018,12 @@ $title = $meta['title'];
             jenis: reportMeta.slug,
             start_date: $('#filterStartDate').val() || '',
             end_date: $('#filterEndDate').val() || '',
-            search: $('#filterSearch').val() || ''
+            search: $('#filterSearch').val() || '',
+            customer: $('#filterCustomer').val() || '',
+            customer_class: $('#filterCustomerClass').val() || '',
+            filter_by: $('input[name="filterBy"]:checked').val() || 'transaction',
+            date_applies: $('input[name="dateApplies"]:checked').val() || 'sales',
+            show_zero_balance: $('#filterShowZeroBalance').is(':checked') ? '1' : '0'
         };
 
         $('#puContainer').html('<div class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin mr-1"></i> Memuat laporan...</div>');
@@ -940,6 +1070,22 @@ $title = $meta['title'];
     }
 
     $(function() {
+        $('input[name="filterBy"]').on('change', function() {
+            if (this.checked) {
+                $('input[name="filterBy"]').not(this).prop('checked', false);
+            } else if (!$('input[name="filterBy"]:checked').length) {
+                $('input[name="filterBy"]').first().prop('checked', true);
+            }
+        });
+
+        $('input[name="dateApplies"]').on('change', function() {
+            if (this.checked) {
+                $('input[name="dateApplies"]').not(this).prop('checked', false);
+            } else if (!$('input[name="dateApplies"]:checked').length) {
+                $('input[name="dateApplies"]').first().prop('checked', true);
+            }
+        });
+
         $('.zahir-filter-tab').on('click', function() {
             $('.zahir-filter-tab').removeClass('active');
             $(this).addClass('active');

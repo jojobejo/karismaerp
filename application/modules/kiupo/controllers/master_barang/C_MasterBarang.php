@@ -78,9 +78,9 @@ class C_MasterBarang extends CI_Controller
 
     private function masterbarangkomersil_payload()
     {
-        $panjang = max(0, (float)$this->input->post('panjang', true));
-        $lebar = max(0, (float)$this->input->post('lebar', true));
-        $tinggi = max(0, (float)$this->input->post('tinggi', true));
+        $kotak = max(0, (float)$this->input->post('kotak', true));
+        $pcs = max(0, (float)$this->input->post('pcs', true));
+        $dus = max(0, (float)$this->input->post('dus', true));
         $bahanAktif = trim((string)$this->input->post('bahan_aktif', true));
         $satuan = trim((string)$this->input->post('satuan', true));
         $satuanQty = trim((string)$this->input->post('satuan_qty', true));
@@ -93,10 +93,10 @@ class C_MasterBarang extends CI_Controller
             'bhn_aktif' => $bahanAktif,
             'satuan' => $satuan,
             'satuan_qty' => $satuanQty !== '' ? $satuanQty : $this->M_MasterBarang->get_satuan_id_by_name($satuan),
-            'panjang' => $panjang,
-            'lebar' => $lebar,
-            'tinggi' => $tinggi,
-            'hasil_dimensi' => $panjang * $lebar * $tinggi,
+            'kotak' => $kotak,
+            'pcs' => $pcs,
+            'dus' => $dus,
+            'hasil_dimensi' => $kotak * $pcs * $dus,
             'berat' => max(0, (float)$this->input->post('berat', true)),
             'isi' => max(0, (float)$this->input->post('isi', true)),
             'kemasan' => max(0, (float)$this->input->post('kemasan', true)),

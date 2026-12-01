@@ -1523,8 +1523,8 @@ class C_Logistik extends CI_Controller
 
         $query = $this->db->query("SELECT
             x.norut,d.nama_customer AS nama_kios,d.telp1,d.telp2,x.kd_rute,d.regional,x.id,x.kd_faktur,x.tgl_transaksi,COALESCE(NULLIF(x.note_faktur, ''), fp.catatan, '') AS note_faktur,c.kode_barang AS kd_system,c.nama_barang AS nm_barang,
-            x.no_lot,x.nominal_p,x.jtempo,x.tgl_exp,x.satuan,x.status,x.kd_do,x.qty,(c.panjang * c.lebar * c.tinggi)      AS dimensi,FLOOR(x.qty / NULLIF((c.panjang * c.lebar * c.tinggi), 0)) AS qty_box,
-            (x.qty % NULLIF((c.panjang * c.lebar * c.tinggi), 0)) AS qty_pcs
+            x.no_lot,x.nominal_p,x.jtempo,x.tgl_exp,x.satuan,x.status,x.kd_do,x.qty,(c.kotak * c.pcs * c.dus)      AS dimensi,FLOOR(x.qty / NULLIF((c.kotak * c.pcs * c.dus), 0)) AS qty_box,
+            (x.qty % NULLIF((c.kotak * c.pcs * c.dus), 0)) AS qty_pcs
         FROM (
             SELECT
                 a.id,
@@ -2139,9 +2139,9 @@ class C_Logistik extends CI_Controller
             d.jam_buka_tutup,
             d.karakteristik_kios,
             x.qty,
-            (c.panjang * c.lebar * c.tinggi) AS dimensi,
-            COALESCE(FLOOR(x.qty / NULLIF((c.panjang * c.lebar * c.tinggi), 0)), 0) AS qty_box,
-            COALESCE((x.qty % NULLIF((c.panjang * c.lebar * c.tinggi), 0)), x.qty) AS qty_pcs
+            (c.kotak * c.pcs * c.dus) AS dimensi,
+            COALESCE(FLOOR(x.qty / NULLIF((c.kotak * c.pcs * c.dus), 0)), 0) AS qty_box,
+            COALESCE((x.qty % NULLIF((c.kotak * c.pcs * c.dus), 0)), x.qty) AS qty_pcs
         FROM (
             SELECT
                 a.id,
@@ -2313,8 +2313,8 @@ class C_Logistik extends CI_Controller
             a.tgl_exp,
             (b.p*b.l*b.t) AS dimensi,
             sum(a.qty) AS qty,
-            COALESCE(FLOOR(sum(a.qty) / NULLIF((b.panjang * b.lebar * b.tinggi), 0)), 0) AS qty_box,
-            COALESCE((sum(a.qty) - FLOOR(sum(a.qty) / NULLIF((b.panjang * b.lebar * b.tinggi), 0)) * (b.panjang * b.lebar * b.tinggi)), sum(a.qty)) AS qty_pcs
+            COALESCE(FLOOR(sum(a.qty) / NULLIF((b.kotak * b.pcs * b.dus), 0)), 0) AS qty_box,
+            COALESCE((sum(a.qty) - FLOOR(sum(a.qty) / NULLIF((b.kotak * b.pcs * b.dus), 0)) * (b.kotak * b.pcs * b.dus)), sum(a.qty)) AS qty_pcs
             FROM tb_detail_do a
             JOIN tbpo_barang b ON b.kode_barang = a.kd_barang
             WHERE a.kd_do = '$kd_do'

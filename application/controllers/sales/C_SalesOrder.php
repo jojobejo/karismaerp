@@ -6999,9 +6999,9 @@ class C_SalesOrder extends CI_Controller
                    x.note_faktur, c.kode_barang AS kd_system, c.nama_barang AS nm_barang,
                    x.no_lot, x.nominal_p, x.jtempo, x.tgl_exp, x.satuan,
                    x.status, x.kd_do, x.qty,
-                   (c.panjang * c.lebar * c.tinggi) AS dimensi,
-                   FLOOR(x.qty / NULLIF((c.panjang * c.lebar * c.tinggi), 0)) AS qty_box,
-                   (x.qty % NULLIF((c.panjang * c.lebar * c.tinggi), 0)) AS qty_pcs
+                   (c.kotak * c.pcs * c.dus) AS dimensi,
+                   FLOOR(x.qty / NULLIF((c.kotak * c.pcs * c.dus), 0)) AS qty_box,
+                   (x.qty % NULLIF((c.kotak * c.pcs * c.dus), 0)) AS qty_pcs
             FROM (
                 SELECT a.id, a.norut, a.kd_do, a.kd_customer, a.kd_rute,
                        a.kd_faktur, a.tgl_transaksi, a.kd_barang, a.no_lot,

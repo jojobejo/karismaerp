@@ -71,10 +71,10 @@ class M_MasterBarang extends CI_Model
         $hasSatuanQty = $this->db->field_exists('satuan_qty', 'tbpo_barang');
         $hasSatuan = $this->db->field_exists('satuan', 'tbpo_barang');
         $hasHasilDimensi = $this->db->field_exists('hasil_dimensi', 'tbpo_barang');
-        $hasPanjang = $this->db->field_exists('panjang', 'tbpo_barang');
-        $hasLebar = $this->db->field_exists('lebar', 'tbpo_barang');
-        $hasTinggi = $this->db->field_exists('tinggi', 'tbpo_barang');
-        $hasDimensi = $hasPanjang && $hasLebar && $hasTinggi;
+        $hasKotak = $this->db->field_exists('kotak', 'tbpo_barang');
+        $hasPcs = $this->db->field_exists('pcs', 'tbpo_barang');
+        $hasDus = $this->db->field_exists('dus', 'tbpo_barang');
+        $hasDimensi = $hasKotak && $hasPcs && $hasDus;
 
         $select = array(
             "a.$idColumn AS id_barang",
@@ -87,10 +87,10 @@ class M_MasterBarang extends CI_Model
             $hasSatuanQty ? 'a.satuan_qty' : 'NULL AS satuan_qty',
             $hasSatuanQty ? 'b.nm_satuan' : ($hasSatuan ? 'COALESCE(b.nm_satuan, a.satuan) AS nm_satuan' : "'' AS nm_satuan"),
             $hasSatuan ? 'a.satuan' : 'NULL AS satuan',
-            $hasPanjang ? 'a.panjang' : '0 AS panjang',
-            $hasLebar ? 'a.lebar' : '0 AS lebar',
-            $hasTinggi ? 'a.tinggi' : '0 AS tinggi',
-            $hasHasilDimensi ? 'a.hasil_dimensi' : ($hasDimensi ? '(a.panjang * a.lebar * a.tinggi) AS hasil_dimensi' : '0 AS hasil_dimensi'),
+            $hasKotak ? 'a.kotak' : '0 AS kotak',
+            $hasPcs ? 'a.pcs' : '0 AS pcs',
+            $hasDus ? 'a.dus' : '0 AS dus',
+            $hasHasilDimensi ? 'a.hasil_dimensi' : ($hasDimensi ? '(a.kotak * a.pcs * a.dus) AS hasil_dimensi' : '0 AS hasil_dimensi'),
             $this->db->field_exists('berat', 'tbpo_barang') ? 'a.berat' : '0 AS berat',
             $this->db->field_exists('isi', 'tbpo_barang') ? 'a.isi' : '0 AS isi',
             $this->db->field_exists('kemasan', 'tbpo_barang') ? 'a.kemasan' : '0 AS kemasan',
@@ -143,9 +143,9 @@ class M_MasterBarang extends CI_Model
             2 => 'barang.bahan_aktif',
             3 => 'barang.nm_satuan',
             4 => 'barang.nama_suplier',
-            5 => 'barang.panjang',
-            6 => 'barang.lebar',
-            7 => 'barang.tinggi',
+            5 => 'barang.kotak',
+            6 => 'barang.pcs',
+            7 => 'barang.dus',
             8 => 'barang.stock_minimum'
         );
 
@@ -215,9 +215,9 @@ class M_MasterBarang extends CI_Model
             'nama_barang',
             'satuan',
             'satuan_qty',
-            'panjang',
-            'lebar',
-            'tinggi',
+            'kotak',
+            'pcs',
+            'dus',
             'hasil_dimensi',
             'berat',
             'isi',
@@ -479,10 +479,10 @@ class M_MasterBarang extends CI_Model
             'a.nama_barang',
             "a.$bahanAktifColumn AS bahan_aktif",
             $hasSatuanQty ? 'b.nm_satuan' : 'COALESCE(b.nm_satuan, a.satuan) AS nm_satuan',
-            'a.panjang',
-            'a.lebar',
-            'a.tinggi',
-            $hasHasilDimensi ? 'a.hasil_dimensi' : '(a.panjang * a.lebar * a.tinggi) AS hasil_dimensi'
+            'a.kotak',
+            'a.pcs',
+            'a.dus',
+            $hasHasilDimensi ? 'a.hasil_dimensi' : '(a.kotak * a.pcs * a.dus) AS hasil_dimensi'
         );
 
         $this->db->select(implode(",\n", $select), false);

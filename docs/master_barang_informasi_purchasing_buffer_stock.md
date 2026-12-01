@@ -21,7 +21,7 @@
 - Validasi server: nilai di luar whitelist disimpan sebagai `''`.
 
 ## Rumus Buffer Stock
-- **Isi per Box** = `panjang × lebar × tinggi`; jika 0 → `isi`; jika 0 → `1`.
+- **Isi per Box** = `kotak × pcs × dus`; jika 0 → `isi`; jika 0 → `1`.
 - **Qty Box** = `floor(qty / isi_per_box)`; **Qty Pcs** = `qty mod isi_per_box`.
 - Diterapkan pada: Min Buffer, Stok Fisik, Reserved, Available, Defisit, Rekomendasi Reorder.
 - **Rekomendasi Reorder** = Defisit, dipecah dengan **pembulatan ke bawah** (Box) + sisa (Pcs).
