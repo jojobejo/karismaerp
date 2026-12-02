@@ -717,7 +717,7 @@
                 $clientConfigured = !empty($app['client_configured']);
                 $accountAssigned = !empty($app['account_assigned_by_admin']);
                 $hasAccess = !empty($app['has_access']);
-                $cardOnline = $clientConfigured && (!empty($is_admin_user) || ($hasAccess && $accountAssigned));
+                $cardOnline = !empty($app['is_online']);
                 $canLaunch = $clientConfigured && $hasAccess && $accountAssigned;
                 $blockReason = !$clientConfigured ? 'Integrasi aplikasi belum aktif. Hubungi admin.'
                     : (!$hasAccess ? 'Akses kerja belum diberikan. Hubungi admin.' : 'Akun kerja belum ditetapkan. Hubungi admin.');

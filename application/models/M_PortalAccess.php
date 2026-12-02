@@ -18,6 +18,7 @@ class M_PortalAccess extends CI_Model
             'penilaian_lingkungan' => ['name' => 'Penilaian Lingkungan Kerja', 'url' => 'https://lingkungan.karismaerp.com/', 'icon' => 'fa-leaf', 'description' => 'Work Environment Assessment & Monitoring.', 'accent' => '#16a34a'],
             'overdue' => ['name' => 'Overdue', 'url' => 'https://tagpd.karismaerp.com/', 'icon' => 'fa-file-invoice-dollar', 'description' => 'Overdue Invoices & Receivables Monitoring.', 'accent' => '#e11d48'],
             'kios_transfer' => ['name' => 'Kios Transfer', 'url' => 'https://kiostransfer.karismaerp.com', 'icon' => 'fa-cash-register', 'description' => 'Pencatatan metode pembayaran kios.', 'accent' => '#0891b2'],
+            'tsales' => ['name' => 'Tracking Sales', 'url' => '', 'icon' => 'fa-map-marked-alt', 'description' => 'Pemantauan aktivitas dan kunjungan tim sales.', 'accent' => '#ea580c'],
             'sapa_karisma' => ['name' => 'Sapa Karisma', 'url' => 'https://sapakarisma.karismaerp.com', 'icon' => 'fa-users-cog', 'description' => 'HRIS untuk manajemen SDM yang dikelola HRD.', 'accent' => '#7c3aed'],
         ];
 

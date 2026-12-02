@@ -75,18 +75,18 @@ $active_group = 'default';
 $query_builder = TRUE;
 
 // Profil Portal memakai hanya tabel akun dan tabel Portal ber-prefix.
-$portalErpProfile = getenv('KARISMA_DB_PROFILE') === 'portalerp';
-$databaseName = $portalErpProfile ? 'portalerp' : 'kiucoid_karismaerp_dev';
-$databasePrefix = $portalErpProfile ? 'portalerp_' : '';
+// $portalErpProfile = getenv('KARISMA_DB_PROFILE') === 'portalerp';
+// $databaseName = $portalErpProfile ? 'portalerp' : 'u676129830_portalerp';
+// $databasePrefix = $portalErpProfile ? 'portalerp_' : '';
 
 $db['default'] = array(
 	'dsn'	=> '',
 	'hostname' => 'localhost',
-	'username' => 'root',
-	'password' => '',
-	'database' => $databaseName,
+	'username' => 'u676129830_portalerp',
+	'password' => '#Kiuportalerp89',
+	'database' => 'u676129830_portalerp',
 	'dbdriver' => 'mysqli',
-	'dbprefix' => $databasePrefix,
+	'dbprefix' => '',
 	'pconnect' => FALSE,
 	'db_debug' => (ENVIRONMENT !== 'production'),
 	'cache_on' => FALSE,
@@ -104,9 +104,9 @@ $db['default'] = array(
 // $db['default'] = array(
 // 	'dsn'	=> '',
 // 	'hostname' => 'localhost',
-// 	'username' => 'u676129830_karismaerp',
-// 	'password' => '#Kiuerp89',
-// 	'database' => 'u676129830_karismaerp',
+// 	'username' => 'root',
+// 	'password' => '',
+// 	'database' => 'kiucoid_portal_dev',
 // 	'dbdriver' => 'mysqli',
 // 	'dbprefix' => '',
 // 	'pconnect' => FALSE,
