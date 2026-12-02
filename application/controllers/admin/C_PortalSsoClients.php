@@ -201,14 +201,9 @@ class C_PortalSsoClients extends CI_Controller
         $apps = $this->portalAccess->apps();
         $allUsers = $this->portalAccess->users();
         $usersByKey = [];
-        $picUsersByUsername = [];
+
         foreach ($allUsers as $user) {
             $usersByKey[$user['auth_source'] . ':' . (int)$user['id']] = $user;
-            $usernameKey = function_exists('mb_strtolower')
-                ? mb_strtolower(trim((string)$user['username']), 'UTF-8')
-                : strtolower(trim((string)$user['username']));
-            if ($usernameKey === '') $usernameKey = $user['auth_source'] . ':' . (int)$user['id'];
-            if (!isset($picUsersByUsername[$usernameKey])) $picUsersByUsername[$usernameKey] = $user;
         }
         $accounts = $this->clientAccounts->all_for_client($appCode);
         foreach ($accounts as &$account) {
@@ -227,7 +222,7 @@ class C_PortalSsoClients extends CI_Controller
             'client' => $client,
             'app' => $apps[$appCode] ?? ['name' => $appCode],
             'accounts' => $accounts,
-            'users' => array_values($picUsersByUsername),
+            'users' => array_values($usersByKey),
             'form_token' => $this->session->userdata('portal_sso_admin_csrf'),
             'notice' => $this->session->flashdata('portal_sso_accounts_notice'),
             'account_table_ready' => $this->clientAccounts->table_ready(),
@@ -310,19 +305,36 @@ class C_PortalSsoClients extends CI_Controller
         $passwordColumn = filter_var($this->input->post('password_column'), FILTER_VALIDATE_INT);
         $headerCount = count($pending['headers']);
         if ($usernameColumn === false || $passwordColumn === false || $usernameColumn < 0 || $passwordColumn < 0 || $usernameColumn >= $headerCount || $passwordColumn >= $headerCount || $usernameColumn === $passwordColumn) return $this->account_notice($appCode, 'Pemetaan kolom username dan password tidak valid.');
+        $appColumnValue = $this->input->post('app_code_column');
+        $appColumn = null;
+        if ($appColumnValue !== null && $appColumnValue !== '') {
+            $appColumn = filter_var($appColumnValue, FILTER_VALIDATE_INT);
+            if ($appColumn === false || $appColumn < 0 || $appColumn >= $headerCount || $appColumn === $usernameColumn || $appColumn === $passwordColumn) return $this->account_notice($appCode, 'Pemetaan kolom app_code tidak valid.');
+        }
 
         $handle = fopen($pending['path'], 'rb');
         if (!$handle) return $this->account_notice($appCode, 'Berkas sementara tidak dapat dibaca. Unggah kembali CSV.');
         $this->read_csv_row($handle, $pending['delimiter']);
         $records = [];
-        $seen = [];
         $skipped = 0;
+        $otherApps = 0;
         $lineCount = 0;
         while (($row = $this->read_csv_row($handle, $pending['delimiter'])) !== false) {
             $lineCount++;
             if ($lineCount > 10000) {
                 fclose($handle);
                 return $this->account_notice($appCode, 'CSV melebihi batas 10.000 baris data. Pecah berkas lalu unggah kembali.');
+            }
+            if ($appColumn !== null) {
+                $rowAppCode = strtolower(trim((string)($row[$appColumn] ?? '')));
+                if ($rowAppCode === '') {
+                    fclose($handle);
+                    return $this->account_notice($appCode, 'Kolom app_code kosong pada baris data ' . $lineCount . '. Database belum diubah.');
+                }
+                if ($rowAppCode !== $appCode) {
+                    $otherApps++;
+                    continue;
+                }
             }
             $username = trim((string)($row[$usernameColumn] ?? ''));
             $password = (string)($row[$passwordColumn] ?? '');
@@ -334,12 +346,6 @@ class C_PortalSsoClients extends CI_Controller
                 fclose($handle);
                 return $this->account_notice($appCode, 'Username maksimal 190 byte dan password maksimal 4.096 byte. Perbaiki CSV; database belum diubah.');
             }
-            $key = function_exists('mb_strtolower') ? mb_strtolower($username, 'UTF-8') : strtolower($username);
-            if (isset($seen[$key])) {
-                fclose($handle);
-                return $this->account_notice($appCode, 'CSV berisi username duplikat. Hapus duplikat lalu unggah kembali; database belum diubah.');
-            }
-            $seen[$key] = true;
             $encryptedPassword = $this->encrypt_secret($password);
             if ($encryptedPassword === false) {
                 fclose($handle);
@@ -348,24 +354,28 @@ class C_PortalSsoClients extends CI_Controller
             $records[] = ['username' => $username, 'password_encrypted' => $encryptedPassword];
         }
         fclose($handle);
-        if (empty($records)) return $this->account_notice($appCode, 'Tidak ada baris dengan username dan password yang lengkap.');
+        if (empty($records)) return $this->account_notice($appCode, 'Tidak ada baris akun lengkap untuk aplikasi ' . $appCode . '. Baris aplikasi lain dilewati: ' . $otherApps . '.');
 
         $this->db->trans_begin();
         $inserted = 0;
         $updated = 0;
+        $saved = true;
         foreach ($records as $record) {
             $exists = $this->db->where(['app_code' => $appCode, 'username' => $record['username']])->count_all_results('tb_portal_sso_client_account') > 0;
-            if (!$this->clientAccounts->save_imported_account($appCode, $record['username'], $record['password_encrypted'], (int)$this->session->userdata('id'))) break;
+            if (!$this->clientAccounts->save_imported_account($appCode, $record['username'], $record['password_encrypted'], (int)$this->session->userdata('id'))) {
+                $saved = false;
+                break;
+            }
             if ($exists) $updated++;
             else $inserted++;
         }
-        $saved = $this->db->trans_status();
+        $saved = $saved && $this->db->trans_status();
         if ($saved) $this->db->trans_commit();
         else $this->db->trans_rollback();
         @unlink($pending['path']);
         $this->session->unset_userdata('portal_sso_pending_client_import');
         if (!$saved) return $this->account_notice($appCode, 'Impor gagal disimpan. Transaksi dibatalkan; periksa struktur tabel dan log database.');
-        return $this->account_notice($appCode, 'Impor selesai: ' . $inserted . ' akun baru, ' . $updated . ' password diperbarui, ' . $skipped . ' baris kosong dilewati.');
+        return $this->account_notice($appCode, 'Impor aplikasi ' . $appCode . ' selesai: ' . $inserted . ' akun baru, ' . $updated . ' pembaruan password, ' . $skipped . ' baris kosong dan ' . $otherApps . ' baris aplikasi lain dilewati. Username berulang pada aplikasi ini memakai baris lengkap terakhir.');
     }
 
     public function assign_account_pic($appCode, $accountId)

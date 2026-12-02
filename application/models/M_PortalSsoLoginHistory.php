@@ -27,8 +27,10 @@ class M_PortalSsoLoginHistory extends CI_Model
             ])->get()->row_array();
         if (!$assignment || !hash_equals((string)$assignment['username'], (string)$data['account_username'])) return false;
 
-        $eventHash = hash('sha256', (string)$data['event_id']);
-        $existing = $this->db->get_where($this->table, ['event_key_hash' => $eventHash])->row_array();
+        // Batasi identitas kejadian per aplikasi dan tetap kenali hash log lama.
+        $eventHash = hash('sha256', $data['app_code'] . ':' . (string)$data['event_id']);
+        $legacyHash = hash('sha256', (string)$data['event_id']);
+        $existing = $this->find_event($data['app_code'], $eventHash, $legacyHash);
         if ($existing) {
             return $existing['app_code'] === $data['app_code']
                 && $existing['auth_source'] === $data['auth_source']
@@ -47,12 +49,19 @@ class M_PortalSsoLoginHistory extends CI_Model
             'user_agent' => $data['user_agent'],
         ]);
         if ($inserted) return true;
-        $existing = $this->db->get_where($this->table, ['event_key_hash' => $eventHash])->row_array();
+        $existing = $this->find_event($data['app_code'], $eventHash, $legacyHash);
         return $existing
             && $existing['app_code'] === $data['app_code']
             && $existing['auth_source'] === $data['auth_source']
             && (int)$existing['user_id'] === (int)$data['user_id']
             && (int)$existing['account_id'] === (int)$assignment['account_id'];
+    }
+
+    private function find_event($appCode, $eventHash, $legacyHash)
+    {
+        return $this->db->where('app_code', $appCode)
+            ->where_in('event_key_hash', [$eventHash, $legacyHash])
+            ->get($this->table)->row_array();
     }
 
     public function recent($limit = 500)
