@@ -12,6 +12,11 @@
 
         function index()
         {
+            if ($this->session->userdata('logged_in')) {
+                redirect('kmt/dashboard');
+                return;
+            }
+
             $this->load->view("partial/login/header");
             $this->load->view("content/login/body");
             $this->load->view("partial/login/footer");
@@ -96,6 +101,7 @@
         {
             $userdata = array('id', 'id_user', 'username', 'nik', 'departemen', 'lv', 'jobdesk', 'nama', 'tim', 'wilayah', 'logged_in', 'last_activity');
             $this->session->unset_userdata($userdata);
+            $this->session->unset_userdata(array('sso_state', 'sso_verifier', 'sso_started_at'));
             $this->session->set_flashdata("logout", "Berhasil Log Out");
             redirect('Auth');
         }
@@ -104,6 +110,7 @@
         {
             $userdata = array('id', 'id_user', 'username', 'nik', 'departemen', 'lv', 'jobdesk', 'nama', 'tim', 'wilayah', 'logged_in', 'last_activity');
             $this->session->unset_userdata($userdata);
+            $this->session->unset_userdata(array('sso_state', 'sso_verifier', 'sso_started_at'));
             $this->session->set_flashdata("gagal", "Sesi Anda telah berakhir karena tidak ada aktivitas selama 15 menit. Silakan login kembali.");
             redirect('Auth');
         }
