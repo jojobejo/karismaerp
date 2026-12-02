@@ -1,3 +1,4 @@
+<?php $bufferReadOnly = !empty($buffer_read_only); ?>
 <body class="hold-transition sidebar-mini sidebar-collapse">
 <div class="wrapper">
     <div class="preloader flex-column justify-content-center align-items-center">
@@ -132,24 +133,31 @@
                 <!-- Action Bar & Title -->
                 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap">
                     <div class="d-flex align-items-center gap-2">
+                        <?php if (!$bufferReadOnly): ?>
                         <a href="<?= base_url('dashboard') ?>" class="btn btn-secondary mr-2" title="Dashboard Home">
                             <i class="fas fa-home"></i>
                         </a>
                         <a href="<?= base_url('stock') ?>" class="btn btn-outline-dark mr-2" title="Stock Control">
                             <i class="fas fa-boxes"></i> Stock Control
                         </a>
+                        <?php endif; ?>
                         <div>
                             <h4 class="m-0 font-weight-bold text-dark">Buffer Stock Control & Restock Warning</h4>
                             <small class="text-muted">Monitoring ambang batas minimum persediaan real-time berbasis ERP Ledger</small>
+                            <?php if ($bufferReadOnly): ?>
+                                <span class="badge badge-info ml-2">Hanya lihat</span>
+                            <?php endif; ?>
                         </div>
                     </div>
                     <div>
                         <button type="button" class="btn btn-info mr-1" id="btn-refresh" title="Refresh Data">
                             <i class="fas fa-sync-alt"></i> Refresh
                         </button>
+                        <?php if (!$bufferReadOnly): ?>
                         <a href="#" class="btn btn-success" id="btn-export-csv" title="Export Excel / CSV">
                             <i class="fas fa-file-excel"></i> Export CSV
                         </a>
+                        <?php endif; ?>
                     </div>
                 </div>
 
@@ -267,6 +275,7 @@
                                     <tr>
                                         <th rowspan="2" style="width: 110px;">Kode Barang</th>
                                         <th rowspan="2" style="min-width: 220px;">Nama Barang / Supplier</th>
+                                        <th rowspan="2" class="text-center" style="min-width: 90px;">Isi / Box<br><small>(Pcs)</small></th>
                                         <th rowspan="2" class="text-center" style="width: 120px;">Note</th>
                                         <th rowspan="2" class="text-right" style="width: 120px;">Min Buffer</th>
                                         <th colspan="2" class="text-center grp">Stok Fisik</th>
@@ -275,7 +284,9 @@
                                         <th colspan="2" class="text-center grp">Defisit</th>
                                         <th colspan="2" class="text-center grp">Rekomendasi Reorder</th>
                                         <th rowspan="2" class="text-center" style="width: 120px;">Status</th>
+                                        <?php if (!$bufferReadOnly): ?>
                                         <th rowspan="2" class="text-center" style="width: 115px;">Aksi</th>
+                                        <?php endif; ?>
                                     </tr>
                                     <tr class="sub-head">
                                         <th class="text-center">Box</th><th class="text-center">Pcs</th>
@@ -287,7 +298,7 @@
                                 </thead>
                                 <tbody id="buffer-table-body">
                                     <tr>
-                                        <td colspan="17" class="text-center py-4 text-muted">Memuat data buffer stock...</td>
+                                        <td colspan="<?= $bufferReadOnly ? 16 : 17 ?>" class="text-center py-4 text-muted">Memuat data buffer stock...</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -311,6 +322,7 @@
         </section>
     </div>
 
+    <?php if (!$bufferReadOnly): ?>
     <!-- Modal Edit Minimum Buffer Stock -->
     <div class="modal fade" id="modal-edit-min" tabindex="-1" role="dialog" aria-labelledby="modalEditMinLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" role="document">
@@ -347,6 +359,9 @@
         </div>
     </div>
 
+    <?php endif; ?>
+
+    <?php if (!empty($can_edit_note)): ?>
     <!-- Modal Edit Note Barang & Note PO -->
     <div class="modal fade" id="modal-edit-note" tabindex="-1" role="dialog" aria-labelledby="modalEditNoteLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" role="document">
@@ -399,6 +414,8 @@
             </div>
         </div>
     </div>
+
+    <?php endif; ?>
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
@@ -456,7 +473,7 @@
 
             function fetchTableData(page = 1) {
                 currentPage = page;
-                tableBody.innerHTML = `<tr><td colspan="17" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat data buffer stock...</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="<?= $bufferReadOnly ? 16 : 17 ?>" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat data buffer stock...</td></tr>`;
 
                 const params = new URLSearchParams({
                     gudang_id: filterGudang.value,
@@ -468,7 +485,7 @@
                     per_page: 15
                 });
 
-                btnExport.href = buildExportUrl();
+                if (btnExport) btnExport.href = buildExportUrl();
 
                 fetch('<?= base_url('stock/buffer/items') ?>?' + params.toString())
                     .then(res => res.json())
@@ -483,7 +500,7 @@
                         renderPagination(d);
                     })
                     .catch(err => {
-                        tableBody.innerHTML = `<tr><td colspan="17" class="text-center py-4 text-danger"><i class="fas fa-exclamation-circle mr-1"></i> ${err.message}</td></tr>`;
+                        tableBody.innerHTML = `<tr><td colspan="<?= $bufferReadOnly ? 16 : 17 ?>" class="text-center py-4 text-danger"><i class="fas fa-exclamation-circle mr-1"></i> ${err.message}</td></tr>`;
                     });
             }
 
@@ -494,7 +511,7 @@
 
             function renderTable(rows) {
                 if (rows.length === 0) {
-                    tableBody.innerHTML = `<tr><td colspan="17" class="text-center py-4 text-muted">Tidak ditemukan data barang untuk filter ini.</td></tr>`;
+                    tableBody.innerHTML = `<tr><td colspan="<?= $bufferReadOnly ? 16 : 17 ?>" class="text-center py-4 text-muted">Tidak ditemukan data barang untuk filter ini.</td></tr>`;
                     return;
                 }
 
@@ -550,13 +567,16 @@
                             <td class="font-weight-bold text-dark">${r.kd_barang}</td>
                             <td>
                                 <div class="font-weight-bold">${r.nama_barang}</div>
-                                <div class="item-meta">${r.nama_suplier} &bull; <i class="fas fa-cube"></i> ${r.dimensi_label || '-'}</div>
+                                <div class="item-meta">${r.nama_suplier}</div>
                             </td>
+                            <td class="text-center text-nowrap font-weight-bold">${numberFormat(r.isi_per_box)}</td>
                             <td class="text-center">${noteHtml}</td>
                             <td class="text-right">
                                 ${minStr}
+                                <?php if (!$bufferReadOnly): ?>
                                 <i class="fas fa-pencil-alt edit-min-btn" title="Ubah target buffer minimum"
                                    data-kd="${safeKd}" data-nama="${safeNama}" data-min="${r.stock_minimum}"></i>
+                                <?php endif; ?>
                             </td>
                             ${boxCell(r.qty_on_hand_box)}${pcsCell(r.qty_on_hand_pcs)}
                             ${boxCell(r.qty_reserved_box)}${pcsCell(r.qty_reserved_pcs)}
@@ -564,6 +584,7 @@
                             ${boxCell(r.defisit_box, defisitCls)}${pcsCell(r.defisit_pcs, defisitCls)}
                             ${boxCell(r.reorder_box, reorderCls)}${pcsCell(r.reorder_pcs, reorderCls)}
                             <td class="text-center"><span class="badge-status ${badgeClass}">${statusLabel}</span></td>
+                            <?php if (!$bufferReadOnly): ?>
                             <td class="text-center">
                                 <div class="action-btn-group">
                                     <a href="<?= base_url('master_barang') ?>?kode=${encodeURIComponent(r.kd_barang)}" class="btn btn-xs btn-outline-info" title="Lihat di Master Barang">
@@ -575,6 +596,7 @@
                                     </a>
                                 </div>
                             </td>
+                            <?php endif; ?>
                         </tr>
                     `;
                 });
@@ -692,7 +714,8 @@
                 if (currentPage < totalPages) fetchTableData(currentPage + 1);
             });
 
-            // Submit Form Edit Minimum
+            <?php if (!$bufferReadOnly): ?>
+            // Pengiriman formulir edit minimum
             document.getElementById('form-edit-min').addEventListener('submit', function (e) {
                 e.preventDefault();
                 const kdBarang = document.getElementById('edit-kd-barang').value;
@@ -734,6 +757,9 @@
                 });
             });
 
+            <?php endif; ?>
+
+            <?php if (!empty($can_edit_note)): ?>
             // Checklist eksklusif pada Modal Edit Note
             document.querySelectorAll('.modal-note-barang-chk').forEach(chk => {
                 chk.addEventListener('change', function () {
@@ -799,7 +825,9 @@
                 });
             });
 
-            // Initial load
+            <?php endif; ?>
+
+            // Pemuatan awal
             fetchSummary();
             fetchTableData(1);
         });

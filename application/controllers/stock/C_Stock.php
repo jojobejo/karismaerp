@@ -10,7 +10,7 @@ class C_Stock extends CI_Controller
         $this->load->model('M_LaporanPurchasing');
         $this->M_LaporanPurchasing->ensure_schema();
         $this->load->library('session');
-        $this->load->helper(['url', 'login_auth']);
+        $this->load->helper(['url', 'login_auth', 'stock_buffer_auth']);
         is_logged_in();
     }
 
@@ -194,6 +194,7 @@ class C_Stock extends CI_Controller
     {
         $data['page_title'] = 'KARISMA - Buffer Stock Control';
         $data['gudang_summary'] = $this->M_Stock->get_gudang_summary();
+        $data['buffer_read_only'] = stock_buffer_is_read_only($this->session);
         $data['can_edit_note'] = $this->_canEditPurchasingNote();
 
         $this->load->view('partial/main/header.php', $data);
@@ -207,6 +208,10 @@ class C_Stock extends CI_Controller
      */
     private function _canEditPurchasingNote()
     {
+        if (stock_buffer_is_read_only($this->session)) {
+            return false;
+        }
+
         $jobdesk = strtoupper(trim((string)$this->session->userdata('jobdesk')));
         $departemen = strtoupper(trim((string)($this->session->userdata('departemen') ?: $this->session->userdata('departement'))));
         $username = strtolower(trim((string)$this->session->userdata('username')));
@@ -281,6 +286,11 @@ class C_Stock extends CI_Controller
     public function buffer_update_min()
     {
         try {
+            if (stock_buffer_is_read_only($this->session)) {
+                $this->_json(['status' => 'error', 'message' => 'Akun sales/SC hanya dapat melihat data buffer stock.'], 403);
+                return;
+            }
+
             $kdBarang = $this->input->post('kd_barang', true);
             $stockMinimum = $this->input->post('stock_minimum', true);
 
@@ -306,6 +316,11 @@ class C_Stock extends CI_Controller
     public function buffer_export()
     {
         try {
+            if (stock_buffer_is_read_only($this->session)) {
+                $this->_json(['status' => 'error', 'message' => 'Akun sales/SC hanya dapat melihat data buffer stock.'], 403);
+                return;
+            }
+
             $filters = $this->_filters();
             $filters['per_page'] = 999999;
             $filters['page'] = 1;

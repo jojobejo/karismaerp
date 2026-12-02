@@ -17,6 +17,8 @@
     $sbJobdesk = strtoupper(trim((string) $CI->session->userdata('jobdesk')));
     $sbUsername = strtolower(trim((string) $CI->session->userdata('username')));
     $sbLv = (int) $CI->session->userdata('lv');
+    $CI->load->helper('stock_buffer_auth');
+    $isBufferReadOnly = stock_buffer_is_read_only($CI->session);
     $hasMasterUserManagementAccess = ($sbUsername === 'admin' || $sbJobdesk === 'ADMIN' || $sbLv >= 99);
     $dynamicSidebarTree = [];
     if (isset($CI->db) && $CI->db->table_exists('tb_menu') && $CI->session->userdata('akses_lv_id')) {
@@ -100,6 +102,21 @@
                   </a>
                 </li>
               </ul>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    <?php endif; ?>
+
+    <?php if ($isBufferReadOnly && !$is_admkeu_only) : ?>
+      <div class="sidebar pb-0">
+        <nav class="mt-2">
+          <ul class="nav nav-pills nav-sidebar flex-column" role="menu">
+            <li class="nav-item">
+              <a href="<?= base_url('stock/buffer') ?>" class="nav-link <?= ($this->uri->segment(1) === 'stock' && $this->uri->segment(2) === 'buffer') ? 'active' : '' ?>">
+                <i class="nav-icon fas fa-boxes"></i>
+                <p>Buffer Stock <span class="badge badge-info right">Lihat</span></p>
+              </a>
             </li>
           </ul>
         </nav>
