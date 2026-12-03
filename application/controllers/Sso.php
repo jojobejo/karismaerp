@@ -24,8 +24,13 @@ class Sso extends CI_Controller
     public function start()
     {
         if ($this->session->userdata('logged_in')) {
-            redirect('kmt/dashboard');
-            return;
+            // A Portal launch should authenticate the current Portal identity,
+            // even when this browser still has a session for another local user.
+            $this->session->unset_userdata(array(
+                'logged_in', 'id', 'id_user', 'username', 'nik', 'departemen',
+                'lv', 'jobdesk', 'nama', 'tim', 'wilayah', 'last_activity',
+                'auth_source', 'sso_sub', 'login_method'
+            ));
         }
         if (!$this->configuration_is_valid()) {
             $this->fail('SSO belum dikonfigurasi. Hubungi administrator aplikasi.');
@@ -110,17 +115,30 @@ class Sso extends CI_Controller
         }
 
         $account = null;
+        // An account explicitly assigned to this Portal user takes precedence.
+        // Use the stable identity mapping when no client account was assigned.
         if ($assigned_username !== '') {
             $account = $this->M_Auth->find_active_account_by_username($assigned_username);
         } else {
             $account = $this->M_Auth->find_sso_account($auth_source, $sub);
         }
         if (!$account) {
-            $this->fail('Akun aplikasi belum dipetakan atau tidak aktif. Hubungi administrator.');
+            if ($assigned_username !== '') {
+                log_message('warning', 'SSO account assignment did not match a local account.');
+                $this->fail('Akun lokal yang ditetapkan Portal tidak ditemukan. Pastikan client_account_username cocok dengan username aktif di aplikasi.');
+            } else {
+                log_message('warning', 'SSO identity has no local account mapping.');
+                $this->fail('Akses Portal sudah lolos, tetapi akun Portal belum ditautkan ke akun lokal. Tetapkan client_account_username di Portal atau buat pemetaan identitas ke akun lokal.');
+            }
             return;
         }
 
-        if (!$this->M_Auth->save_sso_mapping($account->id, $auth_source, $sub)) {
+        if (!$this->M_Auth->save_sso_mapping(
+            $account->id,
+            $auth_source,
+            $sub,
+            $assigned_username !== ''
+        )) {
             log_message('error', 'SSO identity mapping could not be stored.');
             $this->fail('Pemetaan akun gagal divalidasi. Hubungi administrator.');
             return;

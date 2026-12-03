@@ -60,6 +60,7 @@ $route['login']                                     = 'Auth';
 $route['process']                                   = 'Auth/process';
 $route['logout']                                    = 'Auth/logout';
 $route['timeout']                                   = 'Auth/timeout';
+$route['sso/login']                                 = 'Sso/start';
 $route['auth/sso']                                  = 'Sso/start';
 $route['auth/sso/callback']                         = 'Sso/callback';
 $route['dashboard']                                 = 'Dashboard';

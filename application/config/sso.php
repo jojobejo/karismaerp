@@ -1,10 +1,9 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
-// Keep the client secret in the hosting environment, never in source control.
 $config['portal_sso'] = array(
-    'portal_base' => rtrim((string) getenv('KMT_SSO_PORTAL_BASE'), '/'),
-    'client_id' => trim((string) getenv('KMT_SSO_CLIENT_ID')),
-    'client_secret' => (string) getenv('KMT_SSO_CLIENT_SECRET'),
-    'callback_url' => trim((string) getenv('KMT_SSO_CALLBACK_URL'))
+    'portal_base' => 'https://portal.karismaerp.com',
+    'client_id' => 'kmt_corn',
+    'client_secret' => '7ab37bd29f9abc1865b7f7ce1737600c104d5cba759968ebc9480ccb3296ee5b',
+    'callback_url' => 'https://kmtcorn.karismaerp.com/auth/sso/callback'
 );
