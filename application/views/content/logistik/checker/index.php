@@ -563,9 +563,15 @@ tr.row-pending { background:#fafafa !important; }
                         $can_ops_lk  = in_array($role, ['CHECKER','MANAGERCK']); // yang bisa operasi
                         $can_edit_lk = ($role === 'ADMLOG' && $allow_admlog_checker_actions);
                         $colspan_lk  = 13;
-                        $lk_aktif    = array_filter($list_lk, fn($r) => in_array($r['status'], ['PROSES_LOADING','PENYIAPAN_BARANG','BARANG_SIAP']));
-                        $lk_pending  = array_filter($list_lk, fn($r) => in_array($r['status'], ['MENUNGGU','SIAP_LOADING','CETAK_DO','DO_SELESAI']));
-                        $lk_done     = array_filter($list_lk, fn($r) => $r['status'] === 'DONE');
+                        $lk_aktif    = array_filter($list_lk, function ($r) {
+                            return in_array($r['status'], ['PROSES_LOADING','PENYIAPAN_BARANG','BARANG_SIAP']);
+                        });
+                        $lk_pending  = array_filter($list_lk, function ($r) {
+                            return in_array($r['status'], ['MENUNGGU','SIAP_LOADING','CETAK_DO','DO_SELESAI']);
+                        });
+                        $lk_done     = array_filter($list_lk, function ($r) {
+                            return $r['status'] === 'DONE';
+                        });
 
                         $renderLK = function($lk) use (&$no, $role, $nik, $has_aksi_lk, $can_ops_lk, $can_edit_lk, $fn_pintu, $allow_admlog_checker_actions) {
                             $lk_done_s         = $lk['status'] === 'DONE';
@@ -919,9 +925,15 @@ tr.row-pending { background:#fafafa !important; }
                         $can_ops_kk  = in_array($role, ['CHECKER','MANAGERCK']);
                         $can_edit_kk = ($role === 'ADMLOG' && $allow_admlog_checker_actions);
                         $colspan_kk  = 13;
-                        $kk_aktif    = array_filter($list_kk, fn($r) => in_array($r['status'], ['PROSES_LOADING','PENYIAPAN_BARANG','BARANG_SIAP']));
-                        $kk_pending  = array_filter($list_kk, fn($r) => in_array($r['status'], ['MENUNGGU','SIAP_LOADING','CETAK_DO','DO_SELESAI']));
-                        $kk_done     = array_filter($list_kk, fn($r) => $r['status'] === 'DONE');
+                        $kk_aktif    = array_filter($list_kk, function ($r) {
+                            return in_array($r['status'], ['PROSES_LOADING','PENYIAPAN_BARANG','BARANG_SIAP']);
+                        });
+                        $kk_pending  = array_filter($list_kk, function ($r) {
+                            return in_array($r['status'], ['MENUNGGU','SIAP_LOADING','CETAK_DO','DO_SELESAI']);
+                        });
+                        $kk_done     = array_filter($list_kk, function ($r) {
+                            return $r['status'] === 'DONE';
+                        });
 
                         $renderKK = function($kk) use (&$no, $role, $nik, $has_aksi_kk, $can_ops_kk, $can_edit_kk, $fn_pintu, $allow_admlog_checker_actions) {
                             $kk_done_s         = $kk['status'] === 'DONE';

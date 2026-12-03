@@ -27,6 +27,8 @@ class C_SalesOrder extends CI_Controller
                 'import_faktur_z',
                 'template_import_faktur_z',
                 'export_customer_acak', // Export master customer acak
+                'template_import_customer_acak',
+                'import_customer_acak',
                 'import_master_barang',
                 'template_import_master_barang',
                 'pecah_faktur_kios',
@@ -3557,7 +3559,7 @@ class C_SalesOrder extends CI_Controller
      */
     private function _loadPhpSpreadsheetForFakturZ()
     {
-        if (class_exists('\PhpOffice\PhpSpreadsheet\\Spreadsheet')) {
+        if (class_exists('\PhpOffice\PhpSpreadsheet\Spreadsheet')) {
             return;
         }
         if (file_exists(FCPATH . 'vendor/autoload.php')) {
@@ -3565,7 +3567,7 @@ class C_SalesOrder extends CI_Controller
         } elseif (file_exists(APPPATH . 'libraries/PhpSpreadsheet.php')) {
             require_once APPPATH . 'libraries/PhpSpreadsheet.php';
         }
-        if (!class_exists('\PhpOffice\PhpSpreadsheet\\Spreadsheet')) {
+        if (!class_exists('\PhpOffice\PhpSpreadsheet\Spreadsheet')) {
             throw new \RuntimeException('Library PhpSpreadsheet tidak tersedia.');
         }
     }
@@ -3573,7 +3575,7 @@ class C_SalesOrder extends CI_Controller
     /**
      * Mengatur tampilan template Excel pelunasan Faktur Z.
      *
-     * @param \PhpOffice\PhpSpreadsheet\\Worksheet\\Worksheet $sheet
+     * @param \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet
      * @param int $nextRow Baris kosong setelah data terakhir.
      * @param int $maxMetodeSlots Jumlah slot metode pembayaran.
      */
@@ -5322,7 +5324,7 @@ class C_SalesOrder extends CI_Controller
         }
 
         // Pastikan PhpSpreadsheet tersedia
-        if (!class_exists('\PhpOffice\PhpSpreadsheet\\Spreadsheet')) {
+        if (!class_exists('\PhpOffice\PhpSpreadsheet\Spreadsheet')) {
             if (file_exists(FCPATH . 'vendor/autoload.php')) {
                 require_once FCPATH . 'vendor/autoload.php';
             } elseif (file_exists(APPPATH . 'libraries/PhpSpreadsheet.php')) {
@@ -5982,7 +5984,7 @@ class C_SalesOrder extends CI_Controller
         }
 
         // Pastikan PhpSpreadsheet tersedia
-        if (!class_exists('\PhpOffice\PhpSpreadsheet\\Spreadsheet')) {
+        if (!class_exists('\PhpOffice\PhpSpreadsheet\Spreadsheet')) {
             if (file_exists(FCPATH . 'vendor/autoload.php')) {
                 require_once FCPATH . 'vendor/autoload.php';
             } elseif (file_exists(APPPATH . 'libraries/PhpSpreadsheet.php')) {
@@ -6256,6 +6258,85 @@ class C_SalesOrder extends CI_Controller
         header('Cache-Control: max-age=0');
         (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
         exit;
+    }
+
+    /** Mengunduh template Excel untuk impor master customer acak. */
+    public function template_import_customer_acak()
+    {
+        if (!$this->session->userdata('logged_in')) { redirect('Auth'); return; }
+        $this->_loadPhpSpreadsheetForFakturZ();
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Customer Acak');
+        $sheet->fromArray(['Kode Customer Acak', 'Nama Toko', 'Kode Customer Induk', 'Kontak Person', 'Alamat', 'Kota', 'NIK', 'NPWP'], null, 'A1');
+        $sheet->fromArray(['CONTOH01AC', 'Nama Toko Contoh', 'CONTOH01', 'Nama Penerima', 'Alamat toko', 'Jakarta', '0123456789012345', '000000000000000'], null, 'A2');
+        $sheet->getStyle('A1:H1')->getFont()->setBold(true);
+        foreach (range('A', 'H') as $col) { $sheet->getColumnDimension($col)->setAutoSize(true); }
+        $sheet->freezePane('A2');
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="Template_Import_Customer_Acak.xlsx"');
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
+        exit;
+    }
+
+    /** Mengimpor customer acak baru dari workbook Excel. */
+    public function import_customer_acak()
+    {
+        if (!$this->session->userdata('logged_in')) { redirect('Auth'); return; }
+        $this->M_SalesOrder->ensure_customer_acak_table();
+        if (empty($_FILES['file_excel']['name'])) {
+            $this->session->set_flashdata('error', 'Pilih file Excel yang akan diimpor.');
+            redirect('sales_order/customer_acak'); return;
+        }
+        try {
+            $this->_loadPhpSpreadsheetForFakturZ();
+            $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($_FILES['file_excel']['tmp_name']);
+            $reader->setReadDataOnly(true);
+            $sheet = $reader->load($_FILES['file_excel']['tmp_name'])->getActiveSheet();
+            $rows = $sheet->toArray(null, true, true, false);
+            if (count($rows) < 2) { throw new \RuntimeException('File tidak memiliki baris data.'); }
+            $headers = array_map(function ($value) { return strtolower(trim((string)$value)); }, $rows[0]);
+            $aliases = [
+                'kd_customer' => ['kode customer acak', 'kd_customer', 'kode'],
+                'nama_toko' => ['nama toko', 'nama_toko'],
+                'kd_customer_induk' => ['kode customer induk', 'kd_customer_induk'],
+                'kontak_person' => ['kontak person', 'kontak_person'],
+                'alamat' => ['alamat'], 'kota' => ['kota'], 'nik' => ['nik'], 'npwp' => ['npwp']
+            ];
+            $map = [];
+            foreach ($aliases as $field => $names) {
+                foreach ($headers as $index => $header) { if (in_array($header, $names, true)) { $map[$field] = $index; break; } }
+            }
+            foreach (['kd_customer', 'nama_toko', 'kontak_person'] as $required) {
+                if (!isset($map[$required])) { throw new \RuntimeException('Header wajib tidak lengkap. Gunakan template impor Customer Acak.'); }
+            }
+            $existingRows = $this->db->select('kd_customer')->get('tb_customer_acak')->result_array();
+            $existing = [];
+            foreach ($existingRows as $item) { $existing[strtoupper(trim($item['kd_customer']))] = true; }
+            $seen = []; $inserts = []; $errors = [];
+            foreach (array_slice($rows, 1, null, true) as $index => $row) {
+                $line = $index + 1;
+                $get = function ($field) use ($map, $row) { return isset($map[$field]) ? trim((string)($row[$map[$field]] ?? '')) : ''; };
+                $code = strtoupper($get('kd_customer'));
+                $store = $get('nama_toko'); $contact = $get('kontak_person');
+                if ($code === '' && $store === '' && $contact === '') { continue; }
+                if ($code === '' || $store === '' || $contact === '') { $errors[] = "Baris {$line}: kode, nama toko, dan kontak person wajib diisi."; continue; }
+                if (isset($existing[$code]) || isset($seen[$code])) { $errors[] = "Baris {$line}: kode {$code} sudah terdaftar atau berulang dalam file."; continue; }
+                $seen[$code] = true;
+                $inserts[] = ['kd_customer'=>$code, 'nama_toko'=>$store, 'kd_customer_induk'=>($get('kd_customer_induk') !== '' ? strtoupper($get('kd_customer_induk')) : null), 'kontak_person'=>$contact, 'alamat'=>$get('alamat'), 'kota'=>$get('kota'), 'nik'=>$get('nik'), 'npwp'=>($get('npwp') !== '' ? $get('npwp') : '000000000000000'), 'created_at'=>date('Y-m-d H:i:s')];
+            }
+            if (!$inserts && !$errors) { throw new \RuntimeException('Tidak ada baris data yang dapat diimpor.'); }
+            $this->db->trans_begin();
+            foreach ($inserts as $data) { $this->db->insert('tb_customer_acak', $data); }
+            if ($this->db->trans_status() === false) { $this->db->trans_rollback(); throw new \RuntimeException('Penyimpanan gagal. Tidak ada data yang ditambahkan.'); }
+            $this->db->trans_commit();
+            $message = count($inserts) . ' customer acak berhasil ditambahkan.';
+            if ($errors) { $message .= ' ' . count($errors) . ' baris dilewati: ' . implode(' ', array_slice($errors, 0, 8)); if (count($errors) > 8) { $message .= ' dan ' . (count($errors)-8) . ' kesalahan lainnya.'; } }
+            $this->session->set_flashdata($errors ? 'error' : 'success', $message);
+        } catch (\Throwable $e) {
+            $this->session->set_flashdata('error', 'Impor gagal: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8'));
+        }
+        redirect('sales_order/customer_acak');
     }
 
     public function customer_acak()

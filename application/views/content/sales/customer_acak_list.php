@@ -22,7 +22,9 @@
                     <button type="button" class="btn btn-primary shadow-sm font-weight-bold" data-toggle="modal" data-target="#modalTambahCustomerAcak">
                         <i class="fas fa-plus-circle mr-1"></i> Tambah Customer Acak
                     </button>
-                    <!-- Tombol Sinkronisasi Excel dihapus: import data awal cukup sekali via db/import_customer_acak.php -->
+                    <button type="button" class="btn btn-info shadow-sm font-weight-bold" data-toggle="modal" data-target="#modalImportCustomerAcak">
+                        <i class="fas fa-file-upload mr-1"></i> Import Customer Acak
+                    </button>
                     <!-- Export master customer acak sesuai filter aktif -->
                     <a href="<?= base_url('sales_order/export_customer_acak') . (!empty($_SERVER['QUERY_STRING']) ? '?' . htmlspecialchars($_SERVER['QUERY_STRING']) : '') ?>" class="btn btn-success font-weight-bold shadow-sm">
                         <i class="fas fa-file-excel mr-1"></i> Export Master Cust Acak
@@ -34,6 +36,20 @@
 
     <section class="content">
         <div class="container-fluid">
+            <div class="modal fade" id="modalImportCustomerAcak" tabindex="-1" role="dialog" aria-hidden="true">
+                <div class="modal-dialog" role="document"><div class="modal-content">
+                    <form action="<?= base_url('sales_order/import_customer_acak') ?>" method="post" enctype="multipart/form-data">
+                        <div class="modal-header bg-info"><h5 class="modal-title text-white"><i class="fas fa-file-upload mr-2"></i>Import Master Customer Acak</h5><button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button></div>
+                        <div class="modal-body">
+                            <p class="mb-2">Unggah file Excel berisi customer baru. Kolom wajib: <strong>Kode Customer Acak, Nama Toko, Kontak Person</strong>.</p>
+                            <p class="small text-muted">Kode yang sudah terdaftar atau berulang akan dilewati. Baris valid lainnya tetap diproses.</p>
+                            <a href="<?= base_url('sales_order/template_import_customer_acak') ?>" class="btn btn-outline-success btn-sm mb-3"><i class="fas fa-download mr-1"></i>Unduh Template</a>
+                            <div class="form-group mb-0"><label for="file_excel">File Excel (.xlsx / .xls / .csv)</label><input type="file" class="form-control-file" id="file_excel" name="file_excel" accept=".xlsx,.xls,.csv" required></div>
+                        </div>
+                        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button><button type="submit" class="btn btn-info"><i class="fas fa-upload mr-1"></i>Proses Import</button></div>
+                    </form>
+                </div></div>
+            </div>
             <?php if ($this->session->flashdata('success')): ?>
                 <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
                     <i class="fas fa-check-circle mr-1"></i> <?= $this->session->flashdata('success') ?>
