@@ -58,6 +58,9 @@ $route['translate_uri_dashes'] = FALSE;
 //Auth Login
 $route['process']                                   = 'Auth/process';
 $route['logout']                                    = 'Auth/logout';
+$route['sso/login']                                 = 'Sso/start';
+$route['auth/sso']                                  = 'Sso/start';
+$route['auth/sso/callback']                         = 'Sso/callback';
 $route['dashboard']                                 = 'Dashboard';
 
 //DAILY STOCK AHMAD & PENDINGPO
