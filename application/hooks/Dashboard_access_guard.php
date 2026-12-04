@@ -66,6 +66,7 @@ class Dashboard_access_guard
             'welcome',
             'admin/access_log/update_location',
             'master/menu/sidebar',
+            'api/v1',
         );
 
         if ($uriString === '') {

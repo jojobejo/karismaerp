@@ -190,8 +190,35 @@ class C_Stock extends CI_Controller
         }
     }
 
+    /**
+     * Memastikan modul Buffer Stock hanya dapat diakses oleh Purchasing, Sales, dan Admin.
+     *
+     * @param bool $isJson
+     * @return bool
+     */
+    private function _requireBufferAccess($isJson = false)
+    {
+        if (!stock_buffer_can_access($this->session)) {
+            $message = 'Akses ditolak. Modul Buffer Stock hanya dapat diakses oleh Purchasing, Sales, dan Admin.';
+            if ($isJson) {
+                $this->_json(['status' => 'error', 'message' => $message], 403);
+                return false;
+            }
+            if (isset($this->session) && method_exists($this->session, 'set_flashdata')) {
+                $this->session->set_flashdata('error', $message);
+            }
+            redirect('dashboard');
+            return false;
+        }
+        return true;
+    }
+
     public function buffer()
     {
+        if (!$this->_requireBufferAccess(false)) {
+            return;
+        }
+
         $data['page_title'] = 'KARISMA - Buffer Stock Control';
         $data['gudang_summary'] = $this->M_Stock->get_gudang_summary();
         $data['buffer_read_only'] = stock_buffer_is_read_only($this->session);
@@ -203,8 +230,8 @@ class C_Stock extends CI_Controller
     }
 
     /**
-     * Hak akses ubah Note Barang & Note PO: hanya Purchasing dan Admin
-     * (selaras dengan C_Keuangan::can_edit_purchasing_master_barang)
+     * Hak akses ubah Note Barang & Note PO: hanya Purchasing dan Admin.
+     * Akun Sales/SC selalu dibatasi baca saja meskipun memiliki atribut tambahan.
      */
     private function _canEditPurchasingNote()
     {
@@ -212,21 +239,16 @@ class C_Stock extends CI_Controller
             return false;
         }
 
-        $jobdesk = strtoupper(trim((string)$this->session->userdata('jobdesk')));
-        $departemen = strtoupper(trim((string)($this->session->userdata('departemen') ?: $this->session->userdata('departement'))));
-        $username = strtolower(trim((string)$this->session->userdata('username')));
-        $level = (int)$this->session->userdata('lv');
-
-        return in_array($jobdesk, ['ADMINPURCHASING', 'ADMIN PURCHASING', 'MT KADEP PURCHASING', 'PURCHASING', 'ADMIN'], true)
-            || strpos($departemen, 'PURCHASING') !== false
-            || $username === 'admin'
-            || $level >= 99
-            || (bool)$this->session->userdata('is_admin_dashboard');
+        return stock_buffer_is_purchasing($this->session)
+            || stock_buffer_is_strict_admin($this->session);
     }
 
     public function buffer_update_note()
     {
         try {
+            if (!$this->_requireBufferAccess(true)) {
+                return;
+            }
             if (!$this->_canEditPurchasingNote()) {
                 $this->_json(['status' => 'error', 'message' => 'Hanya Purchasing dan Admin yang dapat mengubah note barang.'], 403);
                 return;
@@ -257,6 +279,9 @@ class C_Stock extends CI_Controller
     public function buffer_summary()
     {
         try {
+            if (!$this->_requireBufferAccess(true)) {
+                return;
+            }
             $this->_json([
                 'status' => 'ok',
                 'data' => $this->M_Stock->get_buffer_summary($this->_filters()),
@@ -269,6 +294,9 @@ class C_Stock extends CI_Controller
     public function buffer_items()
     {
         try {
+            if (!$this->_requireBufferAccess(true)) {
+                return;
+            }
             $filters = $this->_filters();
             if (empty($filters['per_page'])) {
                 $filters['per_page'] = 15;
@@ -286,6 +314,9 @@ class C_Stock extends CI_Controller
     public function buffer_update_min()
     {
         try {
+            if (!$this->_requireBufferAccess(true)) {
+                return;
+            }
             if (stock_buffer_is_read_only($this->session)) {
                 $this->_json(['status' => 'error', 'message' => 'Akun sales/SC hanya dapat melihat data buffer stock.'], 403);
                 return;
@@ -316,6 +347,9 @@ class C_Stock extends CI_Controller
     public function buffer_export()
     {
         try {
+            if (!$this->_requireBufferAccess(true)) {
+                return;
+            }
             if (stock_buffer_is_read_only($this->session)) {
                 $this->_json(['status' => 'error', 'message' => 'Akun sales/SC hanya dapat melihat data buffer stock.'], 403);
                 return;

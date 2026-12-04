@@ -984,11 +984,17 @@ class M_Pricelist extends CI_Model
     public function resolve_effective_view_config($userContext = null, $previewType = null, $previewValue = null)
     {
         $this->ensure_schema();
+        if (!function_exists('pricelist_has_default_role_access')) {
+            $this->load->helper('stock_buffer_auth');
+        }
 
         $isAdmin = $this->is_strict_admin($userContext);
         $username = strtolower(trim((string)($userContext['username'] ?? $this->session->userdata('username') ?? '')));
         $userId = (string)($userContext['id'] ?? $this->session->userdata('id') ?? '');
         $jobdesk = strtoupper(trim((string)($userContext['jobdesk'] ?? $this->session->userdata('jobdesk') ?? '')));
+        $departemen = strtoupper(trim((string)($userContext['departemen'] ?? $userContext['departement'] ?? ($this->session->userdata('departemen') ?: $this->session->userdata('departement')) ?? '')));
+        $lv = (int)($userContext['lv'] ?? $this->session->userdata('lv') ?? 0);
+        $isAdminDash = (bool)($userContext['is_admin_dashboard'] ?? $this->session->userdata('is_admin_dashboard') ?? false);
 
         // Jika Admin tidak sedang mode Preview, berikan akses penuh
         if ($isAdmin && empty($previewType)) {
@@ -1005,6 +1011,10 @@ class M_Pricelist extends CI_Model
         }
 
         $row = null;
+        $allowAccess = 0;
+        $matchedSource = 'DEFAULT_LOCKED';
+        $isDefaultSalesKeuangan = false;
+
         if ($isAdmin && !empty($previewType)) {
             $pType = strtoupper(trim((string)$previewType));
             $pVal = trim((string)$previewValue) ?: 'DEFAULT';
@@ -1012,27 +1022,52 @@ class M_Pricelist extends CI_Model
             if (!$row && $pType !== 'GLOBAL') {
                 $row = $this->db->where('target_type', 'GLOBAL')->where('target_value', 'DEFAULT')->get('tb_pricelist_view_config')->row_array();
             }
+            $allowAccess = (int)($row['allow_access'] ?? 0);
+            $matchedSource = $row ? ($row['target_type'] . ':' . $row['target_value']) : 'DEFAULT_LOCKED';
         } else {
+            $specificRow = null;
             // Prioritas 1: Per User Spesifik (username atau id)
             if ($username !== '') {
-                $row = $this->db->where('target_type', 'USER')
+                $specificRow = $this->db->where('target_type', 'USER')
                     ->where_in('target_value', array_filter([$username, $userId]))
                     ->get('tb_pricelist_view_config')
                     ->row_array();
             }
             // Prioritas 2: Per Role / Jobdesk
-            if (!$row && $jobdesk !== '') {
-                $row = $this->db->where('target_type', 'ROLE')
+            if (!$specificRow && $jobdesk !== '') {
+                $specificRow = $this->db->where('target_type', 'ROLE')
                     ->where('UPPER(target_value)', $jobdesk)
                     ->get('tb_pricelist_view_config')
                     ->row_array();
             }
-            // Prioritas 3: Global Default Non-Admin
-            if (!$row) {
-                $row = $this->db->where('target_type', 'GLOBAL')
+
+            if ($specificRow) {
+                $row = $specificRow;
+                $allowAccess = (int)($row['allow_access'] ?? 0);
+                $matchedSource = $row['target_type'] . ':' . $row['target_value'];
+            } else {
+                // Prioritas 3: Gunakan dasar GLOBAL:DEFAULT lalu aktifkan akses otomatis bagi Sales & Keuangan
+                $globalRow = $this->db->where('target_type', 'GLOBAL')
                     ->where('target_value', 'DEFAULT')
                     ->get('tb_pricelist_view_config')
                     ->row_array();
+                $row = $globalRow;
+
+                $roleContext = [
+                    'username' => $username,
+                    'jobdesk' => $jobdesk,
+                    'departemen' => $departemen,
+                    'lv' => $lv,
+                    'is_admin_dashboard' => $isAdminDash,
+                ];
+                if (pricelist_has_default_role_access($roleContext)) {
+                    $isDefaultSalesKeuangan = true;
+                    $allowAccess = 1;
+                    $matchedSource = 'DEFAULT_SALES_KEUANGAN';
+                } else {
+                    $allowAccess = (int)($globalRow['allow_access'] ?? 0);
+                    $matchedSource = $globalRow ? 'GLOBAL:DEFAULT' : 'DEFAULT_LOCKED';
+                }
             }
         }
 
@@ -1040,14 +1075,20 @@ class M_Pricelist extends CI_Model
         $cols = json_decode((string)($row['allowed_columns_json'] ?? '[]'), true);
         $acts = json_decode((string)($row['allowed_actions_json'] ?? '[]'), true);
 
+        $defaultTabs = $isDefaultSalesKeuangan ? ['UTAMA', 'MULSA', 'PRODUK_ABC'] : ['UTAMA'];
+        $defaultCols = $isDefaultSalesKeuangan
+            ? ['kode_barang', 'deskripsi', 'kategori', 'suplier', 'harga_r1', 'harga_r2', 'harga_program', 'tier_qty', 'keterangan', 'tgl_info']
+            : ['kode_barang', 'deskripsi', 'harga_r1'];
+        $defaultActs = $isDefaultSalesKeuangan ? ['export_excel'] : [];
+
         return [
             'is_strict_admin' => $isAdmin,
             'is_preview' => ($isAdmin && !empty($previewType)),
-            'matched_source' => $row ? ($row['target_type'] . ':' . $row['target_value']) : 'DEFAULT_LOCKED',
-            'allow_access' => (int)($row['allow_access'] ?? 0),
-            'allowed_tabs' => is_array($tabs) && !empty($tabs) ? array_values(array_intersect($tabs, self::ALL_TABS)) : ['UTAMA'],
-            'allowed_columns' => is_array($cols) && !empty($cols) ? array_values(array_intersect($cols, self::ALL_COLUMNS)) : ['kode_barang', 'deskripsi', 'harga_r1'],
-            'allowed_actions' => is_array($acts) ? array_values(array_intersect($acts, self::ALL_ACTIONS)) : [],
+            'matched_source' => $matchedSource,
+            'allow_access' => $allowAccess,
+            'allowed_tabs' => is_array($tabs) && !empty($tabs) ? array_values(array_intersect($tabs, self::ALL_TABS)) : $defaultTabs,
+            'allowed_columns' => is_array($cols) && !empty($cols) ? array_values(array_intersect($cols, self::ALL_COLUMNS)) : $defaultCols,
+            'allowed_actions' => is_array($acts) ? array_values(array_intersect($acts, self::ALL_ACTIONS)) : $defaultActs,
             'default_display_mode' => in_array($row['default_display_mode'] ?? 'BADGE', ['BADGE', 'SPREADSHEET'], true) ? $row['default_display_mode'] : 'BADGE',
         ];
     }

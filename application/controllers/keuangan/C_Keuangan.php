@@ -26,6 +26,7 @@ class C_Keuangan extends CI_Controller
                 'master_barang_store',
                 'master_barang_update',
                 'master_barang_delete',
+                'master_barang_logs',
             ];
             $currentMethod = strtolower((string)$this->router->fetch_method());
             if (!in_array($currentMethod, $allowedAdmkeuKeuanganMethods, true)) {
@@ -639,6 +640,7 @@ class C_Keuangan extends CI_Controller
             'can_full_edit' => $this->can_full_edit_master_barang(),
             'can_info_lain_edit' => $this->can_edit_info_lain_master_barang(),
             'can_purchasing_edit' => $this->can_edit_purchasing_master_barang(),
+            'can_logistik_edit' => $this->can_edit_logistik_master_barang(),
         ];
 
         $this->load->view('partial/main/header.php', $data);
@@ -662,6 +664,9 @@ class C_Keuangan extends CI_Controller
 
         $rawNotepo = strtoupper(trim((string)$this->input->post('notepo', true)));
         $notepo = in_array($rawNotepo, ['SP', 'TP'], true) ? $rawNotepo : '';
+
+        $rawKategoriLogistik = strtoupper(trim((string)$this->input->post('kategori_logistik', true)));
+        $kategoriLogistik = in_array($rawKategoriLogistik, ['BENIH', 'OBAT_TANPA_LOT', 'OBAT_DENGAN_LOT'], true) ? $rawKategoriLogistik : '';
 
         return [
             'kode_barang' => trim((string)$this->input->post('kode_barang', true)),
@@ -703,8 +708,48 @@ class C_Keuangan extends CI_Controller
             'kode_akun_retur_penjualan' => trim((string)$this->input->post('kode_akun_retur_penjualan', true)),
             'note_barang' => $noteBarang,
             'notepo'      => $notepo,
+            'kategori_logistik' => $kategoriLogistik,
             '_include_purchasing_fields' => $this->can_edit_purchasing_master_barang(),
+            '_include_logistik_fields'   => $this->can_edit_logistik_master_barang(),
         ];
+    }
+
+    /**
+     * Memeriksa apakah user berhak mengubah tab Informasi Logistik (khusus role Logistik dan Admin).
+     */
+    private function can_edit_logistik_master_barang()
+    {
+        $jobdesk = strtoupper(trim((string)$this->session->userdata('jobdesk')));
+        $departemen = strtoupper(trim((string)($this->session->userdata('departemen') ?: $this->session->userdata('departement'))));
+        $username = strtolower(trim((string)$this->session->userdata('username')));
+        $level = (int)$this->session->userdata('lv');
+
+        return in_array($jobdesk, [
+            'LOGISTIK',
+            'MT KADEP LOGISTIK',
+            'MT ADMIN LOGISTIK',
+            'MT MANAGER DISTRIBUSI',
+            'ADMIN DISTRIBUSI & MANAGER WAREHOUSE',
+            'MT MANAGER WAREHOUSE',
+            'ADMIN GUDANG',
+            'ADMIN LPB & GUDANG BENIH',
+            'ADMINICS',
+            'ICS',
+            'CHECKER',
+            'GUDANG',
+            'ADMIN',
+            'SUPER ADMIN',
+            'SUPERADMIN',
+        ], true)
+            || strpos($jobdesk, 'LOGISTIK') !== false
+            || strpos($jobdesk, 'GUDANG') !== false
+            || strpos($jobdesk, 'ICS') !== false
+            || strpos($departemen, 'LOGISTIK') !== false
+            || strpos($departemen, 'GUDANG') !== false
+            || strpos($departemen, 'WAREHOUSE') !== false
+            || $username === 'admin'
+            || $level >= 99
+            || (bool)$this->session->userdata('is_admin_dashboard');
     }
 
     private function can_edit_purchasing_master_barang()
@@ -810,6 +855,7 @@ class C_Keuangan extends CI_Controller
                 'is_lot'      => $row->is_lot,
                 'note_barang' => isset($row->note_barang) ? $row->note_barang : '',
                 'notepo'      => isset($row->notepo) ? $row->notepo : '',
+                'kategori_logistik' => isset($row->kategori_logistik) ? $row->kategori_logistik : '',
             ];
         }
 
@@ -894,10 +940,28 @@ class C_Keuangan extends CI_Controller
             ], 422);
         }
 
-        $ok = $this->M_Keuangan->master_barang_store($payload);
+        $newId = $this->M_Keuangan->master_barang_store_with_id($payload);
+        $ok = $newId > 0;
+
+        if ($ok) {
+            $this->load->model('M_MasterChangeLog');
+            $afterData = $this->M_Keuangan->master_barang_raw_by_id($newId);
+            $actor = $this->M_MasterChangeLog->web_actor_context();
+            $this->M_MasterChangeLog->record(array_merge($actor, [
+                'module'      => 'master_barang',
+                'action'      => 'CREATE',
+                'record_id'   => $newId,
+                'record_code' => $payload['kode_barang'],
+                'record_name' => $payload['nama_barang'],
+                'before_data' => null,
+                'after_data'  => $afterData,
+                'note'        => 'Tambah master barang melalui web ERP',
+            ]));
+        }
 
         $this->response_json([
             'status' => (bool)$ok,
+            'id'     => $newId,
             'message' => $ok ? 'Data master barang berhasil disimpan.' : 'Gagal menyimpan data.',
         ], $ok ? 200 : 500);
     }
@@ -912,11 +976,19 @@ class C_Keuangan extends CI_Controller
             ], 422);
         }
 
-        if (!$this->can_edit_info_lain_master_barang()) {
+        if (!$this->can_edit_info_lain_master_barang() && !$this->can_edit_logistik_master_barang()) {
             return $this->response_json([
                 'status' => false,
                 'message' => 'Akses anda tidak diizinkan mengubah master barang.',
             ], 403);
+        }
+
+        $beforeData = $this->M_Keuangan->master_barang_raw_by_id($id);
+        if (!$beforeData) {
+            return $this->response_json([
+                'status' => false,
+                'message' => 'Data master barang tidak ditemukan.',
+            ], 404);
         }
 
         $payload = $this->master_barang_payload();
@@ -965,6 +1037,22 @@ class C_Keuangan extends CI_Controller
             $ok = $this->M_Keuangan->master_barang_update_info_lain($id, $payload);
         }
 
+        if ($ok) {
+            $this->load->model('M_MasterChangeLog');
+            $afterData = $this->M_Keuangan->master_barang_raw_by_id($id);
+            $actor = $this->M_MasterChangeLog->web_actor_context();
+            $this->M_MasterChangeLog->record(array_merge($actor, [
+                'module'      => 'master_barang',
+                'action'      => 'UPDATE',
+                'record_id'   => $id,
+                'record_code' => $afterData['kode_barang'] ?? ($beforeData['kode_barang'] ?? ''),
+                'record_name' => $afterData['nama_barang'] ?? ($beforeData['nama_barang'] ?? ''),
+                'before_data' => $beforeData,
+                'after_data'  => $afterData,
+                'note'        => 'Perubahan master barang melalui web ERP',
+            ]));
+        }
+
         $this->response_json([
             'status' => (bool)$ok,
             'message' => $ok ? 'Data master barang berhasil diupdate.' : 'Gagal update data.',
@@ -988,12 +1076,62 @@ class C_Keuangan extends CI_Controller
             ], 422);
         }
 
+        $beforeData = $this->M_Keuangan->master_barang_raw_by_id($id);
+        if (!$beforeData) {
+            return $this->response_json([
+                'status' => false,
+                'message' => 'Data master barang tidak ditemukan.',
+            ], 404);
+        }
+
         $ok = $this->M_Keuangan->master_barang_delete($id);
+
+        if ($ok) {
+            $this->load->model('M_MasterChangeLog');
+            $actor = $this->M_MasterChangeLog->web_actor_context();
+            $this->M_MasterChangeLog->record(array_merge($actor, [
+                'module'      => 'master_barang',
+                'action'      => 'DELETE',
+                'record_id'   => $id,
+                'record_code' => $beforeData['kode_barang'] ?? '',
+                'record_name' => $beforeData['nama_barang'] ?? '',
+                'before_data' => $beforeData,
+                'after_data'  => null,
+                'note'        => 'Hapus master barang melalui web ERP',
+            ]));
+        }
 
         $this->response_json([
             'status' => (bool)$ok,
             'message' => $ok ? 'Data master barang berhasil dihapus.' : 'Gagal menghapus data.',
         ], $ok ? 200 : 500);
+    }
+
+    /**
+     * Mengambil riwayat perubahan (audit log) untuk modul Master Barang.
+     */
+    public function master_barang_logs()
+    {
+        $this->load->model('M_MasterChangeLog');
+        $recordId = (int)$this->input->get('record_id', true);
+        $limit = (int)$this->input->get('limit', true);
+        if ($limit <= 0 || $limit > 100) {
+            $limit = 30;
+        }
+
+        $filters = [
+            'module' => 'master_barang',
+        ];
+        if ($recordId > 0) {
+            $filters['record_id'] = $recordId;
+        }
+
+        $logs = $this->M_MasterChangeLog->get_logs($filters, $limit, 0, true);
+        $this->response_json([
+            'status' => true,
+            'total'  => $this->M_MasterChangeLog->count_logs($filters),
+            'data'   => $logs,
+        ]);
     }
 
     public function master_customer()

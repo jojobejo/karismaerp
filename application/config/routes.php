@@ -595,12 +595,49 @@ $route['master_barang/detail']                      = 'keuangan/C_Keuangan/maste
 $route['master_barang/store']                       = 'keuangan/C_Keuangan/master_barang_store';
 $route['master_barang/update']                      = 'keuangan/C_Keuangan/master_barang_update';
 $route['master_barang/delete']                      = 'keuangan/C_Keuangan/master_barang_delete';
+$route['master_barang/logs']                        = 'keuangan/C_Keuangan/master_barang_logs';
 $route['purchase/listBarang']                       = 'keuangan/C_Keuangan/master_barang';
 $route['purchase/listBarang/list']                  = 'keuangan/C_Keuangan/master_barang_list';
 $route['purchase/listBarang/detail']                = 'keuangan/C_Keuangan/master_barang_detail';
 $route['purchase/listBarang/store']                 = 'keuangan/C_Keuangan/master_barang_store';
 $route['purchase/listBarang/update']                = 'keuangan/C_Keuangan/master_barang_update';
 $route['purchase/listBarang/delete']                = 'keuangan/C_Keuangan/master_barang_delete';
+
+// MASTER SUPPLIER
+$route['master_supplier']                           = 'master/C_MasterSupplier/index';
+$route['master_supplier/list']                      = 'master/C_MasterSupplier/ajax_list';
+$route['master_supplier/detail']                    = 'master/C_MasterSupplier/ajax_detail';
+$route['master_supplier/detail/(:num)']             = 'master/C_MasterSupplier/ajax_detail/$1';
+$route['master_supplier/store']                     = 'master/C_MasterSupplier/ajax_store';
+$route['master_supplier/update']                    = 'master/C_MasterSupplier/ajax_update';
+$route['master_supplier/delete']                    = 'master/C_MasterSupplier/ajax_delete';
+$route['master_supplier/logs']                      = 'master/C_MasterSupplier/ajax_logs';
+
+// DOKUMENTASI API & MANAJEMEN API KEY
+$route['api_docs']                                  = 'api/C_ApiDocs/index';
+$route['api/docs']                                  = 'api/C_ApiDocs/index';
+$route['api_docs/clients']                          = 'api/C_ApiDocs/ajax_clients';
+$route['api_docs/clients/store']                    = 'api/C_ApiDocs/ajax_client_store';
+$route['api_docs/clients/toggle']                   = 'api/C_ApiDocs/ajax_client_toggle';
+$route['api_docs/clients/regenerate']               = 'api/C_ApiDocs/ajax_client_regenerate';
+$route['api_docs/clients/delete']                   = 'api/C_ApiDocs/ajax_client_delete';
+$route['api_docs/logs']                             = 'api/C_ApiDocs/ajax_logs';
+$route['api_docs/logs/detail/(:num)']               = 'api/C_ApiDocs/ajax_log_detail/$1';
+$route['api_docs/postman']                          = 'api/C_ApiDocs/download_postman_collection';
+
+// REST API v1 (MASTER BARANG, MASTER SUPPLIER & AUDIT LOG)
+$route['api/v1/health']                             = 'api/C_ApiMasterBarang/health';
+$route['api/v1/change-logs']                        = 'api/C_ApiMasterSupplier/all_change_logs';
+$route['api/v1/master-barang']                      = 'api/C_ApiMasterBarang/index';
+$route['api/v1/master-barang/logs']                 = 'api/C_ApiMasterBarang/logs';
+$route['api/v1/master-barang/kode/(:any)']          = 'api/C_ApiMasterBarang/by_kode/$1';
+$route['api/v1/master-barang/(:num)/logs']          = 'api/C_ApiMasterBarang/logs/$1';
+$route['api/v1/master-barang/(:num)']               = 'api/C_ApiMasterBarang/item/$1';
+$route['api/v1/master-supplier']                    = 'api/C_ApiMasterSupplier/index';
+$route['api/v1/master-supplier/logs']               = 'api/C_ApiMasterSupplier/logs';
+$route['api/v1/master-supplier/kode/(:any)']        = 'api/C_ApiMasterSupplier/by_kode/$1';
+$route['api/v1/master-supplier/(:num)/logs']        = 'api/C_ApiMasterSupplier/logs/$1';
+$route['api/v1/master-supplier/(:num)']             = 'api/C_ApiMasterSupplier/item/$1';
 $route['master_customer']                           = 'keuangan/C_Keuangan/master_customer';
 $route['master_customer/list']                      = 'keuangan/C_Keuangan/master_customer_list';
 $route['master_customer/detail']                    = 'keuangan/C_Keuangan/master_customer_detail';
@@ -660,6 +697,25 @@ $route['master/menu-departemen/reset']              = 'master/C_Sectionmenu/rese
 
 // LOGISTIK ICS
 $route['ics']                                       = 'logistik/C_Ics';
+$route['ics/dailycontrol']                          = 'logistik/C_IcsDailyControl/index';
+$route['ics/dailycontrol/load']                     = 'logistik/C_IcsDailyControl/ajax_load_session';
+$route['ics/dailycontrol/sync']                     = 'logistik/C_IcsDailyControl/ajax_sync_transactions';
+$route['ics/dailycontrol/save-check']               = 'logistik/C_IcsDailyControl/ajax_save_check';
+$route['ics/dailycontrol/quick-klop']               = 'logistik/C_IcsDailyControl/ajax_quick_klop';
+$route['ics/dailycontrol/add-manual']               = 'logistik/C_IcsDailyControl/ajax_add_manual';
+$route['ics/dailycontrol/delete-manual']            = 'logistik/C_IcsDailyControl/ajax_delete_manual';
+$route['ics/dailycontrol/approve-selisih']          = 'logistik/C_IcsDailyControl/ajax_approve_selisih';
+$route['ics/dailycontrol/close-session']            = 'logistik/C_IcsDailyControl/ajax_close_session';
+$route['ics/dailycontrol/reopen-session']           = 'logistik/C_IcsDailyControl/ajax_reopen_session';
+$route['ics/dailycontrol/logs']                     = 'logistik/C_IcsDailyControl/ajax_logs';
+$route['ics/dailycontrol/history']                  = 'logistik/C_IcsDailyControl/ajax_history';
+$route['ics/dailycontrol/search-barang']            = 'logistik/C_IcsDailyControl/ajax_search_barang';
+$route['ics/dailycontrol/create-erp-trx']           = 'logistik/C_IcsDailyControl/ajax_create_erp_transaction';
+$route['ics/dailycontrol/seed-erp-sample']          = 'logistik/C_IcsDailyControl/ajax_seed_erp_sample';
+$route['ics/dailycontrol/update-time-window']       = 'logistik/C_IcsDailyControl/ajax_update_time_window';
+$route['ics/dailycontrol/detail-trx']               = 'logistik/C_IcsDailyControl/ajax_detail_transactions';
+$route['ics/dailycontrol/switch-mode']              = 'logistik/C_IcsDailyControl/ajax_switch_mode';
+$route['ics/dailycontrol/clear-erp-sample']         = 'logistik/C_IcsDailyControl/ajax_clear_erp_sample';
 
 $route['ics/master_barang']                         = 'logistik/C_Ics/master_barang';
 $route['ics/save_mbarang']                          = 'logistik/C_Ics/add_master_barang';

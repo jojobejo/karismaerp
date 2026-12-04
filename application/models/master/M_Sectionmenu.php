@@ -171,13 +171,23 @@ class M_Sectionmenu extends CI_Model
         }
 
         $menus = array();
+        $defaultFallbackKeys = array('pengajuan_plafon', 'ics_daily_control', 'buffer_stock', 'pricelist_barang', 'master_supplier');
         foreach ($catalog as $mKey => $item) {
             $isDefault = isset($defaultSectionMenus[$mKey]);
             if ($isCustomized) {
-                $isVisible = isset($savedMap[$mKey]) ? $savedMap[$mKey]['is_visible'] : false;
-                $sortOrder = isset($savedMap[$mKey]) && $savedMap[$mKey]['is_visible']
-                    ? $savedMap[$mKey]['sort_order']
-                    : ($isDefault ? 10000 + $defaultSectionMenus[$mKey] : 99999);
+                if (isset($savedMap[$mKey])) {
+                    $isVisible = $savedMap[$mKey]['is_visible'];
+                    $sortOrder = $isVisible
+                        ? $savedMap[$mKey]['sort_order']
+                        : ($isDefault ? 10000 + $defaultSectionMenus[$mKey] : 99999);
+                } elseif ($isDefault && in_array($mKey, $defaultFallbackKeys, true)) {
+                    // Menu bawaan baru yang belum tercatat pada konfigurasi tersimpan tetap tampil secara default
+                    $isVisible = true;
+                    $sortOrder = $defaultSectionMenus[$mKey];
+                } else {
+                    $isVisible = false;
+                    $sortOrder = $isDefault ? 10000 + $defaultSectionMenus[$mKey] : 99999;
+                }
             } else {
                 $isVisible = $isDefault;
                 $sortOrder = $isDefault ? $defaultSectionMenus[$mKey] : 99999;

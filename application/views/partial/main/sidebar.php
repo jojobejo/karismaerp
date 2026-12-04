@@ -101,6 +101,20 @@
                     <p>Menu</p>
                   </a>
                 </li>
+                <li class="nav-item">
+                  <a href="<?= base_url('master_supplier') ?>" class="nav-link <?= ($this->uri->segment(1) === 'master_supplier') ? 'active' : '' ?>">
+                    <i class="fas fa-truck nav-icon"></i>
+                    <p>Master Supplier</p>
+                  </a>
+                </li>
+                <?php if ($sbUsername === 'admin' || $sbLv >= 99 || in_array($sbJobdesk, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true) || (bool)$CI->session->userdata('is_admin_dashboard')) : ?>
+                <li class="nav-item">
+                  <a href="<?= base_url('api_docs') ?>" class="nav-link <?= ($this->uri->segment(1) === 'api_docs') ? 'active' : '' ?>">
+                    <i class="fas fa-code nav-icon"></i>
+                    <p>API &amp; Dokumentasi</p>
+                  </a>
+                </li>
+                <?php endif; ?>
               </ul>
             </li>
           </ul>

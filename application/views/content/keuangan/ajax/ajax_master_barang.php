@@ -5,6 +5,7 @@
         const canFullEdit = <?= !empty($master_barang_access['can_full_edit']) ? 'true' : 'false' ?>;
         const canInfoLainEdit = <?= !empty($master_barang_access['can_info_lain_edit']) ? 'true' : 'false' ?>;
         const canPurchasingEdit = <?= !empty($master_barang_access['can_purchasing_edit']) ? 'true' : 'false' ?>;
+        const canLogistikEdit = <?= !empty($master_barang_access['can_logistik_edit']) ? 'true' : 'false' ?>;
         const defaultImage = "<?= base_url('assets/images/Karisma.png') ?>";
 
         if ($.fn.select2) {
@@ -170,6 +171,30 @@
             }
         }
 
+        function setKategoriLogistikValue(val) {
+            const normalized = String(val || '').trim().toUpperCase();
+            $('.kategori-logistik-check').prop('checked', false);
+            $('#card_katlog_benih').removeClass('is-checked-benih');
+            $('#card_katlog_obat_tanpa_lot').removeClass('is-checked-obat-tanpa-lot');
+            $('#card_katlog_obat_dengan_lot').removeClass('is-checked-obat-dengan-lot');
+
+            if (normalized === 'BENIH') {
+                $('#chk_katlog_benih').prop('checked', true);
+                $('#card_katlog_benih').addClass('is-checked-benih');
+                $('#kategori_logistik').val('BENIH');
+            } else if (normalized === 'OBAT_TANPA_LOT') {
+                $('#chk_katlog_obat_tanpa_lot').prop('checked', true);
+                $('#card_katlog_obat_tanpa_lot').addClass('is-checked-obat-tanpa-lot');
+                $('#kategori_logistik').val('OBAT_TANPA_LOT');
+            } else if (normalized === 'OBAT_DENGAN_LOT') {
+                $('#chk_katlog_obat_dengan_lot').prop('checked', true);
+                $('#card_katlog_obat_dengan_lot').addClass('is-checked-obat-dengan-lot');
+                $('#kategori_logistik').val('OBAT_DENGAN_LOT');
+            } else {
+                $('#kategori_logistik').val('');
+            }
+        }
+
         function setFormReadOnlyState() {
             const fullEditFields = [
                 '#kode_barang',
@@ -207,6 +232,7 @@
             }
             $('#kotak, #pcs, #dus, #berat, #isi, #kemasan').prop('disabled', !canInfoLainEdit);
             $('.note-barang-check, .notepo-check').prop('disabled', !canPurchasingEdit);
+            $('.kategori-logistik-check').prop('disabled', !canLogistikEdit);
         }
 
         function resetForm() {
@@ -233,11 +259,14 @@
             resetKodeAkunDefaults();
             setNoteBarangValue('');
             setNotepoValue('');
+            setKategoriLogistikValue('');
+            $('#btnRiwayatItemMasterBarang').hide();
             setFormReadOnlyState();
         }
 
         function populateForm(row) {
             currentId = parseInt(row.id_barang || row.id || 0, 10);
+            $('#btnRiwayatItemMasterBarang').toggle(currentId > 0);
             $('#master_id').val(currentId);
             $('#kode_barang').val(row.kode_barang || '');
             $('#nama_barang').val(row.nama_barang || '');
@@ -287,6 +316,7 @@
             setKodeAkunValue('#kode_akun_retur_penjualan', row.kode_akun_retur_penjualan || '41034');
             setNoteBarangValue(row.note_barang || '');
             setNotepoValue(row.notepo || '');
+            setKategoriLogistikValue(row.kategori_logistik || '');
             setFormReadOnlyState();
         }
 
@@ -457,10 +487,18 @@
             }
         });
 
+        $('.kategori-logistik-check').on('change', function() {
+            if ($(this).is(':checked')) {
+                setKategoriLogistikValue($(this).val());
+            } else {
+                setKategoriLogistikValue('');
+            }
+        });
+
         $('#formMasterBarangModern').on('submit', function(e) {
             e.preventDefault();
 
-            if (!canInfoLainEdit) {
+            if (!canInfoLainEdit && !canLogistikEdit) {
                 notify('warning', 'Perhatian', 'Akses anda hanya dapat melihat data master barang.');
                 return;
             }
@@ -510,7 +548,8 @@
                     kode_akun_pengiriman_jual: $('#kode_akun_pengiriman_jual').val(),
                     kode_akun_retur_penjualan: $('#kode_akun_retur_penjualan').val(),
                     note_barang: $('#note_barang').val(),
-                    notepo: $('#notepo').val()
+                    notepo: $('#notepo').val(),
+                    kategori_logistik: $('#kategori_logistik').val()
                 },
                 success: function(resp) {
                     if (!resp.status) {
@@ -529,6 +568,54 @@
                     notify('error', 'Gagal', message);
                 }
             });
+        });
+
+        function loadChangeLogs(recordId) {
+            const url = "<?= base_url('master_barang/logs') ?>" + (recordId > 0 ? ("?record_id=" + recordId + "&limit=30") : "?limit=30");
+            $('#modalRiwayatMasterBarangTitle').html('<i class="fas fa-history mr-1"></i> ' + (recordId > 0 ? 'Riwayat Perubahan Barang Terpilih' : 'Riwayat Perubahan Master Barang'));
+            $('#riwayatMasterBarangBody').html('<tr><td colspan="7" class="text-center text-muted py-3">Memuat log perubahan...</td></tr>');
+            $('#modalRiwayatMasterBarang').modal('show');
+
+            $.getJSON(url, function(resp) {
+                const rows = (resp && resp.status && Array.isArray(resp.data)) ? resp.data : [];
+                if (!rows.length) {
+                    $('#riwayatMasterBarangBody').html('<tr><td colspan="7" class="text-center text-muted py-3">Belum ada log perubahan tercatat.</td></tr>');
+                    return;
+                }
+                const html = rows.map(function(log) {
+                    const actionBadge = log.action === 'CREATE'
+                        ? '<span class="badge badge-success">CREATE</span>'
+                        : (log.action === 'UPDATE' ? '<span class="badge badge-warning">UPDATE</span>' : '<span class="badge badge-danger">DELETE</span>');
+                    const sourceBadge = log.source === 'API'
+                        ? '<span class="badge badge-primary">API</span>'
+                        : '<span class="badge badge-secondary">WEB</span>';
+                    const fieldsText = Array.isArray(log.changed_fields) && log.changed_fields.length
+                        ? log.changed_fields.slice(0, 8).map(escapeHtml).join(', ') + (log.changed_fields.length > 8 ? ' (+' + (log.changed_fields.length - 8) + ' lagi)' : '')
+                        : '-';
+                    return '<tr>'
+                        + '<td><small>' + escapeHtml(log.created_at || '-') + '</small></td>'
+                        + '<td>' + actionBadge + '</td>'
+                        + '<td>' + sourceBadge + '</td>'
+                        + '<td><code>' + escapeHtml(log.record_code || '-') + '</code></td>'
+                        + '<td>' + escapeHtml(log.record_name || '-') + '</td>'
+                        + '<td><div>' + escapeHtml(log.actor_name || '-') + '</div><small class="text-muted">' + escapeHtml(log.ip_address || '') + '</small></td>'
+                        + '<td><small>' + fieldsText + '</small>' + (log.note ? '<div class="text-muted"><small>' + escapeHtml(log.note) + '</small></div>' : '') + '</td>'
+                        + '</tr>';
+                }).join('');
+                $('#riwayatMasterBarangBody').html(html);
+            }).fail(function() {
+                $('#riwayatMasterBarangBody').html('<tr><td colspan="7" class="text-center text-danger py-3">Gagal memuat log perubahan.</td></tr>');
+            });
+        }
+
+        $('#btnRiwayatMasterBarang').on('click', function() {
+            loadChangeLogs(0);
+        });
+
+        $('#btnRiwayatItemMasterBarang').on('click', function() {
+            if (currentId > 0) {
+                loadChangeLogs(currentId);
+            }
         });
 
         setFormReadOnlyState();

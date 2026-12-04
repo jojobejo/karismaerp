@@ -17,13 +17,45 @@ class M_Dashboard extends CI_Model
             'departemen' => $departemen,
             'lv' => $lv,
             'jobdesk' => $jobdesk,
+            'is_admin_dashboard' => (bool)$this->session->userdata('is_admin_dashboard'),
             'is_admin' => (bool)$this->session->userdata('is_admin_dashboard') || $username === 'admin' || $lv >= 99 || in_array($jobdesk, array('ADMIN', 'SUPER ADMIN', 'SUPERADMIN', 'ADMINICS'), true),
         );
     }
 
     /**
-     * Cek apakah user yang sedang login diizinkan mengakses Modul Pricelist Barang Terpadu
-     * (default hanya strict admin, atau jika allow_access = 1 pada tb_pricelist_view_config).
+     * Memastikan helper klasifikasi peran tersedia sebelum pemeriksaan akses card.
+     */
+    private function ensure_role_access_helper()
+    {
+        if (!function_exists('stock_buffer_can_access')) {
+            $this->load->helper('stock_buffer_auth');
+        }
+    }
+
+    /**
+     * Cek apakah user yang sedang login diizinkan mengakses Modul & Card Buffer Stock
+     * (khusus Purchasing, Sales, dan Admin).
+     */
+    public function has_buffer_stock_access($context = null)
+    {
+        if (!is_array($context)) {
+            $context = $this->current_user_context();
+        }
+        if ($this->is_strict_admin($context)) {
+            return true;
+        }
+        $this->ensure_role_access_helper();
+
+        return stock_buffer_can_access($context);
+    }
+
+    /**
+     * Cek apakah user yang sedang login diizinkan mengakses Modul Pricelist Barang Terpadu.
+     * Prioritas evaluasi:
+     * 1. Strict Admin -> selalu diizinkan
+     * 2. Konfigurasi eksplisit USER / ROLE di tb_pricelist_view_config
+     * 3. Akses default peran Sales, Keuangan, dan Admin
+     * 4. Fallback GLOBAL:DEFAULT pada tb_pricelist_view_config
      */
     public function has_pricelist_access($context = null)
     {
@@ -33,36 +65,48 @@ class M_Dashboard extends CI_Model
         if ($this->is_strict_admin($context)) {
             return true;
         }
-        if (!isset($this->db) || !$this->db->table_exists('tb_pricelist_view_config')) {
-            return false;
+
+        $this->ensure_role_access_helper();
+        $hasConfigTable = isset($this->db) && $this->db->table_exists('tb_pricelist_view_config');
+
+        if ($hasConfigTable) {
+            $username = strtolower(trim((string)($context['username'] ?? '')));
+            $userId = (string)($context['id'] ?? '');
+            $jobdesk = strtoupper(trim((string)($context['jobdesk'] ?? '')));
+
+            $row = null;
+            if ($username !== '') {
+                $row = $this->db->where('target_type', 'USER')
+                    ->where_in('target_value', array_filter([$username, $userId]))
+                    ->get('tb_pricelist_view_config')
+                    ->row_array();
+            }
+            if (!$row && $jobdesk !== '') {
+                $row = $this->db->where('target_type', 'ROLE')
+                    ->where('UPPER(target_value)', $jobdesk)
+                    ->get('tb_pricelist_view_config')
+                    ->row_array();
+            }
+            if ($row) {
+                return (int)($row['allow_access'] ?? 0) === 1;
+            }
         }
 
-        $username = strtolower(trim((string)($context['username'] ?? '')));
-        $userId = (string)($context['id'] ?? '');
-        $jobdesk = strtoupper(trim((string)($context['jobdesk'] ?? '')));
+        if (pricelist_has_default_role_access($context)) {
+            return true;
+        }
 
-        $row = null;
-        if ($username !== '') {
-            $row = $this->db->where('target_type', 'USER')
-                ->where_in('target_value', array_filter([$username, $userId]))
-                ->get('tb_pricelist_view_config')
-                ->row_array();
-        }
-        if (!$row && $jobdesk !== '') {
-            $row = $this->db->where('target_type', 'ROLE')
-                ->where('UPPER(target_value)', $jobdesk)
-                ->get('tb_pricelist_view_config')
-                ->row_array();
-        }
-        if (!$row) {
-            $row = $this->db->where('target_type', 'GLOBAL')
+        if ($hasConfigTable) {
+            $globalRow = $this->db->where('target_type', 'GLOBAL')
                 ->where('target_value', 'DEFAULT')
                 ->get('tb_pricelist_view_config')
                 ->row_array();
+            return !empty($globalRow) && (int)($globalRow['allow_access'] ?? 0) === 1;
         }
 
-        return !empty($row) && (int)($row['allow_access'] ?? 0) === 1;
+        return false;
     }
+
     public function is_strict_admin($context = null)
     {
         if (!is_array($context)) {
@@ -72,7 +116,8 @@ class M_Dashboard extends CI_Model
         $jobdesk = strtoupper(trim((string)($context['jobdesk'] ?? '')));
         $username = strtolower(trim((string)($context['username'] ?? '')));
 
-        return (bool)$this->session->userdata('is_admin_dashboard')
+        return !empty($context['is_admin_dashboard'])
+            || (bool)(isset($this->session) ? $this->session->userdata('is_admin_dashboard') : false)
             || $username === 'admin'
             || $lv >= 99
             || in_array($jobdesk, array('ADMIN', 'SUPER ADMIN', 'SUPERADMIN'), true);
@@ -102,6 +147,7 @@ class M_Dashboard extends CI_Model
                     $this->menu('Penyesuaian Barang', 'persediaan/penyesuaian_barang', 'fas fa-sliders-h', 'teal', 'Kelola penyesuaian persediaan barang gudang (penambahan/pengurangan stok).', 'penyesuaian_barang'),
                     $this->menu('Daily Stock Lot', 'daily_stock_lot', 'fas fa-layer-group', 'teal', 'Buka stok harian berbasis lot untuk rekonsiliasi persediaan.', 'daily_stock_lot'),
                     $this->menu('Master Barang', 'master_barang', 'fas fa-boxes', 'slate', 'Kelola master barang yang dipakai modul keuangan dan stok.', 'master_barang'),
+                    $this->menu('Master Supplier', 'master_supplier', 'fas fa-truck', 'teal', 'Kelola master data supplier (tbpo_suplier) dan riwayat perubahannya.', 'master_supplier'),
                     $this->menu('Jurnal', 'jurnal', 'fas fa-book-open', 'purple', 'Kelola chart of accounts dan akun jurnal general ledger.', 'jurnal'),
                     $this->menu('Transaksi Jurnal Umum', 'buku_besar/jurnal_umum', 'fas fa-book-open', 'lime', 'Kelola dan rekam transaksi jurnal umum.', 'jurnal_umum'),
                     $this->menu('Buku Besar', 'keuangan/buku_besar', 'fas fa-book', 'blue', 'Buka laporan buku besar / general ledger per akun.', 'buku_besar'),
@@ -122,6 +168,7 @@ class M_Dashboard extends CI_Model
                     $this->menu('Katalog Sales', 'kiu_katalog', 'fas fa-store', 'green', 'Buka katalog penjualan untuk tim sales.', 'katalog_sales'),
                     $this->menu('Sales Report', 'sales_report', 'fas fa-chart-bar', 'purple', 'Pantau laporan sales counter dan aktivitas penjualan.', 'sales_report'),
                     $this->menu('Stock Gudang', 'stock', 'fas fa-box-open', 'teal', 'Cek stock gudang yang dipakai kanal sales.', 'stok_online'),
+                    $this->menu('Buffer Stock', 'stock/buffer', 'fas fa-cubes', 'orange', 'Pantau status buffer stock, minimum stok, defisit, dan rekomendasi reorder barang.', 'buffer_stock'),
                     $this->menu('Pengajuan OD', 'sales/C_PengajuanOD', 'fas fa-calendar-alt', 'red', 'Kelola pengajuan overdue (OD) untuk tempo faktur.', 'pengajuan_od'),
                     $this->menu('Pricelist Barang', 'pricelist', 'fas fa-tags', 'blue', 'Modul Pricelist Barang Terpadu (Utama, Mulsa, Produk ABC, & HPP LPB).', 'pricelist_barang'),
                     $this->menu('Pengajuan Plafon', 'dashboard/plafon_sso', 'fas fa-credit-card', 'blue', 'Buka halaman pengajuan plafon customer.', 'pengajuan_plafon'),
@@ -165,7 +212,8 @@ class M_Dashboard extends CI_Model
                     $this->menu('Export Data Expired Date', 'export-stock', 'fas fa-file-export', 'cyan', 'Unduh data expired date untuk kebutuhan pelaporan dan audit.', 'export_expired'),
                     $this->menu('Stockopname', 'admin/stockopname', 'fas fa-tasks', 'blue', 'Buka dashboard admin stockopname dan monitoring stok fisik.', 'stockopname'),
                     $this->menu('Retur Penjualan', $retur_pj_route, 'fas fa-undo-alt', 'orange', 'Kelola data dan input transaksi retur penjualan.', 'retur_penjualan'),
-                    $this->menu('Realisasi Paket Bundling', 'logistik/bundling', 'fas fa-boxes', 'blue', 'Monitoring request, mutasi bahan, dan perakitan (assembly) paket bundling.', 'realisasi_bundling')
+                    $this->menu('Realisasi Paket Bundling', 'logistik/bundling', 'fas fa-boxes', 'blue', 'Monitoring request, mutasi bahan, dan perakitan (assembly) paket bundling.', 'realisasi_bundling'),
+                    $this->menu('ICS Daily Control', 'ics/dailycontrol', 'fas fa-clipboard-check', 'teal', 'Kontrol & pengecekan fisik transaksi barang harian (Masuk, Keluar, Retur, Mutasi) per gudang.', 'ics_daily_control')
                 ),
             ),
             'purchasing' => array(
@@ -182,7 +230,9 @@ class M_Dashboard extends CI_Model
                     $this->menu('Laporan LPB', 'ics/lpb_report', 'fas fa-chart-bar', 'cyan', 'Pantau LPB manual Purchasing dan LPB hasil input Logistik.', 'laporan_lpb'),
                     $this->menu('Retur Pembelian', $retur_pb_route, 'fas fa-undo-alt', 'orange', 'Akses retur pembelian dari LPB final dan monitoring retur.', 'retur_pembelian'),
                     $this->menu('Pending PO', 'pendingpo', 'fas fa-hourglass-half', 'orange', 'Pantau PO yang masih membutuhkan tindak lanjut.', 'pending_po'),
+                    $this->menu('Buffer Stock', 'stock/buffer', 'fas fa-cubes', 'orange', 'Pantau status buffer stock, minimum stok, defisit, dan rekomendasi reorder barang.', 'buffer_stock'),
                     $this->menu('Master Barang', 'master_barang', 'fas fa-box', 'slate', 'Buka master barang untuk referensi pembelian.', 'master_barang'),
+                    $this->menu('Master Supplier', 'master_supplier', 'fas fa-truck', 'teal', 'Kelola master data supplier (tbpo_suplier) untuk pembelian.', 'master_supplier'),
                 ),
             ),
             'it' => array(
@@ -314,8 +364,26 @@ class M_Dashboard extends CI_Model
                 }
             }
 
+            if ($secKey === 'keuangan_sales' && !isset($configuredKeys['buffer_stock']) && isset($sectionMenuMap[$secKey]['buffer_stock'])) {
+                $newMenus[] = $sectionMenuMap[$secKey]['buffer_stock'];
+            }
+            if ($secKey === 'keuangan_sales' && !isset($configuredKeys['pricelist_barang']) && isset($sectionMenuMap[$secKey]['pricelist_barang'])) {
+                $newMenus[] = $sectionMenuMap[$secKey]['pricelist_barang'];
+            }
             if ($secKey === 'keuangan_sales' && !isset($configuredKeys['pengajuan_plafon']) && isset($sectionMenuMap[$secKey]['pengajuan_plafon'])) {
                 $newMenus[] = $sectionMenuMap[$secKey]['pengajuan_plafon'];
+            }
+            if ($secKey === 'keuangan_sales' && !isset($configuredKeys['master_supplier']) && isset($sectionMenuMap[$secKey]['master_supplier'])) {
+                $newMenus[] = $sectionMenuMap[$secKey]['master_supplier'];
+            }
+            if ($secKey === 'purchasing' && !isset($configuredKeys['buffer_stock']) && isset($sectionMenuMap[$secKey]['buffer_stock'])) {
+                $newMenus[] = $sectionMenuMap[$secKey]['buffer_stock'];
+            }
+            if ($secKey === 'purchasing' && !isset($configuredKeys['master_supplier']) && isset($sectionMenuMap[$secKey]['master_supplier'])) {
+                $newMenus[] = $sectionMenuMap[$secKey]['master_supplier'];
+            }
+            if ($secKey === 'logistik' && !isset($configuredKeys['ics_daily_control']) && isset($sectionMenuMap[$secKey]['ics_daily_control'])) {
+                $newMenus[] = $sectionMenuMap[$secKey]['ics_daily_control'];
             }
 
             $sections[$secKey]['menus'] = $newMenus;
@@ -432,9 +500,13 @@ class M_Dashboard extends CI_Model
 
             // Purchasing
             'ADMINPURCHASING' => 'purchasing',
+            'ADMIN_PURCHASING' => 'purchasing',
             'ADMIN PURCHASING' => 'purchasing',
+            'MT ADMIN PURCHASING' => 'purchasing',
             'MT KADEP PURCHASING' => 'purchasing',
             'ADMIN PO' => 'purchasing',
+            'ADMIN PO KOMERSIL' => 'purchasing',
+            'MT ADMIN PO NON KOMERSIL' => 'purchasing',
             'PURCHASING' => 'purchasing',
 
             // IT
@@ -597,6 +669,11 @@ class M_Dashboard extends CI_Model
                 'title' => 'Master Barang',
                 'uri_prefixes' => array('master_barang', 'purchase/listbarang'),
                 'controller_prefixes' => array('keuangan/c_keuangan/master_barang'),
+            ),
+            'master_supplier' => array(
+                'title' => 'Master Supplier',
+                'uri_prefixes' => array('master_supplier'),
+                'controller_prefixes' => array('master/c_mastersupplier/'),
             ),
             'pricelist_barang' => array(
                 'title' => 'Pricelist Barang',
@@ -790,6 +867,11 @@ class M_Dashboard extends CI_Model
                 'uri_prefixes' => array('ics/ics_diffrent', 'ics/diffrent'),
                 'controller_prefixes' => array('logistik/c_ics/ics_diffrent'),
             ),
+            'ics_daily_control' => array(
+                'title' => 'ICS Daily Control',
+                'uri_prefixes' => array('ics/dailycontrol'),
+                'controller_prefixes' => array('logistik/c_icsdailycontrol'),
+            ),
             'list_faktur_status' => array(
                 'title' => 'List Faktur Terkirim / Belum',
                 'uri_prefixes' => array('logistik/distibusi/list_faktur_status', 'logistik/distibusi/ajax_list_faktur_status'),
@@ -834,6 +916,11 @@ class M_Dashboard extends CI_Model
                 'uri_prefixes' => array('ics/lpb_manual_log'),
                 'controller_prefixes' => array('logistik/c_ics/lpb_manual_log'),
             ),
+            'api_docs' => array(
+                'title' => 'API & Dokumentasi',
+                'uri_prefixes' => array('api_docs', 'api/docs'),
+                'controller_prefixes' => array('api/c_apidocs/'),
+            ),
 
             // Sales
             'admin_sc' => array(
@@ -870,6 +957,11 @@ class M_Dashboard extends CI_Model
                 'title' => 'Stock Gudang',
                 'uri_prefixes' => array('stock'),
                 'controller_prefixes' => array('stock/c_stock/'),
+            ),
+            'buffer_stock' => array(
+                'title' => 'Buffer Stock',
+                'uri_prefixes' => array('stock/buffer'),
+                'controller_prefixes' => array('stock/c_stock/buffer', 'stock/c_stock/buffer_'),
             ),
             'pengajuan_od' => array(
                 'title' => 'Pengajuan OD',
@@ -967,7 +1059,8 @@ class M_Dashboard extends CI_Model
 
         // Ambil pengaturan akses dashboard per user jika bukan Admin
         $isAdmin = !empty($context['is_admin']);
-        $userRules = !$isAdmin ? $this->get_user_dashboard_rules($context['id'] ?? 0) : array();
+        $isStrictAdmin = $this->is_strict_admin($context);
+        $userRules = !$isStrictAdmin ? $this->get_user_dashboard_rules($context['id'] ?? 0) : array();
 
         foreach ($sections as $key => $section) {
             if (empty($section['menus']) || !is_array($section['menus'])) {
@@ -979,10 +1072,34 @@ class M_Dashboard extends CI_Model
                 $route = (string)($menu['route'] ?? '');
                 $menuKey = (string)($menu['menu_key'] ?? '');
 
-                // Proteksi khusus Modul Pricelist Barang Terpadu (default hanya strict admin kecuali diizinkan di tb_pricelist_view_config)
-                if ($menuKey === 'pricelist_barang' || $route === 'pricelist') {
-                    if ($this->has_pricelist_access($context)) {
+                // Proteksi khusus Modul API & Dokumentasi (hanya Strict Admin)
+                if ($menuKey === 'api_docs' || $route === 'api_docs' || $route === 'api/docs') {
+                    if ($isStrictAdmin) {
                         $menu['is_locked'] = false;
+                        $filteredMenus[] = $menu;
+                    }
+                    continue;
+                }
+
+                // Proteksi khusus Modul Pricelist Barang Terpadu (Sales, Keuangan, dan Admin)
+                if ($menuKey === 'pricelist_barang' || $route === 'pricelist') {
+                    if ($isStrictAdmin) {
+                        $menu['is_locked'] = false;
+                        $filteredMenus[] = $menu;
+                    } elseif ($this->has_pricelist_access($context)) {
+                        $menu['is_locked'] = ($menuKey !== '' && array_key_exists($menuKey, $userRules) && (int)$userRules[$menuKey] === 0);
+                        $filteredMenus[] = $menu;
+                    }
+                    continue;
+                }
+
+                // Proteksi khusus Modul Buffer Stock (Purchasing, Sales, dan Admin)
+                if ($menuKey === 'buffer_stock' || $route === 'stock/buffer') {
+                    if ($isStrictAdmin) {
+                        $menu['is_locked'] = false;
+                        $filteredMenus[] = $menu;
+                    } elseif ($this->has_buffer_stock_access($context)) {
+                        $menu['is_locked'] = ($menuKey !== '' && array_key_exists($menuKey, $userRules) && (int)$userRules[$menuKey] === 0);
                         $filteredMenus[] = $menu;
                     }
                     continue;
@@ -1144,8 +1261,10 @@ class M_Dashboard extends CI_Model
         $adminMenus = array(
             $this->menu('Semua Transaksi', 'admin/transaksi', 'fas fa-exchange-alt', 'teal', 'Kelola, audit, unpost, edit, dan sinkronisasi seluruh transaksi & jurnal akuntansi.', 'faktur_penjualan'),
             $this->menu('User Management', 'master/user-management', 'fas fa-users-cog', 'dark', 'Kelola akun, akses level & matrix permission, status user, reset password, akses menu dashboard, fasilitas per user, dan menu departemen.', 'user_management'),
+            $this->menu('Master Supplier', 'master_supplier', 'fas fa-truck', 'teal', 'Kelola master data supplier (tbpo_suplier) dan riwayat perubahannya.', 'master_supplier'),
         );
         if ($this->is_strict_admin()) {
+            $adminMenus[] = $this->menu('API & Dokumentasi', 'api_docs', 'fas fa-code', 'purple', 'Portal REST API Master Barang & Supplier, uji coba endpoint, audit log perubahan, dan manajemen API Key (Khusus Admin).', 'api_docs');
             $adminMenus[] = $this->menu('Pricelist Barang', 'pricelist', 'fas fa-tags', 'blue', 'Kelola pricelist barang terintegrasi Excel & Master Barang ERP, kalkulasi HPP/margin Grade A/B/C, dan rekonsiliasi data.', 'pricelist_barang');
         }
 

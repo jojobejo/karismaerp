@@ -3,8 +3,16 @@ $access = isset($master_barang_access) && is_array($master_barang_access) ? $mas
 $canFullEdit = !empty($access['can_full_edit']);
 $canInfoLainEdit = !empty($access['can_info_lain_edit']);
 $canPurchasingEdit = !empty($access['can_purchasing_edit']);
+$canLogistikEdit = !empty($access['can_logistik_edit']);
 $jobdesk = isset($access['jobdesk']) ? (string)$access['jobdesk'] : '';
 $isAdmkeu = (strtolower(trim((string)$this->session->userdata('username'))) === 'admkeu');
+$mbUsername = strtolower(trim((string)$this->session->userdata('username')));
+$mbJobdesk = strtoupper(trim((string)$jobdesk));
+$mbLv = (int)($access['lv'] ?? $this->session->userdata('lv'));
+$isStrictAdmin = (bool)$this->session->userdata('is_admin_dashboard')
+    || $mbUsername === 'admin'
+    || $mbLv >= 99
+    || in_array($mbJobdesk, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true);
 $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
 ?>
 <style>
@@ -522,6 +530,32 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
         color: #1e293b;
     }
 
+    .master-barang-page .checklist-option-card.is-checked-benih {
+        border-color: #059669;
+        background: #ecfdf5;
+        color: #065f46;
+    }
+
+    .master-barang-page .checklist-option-card.is-checked-obat-tanpa-lot {
+        border-color: #2563eb;
+        background: #eff6ff;
+        color: #1e40af;
+    }
+
+    .master-barang-page .checklist-option-card.is-checked-obat-dengan-lot {
+        border-color: #7c3aed;
+        background: #f5f3ff;
+        color: #5b21b6;
+    }
+
+    .master-barang-page .checklist-option-meta {
+        display: block;
+        font-size: 11px;
+        font-weight: 500;
+        color: #64748b;
+        margin-top: 2px;
+    }
+
     .master-barang-page .checklist-option-card input[type="checkbox"] {
         width: 17px;
         height: 17px;
@@ -582,6 +616,21 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                             </a>
                             <h1 class="page-title">Master Barang</h1>
                         </div>
+                        <?php if (!$isAdmkeu) : ?>
+                            <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+                                <button type="button" class="btn btn-outline-info btn-sm" id="btnRiwayatMasterBarang">
+                                    <i class="fas fa-history mr-1"></i> Riwayat Perubahan
+                                </button>
+                                <a href="<?= base_url('master_supplier') ?>" class="btn btn-outline-primary btn-sm">
+                                    <i class="fas fa-truck mr-1"></i> Master Supplier
+                                </a>
+                                <?php if ($isStrictAdmin) : ?>
+                                    <a href="<?= base_url('api_docs') ?>" class="btn btn-outline-dark btn-sm">
+                                        <i class="fas fa-code mr-1"></i> API &amp; Dokumentasi
+                                    </a>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
                     </div>
 
                     <div class="row">
@@ -678,6 +727,9 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                                         </li>
                                         <li class="nav-item">
                                             <a class="nav-link" id="tab-purchasing-link" data-toggle="tab" href="#tab-purchasing" role="tab">Informasi Purchasing</a>
+                                        </li>
+                                        <li class="nav-item">
+                                            <a class="nav-link" id="tab-logistik-link" data-toggle="tab" href="#tab-logistik" role="tab">Informasi Logistik</a>
                                         </li>
                                         <li class="nav-item">
                                             <a class="nav-link" id="tab-gambar-link" data-toggle="tab" href="#tab-gambar" role="tab">Gambar</a>
@@ -884,6 +936,48 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                                             <?php endif; ?>
                                         </div>
 
+                                        <div class="tab-pane fade" id="tab-logistik" role="tabpanel">
+                                            <input type="hidden" id="kategori_logistik" name="kategori_logistik" value="">
+
+                                            <div class="purchasing-section-card">
+                                                <div class="purchasing-section-title">
+                                                    <i class="fas fa-truck-loading text-teal"></i> Kategori Logistik (ICS Daily Control)
+                                                </div>
+                                                <div class="purchasing-section-subtitle">
+                                                    Pilih kategori perlakuan stok barang untuk aturan perhitungan Qty dan filter sajian data pada modul <strong>ICS Daily Control</strong> (pilih salah satu):
+                                                </div>
+                                                <div class="checklist-btn-group">
+                                                    <label class="checklist-option-card" id="card_katlog_benih" for="chk_katlog_benih">
+                                                        <input type="checkbox" class="kategori-logistik-check" id="chk_katlog_benih" value="BENIH">
+                                                        <span>
+                                                            <i class="fas fa-seedling text-success mr-1"></i> Benih
+                                                            <small class="checklist-option-meta">Qty dijumlahkan per Expired Date &amp; No. Lot</small>
+                                                        </span>
+                                                    </label>
+                                                    <label class="checklist-option-card" id="card_katlog_obat_tanpa_lot" for="chk_katlog_obat_tanpa_lot">
+                                                        <input type="checkbox" class="kategori-logistik-check" id="chk_katlog_obat_tanpa_lot" value="OBAT_TANPA_LOT">
+                                                        <span>
+                                                            <i class="fas fa-flask text-primary mr-1"></i> Obat Tanpa Lot
+                                                            <small class="checklist-option-meta">Qty dijumlahkan per Expired Date sama (abaikan Lot berbeda)</small>
+                                                        </span>
+                                                    </label>
+                                                    <label class="checklist-option-card" id="card_katlog_obat_dengan_lot" for="chk_katlog_obat_dengan_lot">
+                                                        <input type="checkbox" class="kategori-logistik-check" id="chk_katlog_obat_dengan_lot" value="OBAT_DENGAN_LOT">
+                                                        <span>
+                                                            <i class="fas fa-vials text-purple mr-1" style="color:#7c3aed;"></i> Obat Dengan Lot
+                                                            <small class="checklist-option-meta">Qty dijumlahkan per Expired Date &amp; No. Lot</small>
+                                                        </span>
+                                                    </label>
+                                                </div>
+                                            </div>
+
+                                            <?php if (!$canLogistikEdit) : ?>
+                                                <div class="readonly-note mt-3">
+                                                    <i class="fas fa-lock mr-1"></i> Tab <strong>Informasi Logistik</strong> hanya dapat diubah oleh role <strong>Logistik</strong> dan <strong>Admin</strong>.
+                                                </div>
+                                            <?php endif; ?>
+                                        </div>
+
                                         <div class="tab-pane fade" id="tab-gambar" role="tabpanel">
                                             <div class="gambar-preview">
                                                 <img src="<?= base_url('assets/images/Karisma.png') ?>" alt="Preview Barang">
@@ -896,10 +990,13 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                                             <?php if ($canFullEdit) : ?>
                                                 <button type="button" class="btn btn-master-secondary" id="btnBaruMasterBarang">Baru</button>
                                             <?php endif; ?>
+                                            <button type="button" class="btn btn-outline-info btn-sm ml-1" id="btnRiwayatItemMasterBarang" style="display:none;">
+                                                <i class="fas fa-history mr-1"></i> Riwayat Barang Ini
+                                            </button>
                                         </div>
                                         <div class="action-right">
                                             <button type="button" class="btn btn-secondary mr-2" id="btnBatalMasterBarang">Batal</button>
-                                            <?php if ($canInfoLainEdit) : ?>
+                                            <?php if ($canInfoLainEdit || $canLogistikEdit) : ?>
                                                 <button type="submit" class="btn btn-master-primary" id="btnSimpanMasterBarang">Rekam</button>
                                             <?php endif; ?>
                                         </div>
@@ -910,6 +1007,50 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                     </div>
                 </div>
             </section>
+        </div>
+
+        <!-- Modal Riwayat Perubahan Master Barang -->
+        <div class="modal fade" id="modalRiwayatMasterBarang" tabindex="-1" role="dialog" aria-hidden="true">
+            <div class="modal-dialog modal-xl" role="document">
+                <div class="modal-content">
+                    <div class="modal-header bg-info text-white">
+                        <h5 class="modal-title" id="modalRiwayatMasterBarangTitle">
+                            <i class="fas fa-history mr-1"></i> Riwayat Perubahan Master Barang
+                        </h5>
+                        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap" style="gap:8px;">
+                            <small class="text-muted" id="riwayatMasterBarangSubtitle">Menampilkan log perubahan terbaru (Web ERP &amp; REST API)</small>
+                            <?php if ($isStrictAdmin) : ?>
+                                <a href="<?= base_url('api_docs#tab-logs') ?>" class="btn btn-xs btn-outline-dark">
+                                    <i class="fas fa-external-link-alt mr-1"></i> Buka Log Lengkap di Dokumentasi API
+                                </a>
+                            <?php endif; ?>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered table-hover mb-0">
+                                <thead class="thead-light">
+                                    <tr>
+                                        <th style="width:145px;">Waktu</th>
+                                        <th style="width:90px;">Aksi</th>
+                                        <th style="width:75px;">Sumber</th>
+                                        <th style="width:130px;">Kode</th>
+                                        <th>Nama Barang</th>
+                                        <th style="width:190px;">Dilakukan Oleh</th>
+                                        <th>Kolom Diubah / Catatan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="riwayatMasterBarangBody">
+                                    <tr><td colspan="7" class="text-center text-muted py-3">Belum ada data log.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <footer class="main-footer">

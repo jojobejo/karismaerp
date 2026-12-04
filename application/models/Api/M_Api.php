@@ -373,8 +373,13 @@ class M_Api extends CI_Model
                 }
             }
             if ($this->db->where('kd_suplier', $header['kd_suplier'])->count_all_results('tbpo_suplier') === 0) {
+                $nextSupRow = $this->db->select('COALESCE(MAX(id_suplier), 0) + 1 AS next_id_suplier', false)
+                    ->get('tbpo_suplier')
+                    ->row_array();
+                $nextIdSuplier = (int) ($nextSupRow['next_id_suplier'] ?? 1);
                 if (!$this->db->insert('tbpo_suplier', [
-                    'kd_suplier' => $header['kd_suplier'],
+                    'id_suplier'   => $nextIdSuplier,
+                    'kd_suplier'   => $header['kd_suplier'],
                     'nama_suplier' => $group['supplier_name'],
                 ])) {
                     return ['status' => false, 'inserted' => $inserted];

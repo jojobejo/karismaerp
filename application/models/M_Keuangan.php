@@ -479,6 +479,7 @@ class M_Keuangan extends CI_Model
             " . $this->master_barang_text_select('kode_akun_retur_penjualan', '41034') . ",
             " . $this->master_barang_text_select('note_barang', '') . ",
             " . $this->master_barang_text_select('notepo', '') . ",
+            " . $this->master_barang_text_select('kategori_logistik', '') . ",
             " . ($this->master_suplier_table_exists() ? "COALESCE(s.nama_suplier, a.kd_suplier, '') AS nama_suplier" : "COALESCE(a.kd_suplier, '') AS nama_suplier") . "
         ", false);
         $this->db->from('tbpo_barang a');
@@ -581,6 +582,12 @@ class M_Keuangan extends CI_Model
                 if ($this->master_barang_field_exists($purchField) && isset($input[$purchField])) {
                     $data[$purchField] = $input[$purchField];
                 }
+            }
+        }
+
+        if (!empty($input['_include_logistik_fields'])) {
+            if ($this->master_barang_field_exists('kategori_logistik') && isset($input['kategori_logistik'])) {
+                $data['kategori_logistik'] = $input['kategori_logistik'];
             }
         }
 
@@ -689,6 +696,14 @@ class M_Keuangan extends CI_Model
         return $this->db->get()->row();
     }
 
+    /**
+     * Mengambil satu baris mentah dari tabel tbpo_barang sebagai array untuk snapshot audit log.
+     */
+    public function master_barang_raw_by_id($id)
+    {
+        return $this->db->where('id_barang', (int)$id)->get('tbpo_barang')->row_array();
+    }
+
     public function master_barang_by_kode($kodeBarang, $excludeId = 0)
     {
         $this->db->from('tbpo_barang');
@@ -703,6 +718,18 @@ class M_Keuangan extends CI_Model
     {
         $data = $this->build_master_barang_payload($input);
         return $this->db->insert('tbpo_barang', $data);
+    }
+
+    /**
+     * Menyimpan data master barang baru dan mengembalikan id_barang yang baru dibuat.
+     */
+    public function master_barang_store_with_id($input)
+    {
+        $data = $this->build_master_barang_payload($input);
+        if (!$this->db->insert('tbpo_barang', $data)) {
+            return 0;
+        }
+        return (int)$this->db->insert_id();
     }
 
     public function master_barang_update($id, $input)
@@ -721,6 +748,11 @@ class M_Keuangan extends CI_Model
             'isi'     => $input['isi'],
             'kemasan' => $input['kemasan'],
         ];
+
+        // Sertakan kolom Informasi Logistik bila user berhak mengubahnya (Logistik / Admin)
+        if (!empty($input['_include_logistik_fields']) && $this->master_barang_field_exists('kategori_logistik') && isset($input['kategori_logistik'])) {
+            $data['kategori_logistik'] = $input['kategori_logistik'];
+        }
 
         return $this->db->where('id_barang', (int)$id)->update('tbpo_barang', $data);
     }
