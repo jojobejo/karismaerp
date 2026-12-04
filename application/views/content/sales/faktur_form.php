@@ -134,11 +134,15 @@ $faktur_back_url = $is_admin_sc_context
                                         sort($tempo_options);
                                     }
                                     ?>
-                                    <select class="form-control" name="jtempo" id="jtempo" required>
+                                    <select class="form-control" name="jtempo" id="jtempo" required <?= !empty($is_test_market) ? 'disabled' : '' ?>>
                                         <?php foreach ($tempo_options as $opt_tempo): ?>
-                                            <option value="<?= $opt_tempo ?>" <?= $selected_tempo === $opt_tempo ? 'selected' : '' ?>><?= $opt_tempo ?> Hari</option>
+                                            <option value="<?= $opt_tempo ?>" <?= (!empty($is_test_market) ? $opt_tempo === 0 : $selected_tempo === $opt_tempo) ? 'selected' : '' ?>><?= $opt_tempo ?> Hari</option>
                                         <?php endforeach; ?>
                                     </select>
+                                    <?php if (!empty($is_test_market)): ?>
+                                        <input type="hidden" name="jtempo" value="0">
+                                        <small class="text-info"><i class="fas fa-info-circle mr-1"></i>Tempo barang Test Market otomatis 0 hari.</small>
+                                    <?php endif; ?>
                                 </div>
                                 <div class="form-group">
                                     <label>Tgl Jatuh Tempo <span class="text-danger">*</span></label>

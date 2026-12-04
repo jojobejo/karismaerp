@@ -1856,6 +1856,12 @@ class C_SalesOrder extends CI_Controller
 
         $post      = $this->input->post(null, true);
         $details   = $this->_parse_detail_post($post);
+        if (!empty($post['is_test_market'])) {
+            foreach ($details as &$detail) {
+                $detail['tempo_hari'] = 0;
+            }
+            unset($detail);
+        }
         $gudang_id = $this->_getGudangId($post);
 
         if (!$this->M_SalesOrder->is_gudang_sales_order_allowed($gudang_id)) {
@@ -2196,6 +2202,12 @@ class C_SalesOrder extends CI_Controller
 
         $post      = $this->input->post(null, true);
         $details   = $this->_parse_detail_post($post);
+        if (!empty($post['is_test_market'])) {
+            foreach ($details as &$detail) {
+                $detail['tempo_hari'] = 0;
+            }
+            unset($detail);
+        }
         $gudang_id = $this->_getGudangId($post);
 
         if (!$this->M_SalesOrder->is_gudang_sales_order_allowed($gudang_id)) {
@@ -2888,7 +2900,7 @@ class C_SalesOrder extends CI_Controller
         if (!in_array($cara_pembayaran, ['cash', 'transfer', 'tempo', 'bg'], true)) {
             $cara_pembayaran = 'cash';
         }
-        $jtempo = (int)($post['jtempo'] ?? 0);
+        $jtempo = $is_test_market ? 0 : (int)($post['jtempo'] ?? 0);
         if (!in_array($jtempo, [0, 30, 60, 90], true)) {
             $jtempo = 0;
         }
