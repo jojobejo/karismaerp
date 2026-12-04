@@ -28,6 +28,11 @@
           </div>
         </div>
       </form>
+      <div class="row mt-2">
+        <div class="col-sm">
+          <a href="<?= site_url('auth/sso') ?>" class="btn btn-outline-primary btn-block">Masuk dengan Portal KarismaERP</a>
+        </div>
+      </div>
       <?php if ($this->session->flashdata("gagal")) : ?>
         <div class="alert alert-danger alert-dismissible fade show mt-3" role="alert">
           <?php echo "<center>" . $this->session->flashdata("gagal") . "</center>" ?>
