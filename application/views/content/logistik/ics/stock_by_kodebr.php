@@ -24,7 +24,7 @@
                         <div class="card-body">
                             <div class="row">
                                 <div class="col-auto">
-                                    <a href="<?= base_url('ics/ics_diffrent') ?>" class="btn btn-md btn-primary w-100 mb-3"><i class="fas fa-arrow-left"></i></a>
+                                    <a href="<?= base_url('ics/master_barang') ?>" class="btn btn-md btn-primary w-100 mb-3"><i class="fas fa-arrow-left"></i></a>
                                 </div>
                                 <div class="col-auto">
                                     <button class="btn btn-md btn-success" data-toggle="modal" data-target="#modal_insert_new_exp">

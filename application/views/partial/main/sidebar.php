@@ -217,14 +217,7 @@
                 </p>
               </a>
             </li>
-            <li class="nav-item">
-              <a href="<?php echo base_url('keuangan') ?>" class="nav-link">
-                <i class="nav-icon fas fa-quran"></i>
-                <p>
-                  Daily Stock Product
-                </p>
-              </a>
-            </li>
+
             <li class="nav-item">
               <a href="<?php echo base_url('jurnal') ?>" class="nav-link">
                 <i class="nav-icon fas fa-book-open"></i>
@@ -443,14 +436,7 @@
                 </p>
               </a>
             </li>
-            <li class="nav-item">
-              <a href="<?php echo base_url('keuangan') ?>" class="nav-link">
-                <i class="nav-icon fas fa-book"></i>
-                <p>
-                  Daily Stock Product
-                </p>
-              </a>
-            </li>
+
             <li class="nav-item">
               <a href="<?php echo base_url('schedule_direktur') ?>" class="nav-link">
                 <i class="nav-icon fas fa-user-friends"></i>
@@ -852,12 +838,7 @@
                 <p>Sales Order Loby</p>
               </a>
             </li>
-            <li class="nav-item">
-              <a href="<?php echo base_url('sales_report') ?>" class="nav-link">
-                <i class="nav-icon fas fa-chart-bar"></i>
-                <p>Sales Report</p>
-              </a>
-            </li>
+
             <?php endif; ?>
             <li class="nav-item">
               <a href="<?php echo base_url('retur_penjualan') ?>" class="nav-link">

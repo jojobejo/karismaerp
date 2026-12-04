@@ -26,11 +26,6 @@
 
                     <div class="row mb-2">
                         <div class="col-auto">
-                            <a href="<?= base_url('ics/ics_diffrent') ?>" class="btn btn-md btn-primary mb-3">
-                                <i class="fas fa-arrow-left"></i>
-                            </a>
-                        </div>
-                        <div class="col-auto">
                             <a href="<?= base_url('po_selesai') ?>" class="btn btn-md btn-success mb-3">
                                 <i class="fas fa-check-double"></i> PO Selesai
                             </a>

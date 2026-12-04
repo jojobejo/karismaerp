@@ -160,24 +160,7 @@ $route['admin/stockopname/master_opname/print-qrcode/(:num)'] = 'admin/C_Stockop
 $route['penilaian_lingkungan']                      = 'hrd/C_Hrd/penilaian_lingkungan';
 
 //DAILY STOCK AHMAD & PENDINGPO
-$route['keuangan']                                  = 'keuangan/C_Keuangan';
-$route['pendingpo']                                 = 'keuangan/C_Keuangan/pendingpo';
-$route['insertmodule']                              = 'keuangan/C_Keuangan/insertmodule';
-$route['insermodule_lot']                           = 'keuangan/C_Keuangan/insermodule_lot';
-$route['insertmodule_pnd']                          = 'keuangan/C_Keuangan/insertmodule_pnd';
-$route['csv_import']                                = 'keuangan/C_Keuangan/import';
-$route['csv_import_lot']                            = 'keuangan/C_Keuangan/csv_import_lot';
-$route['daily_stock_lot']                           = 'keuangan/C_Keuangan/daily_stock_lot';
-$route['csv_import_po_pnd']                         = 'keuangan/C_Keuangan/csv_import_po_pnd';
-$route['get_data_a/(:any)']                         = 'keuangan/C_Keuangan/get_stock_a/$1';
-$route['detail_lot/(:any)']                         = 'keuangan/C_Keuangan/detail_lot/$1';
-$route['gudang/(:any)']                             = 'keuangan/C_Keuangan/gudang/$1';
-$route['get_data_global']                           = 'keuangan/C_Keuangan/get_data_global';
-$route['list_stock_minimum/(:any)']                 = 'keuangan/C_Keuangan/list_stock_minimum/$1';
-$route['truncateitm/(:any)/(:any)']                 = 'keuangan/C_Keuangan/trsuncateitm/$1/$2';
-$route['deletedata/(:any)']                         = 'keuangan/C_Keuangan/deletedata/$1';
 $route['pagination']                                = 'keuangan/C_Coba1';
-$route['gudang/(:any)/suplier/(:any)']              = 'keuangan/C_Keuangan/stock_suplier/$1/$2';
 
 // STOCK ONLINE GUDANG
 $route['stock']                                     = 'logistik/C_Logistik/stock_control';
@@ -247,36 +230,16 @@ $route['ics/save_mbarang']                          = 'logistik/C_Ics/add_master
 $route['ics/save_edit_mbarang']                     = 'logistik/C_Ics/edit_master_barang';
 $route['ics/get_detail_mbarang']                    = 'logistik/C_Ics/get_detail_mbarang';
 
-$route['ics/by_expdate']                            = 'logistik/C_Ics/ics_by_expdate';
-$route['ics/by_allbarang']                          = 'logistik/C_Ics/ics_by_allbarang';
 $route['ics/updateinline']                          = 'logistik/C_Ics/update_inline';
-$route['ics/icsdo']                                 = 'logistik/C_Ics/ics_do';
-$route['ics/icsdo/dohistori']                       = 'logistik/C_Ics/history_ics_do';
+$route['ics/sv_opname']                             = 'logistik/C_Ics/save_opname_ics';
 $route['ics/icspo']                                 = 'logistik/C_Ics/ics_po';
 $route['ics/data_lpb']                              = 'logistik/C_Ics/data_lpb';
-$route['ics/diffrent']                              = 'logistik/C_Ics/ics_diffrent';
-$route['ics/sv_opname']                             = 'logistik/C_Ics/save_opname_ics';
-$route['ics/get_detail_barang']                     = 'logistik/C_Ics/get_detail_barang';
-$route['ics/ics_stock_controller/(:any)']           = 'logistik/C_Ics/ics_stock_controller/$1';
-$route['ics/get_detail_by_exp_date']                = 'logistik/C_Ics/get_detail_by_exp_date';
 $route['ics/stock_by_kodebr/(:any)']                = 'logistik/C_Ics/stock_by_kodebr/$1';
 $route['ics/get_detail_by_exp']                     = 'logistik/C_Ics/get_detail_by_exp';
-$route['ics/by_allbarang_ics/(:any)']               = 'logistik/C_Ics/by_allbarang_ics/$1';
-$route['ics/detail_allbarang/(:any)']               = 'logistik/C_Ics/ics_detail_allbarang/$1';
-$route['ics/by_expdate_ics/(:any)']                 = 'logistik/C_Ics/by_expdate_ics/$1';
-$route['ics/ics_diffrent']                          = 'logistik/C_Ics/ics_diffrent';
 $route['ics/import_csv']                            = 'logistik/C_Ics/import_csv_po';
-$route['ics/sc_do_by_date_range']                   = 'logistik/C_Ics/sc_do_by_date_range';
 $route['ics/kalkulatorics']                         = 'logistik/C_Ics/kalkulator_operan';
 $route['ics/detail_barang/(:any)']                  = 'logistik/C_Ics/view_detail_master_barang/$1';
 
-$route['ics/gudang']                                = 'logistik/C_Ics/master_gudang';
-$route['ics/gudang_list']                           = 'logistik/C_Ics/gudang_list';
-$route['ics/gudang_save']                           = 'logistik/C_Ics/gudang_save';
-$route['ics/get_wilayah_by_gudang']                 = 'logistik/C_Ics/get_wilayah_by_gudang';
-$route['ics/update_gudang']                         = 'logistik/C_Ics/update_gudang';
-$route['ics/update_wilayah']                        = 'logistik/C_Ics/update_wilayah';
-$route['ics/detail_wilayah/(:any)']                 = 'logistik/C_Ics/detail_wilayah/$1';
 $route['data_lpb_zahir']                            = 'logistik/C_Ics/data_lpb_zahir';
 $route['ics/sync_po_pre_do']                        = 'logistik/C_Ics/sync_po_pre_do';
 $route['save_qty_diterima']                         = 'logistik/C_Ics/save_qty_diterima';
@@ -309,12 +272,6 @@ $route['ics/ajax_get_tmp_po_received_summary']      = 'logistik/C_Ics/ajax_get_t
 $route['ics/ajax_save_tmp_po_received']             = 'logistik/C_Ics/ajax_save_tmp_po_received';
 $route['ics/ajax_delete_tmp_po_received_row']       = 'logistik/C_Ics/ajax_delete_tmp_po_received_row';
 $route['ics/ajax_finalize_tmp_po_received']         = 'logistik/C_Ics/ajax_finalize_tmp_po_received';
-$route['ics/barangpic']                             = 'logistik/C_Ics/pic_barang';
-$route['ics/barangpic/(:any)']                      = 'logistik/C_Ics/pic_barang/$1';
-$route['ics/update_pic_lokasi']                     = 'logistik/C_Ics/update_pic_lokasi';
-$route['ics/barangpergudang']                       = 'logistik/C_Ics/barangpergudang';
-$route['ics/ajax_barang_pergudang']                 = 'logistik/C_Ics/ajax_barang_pergudang';
-$route['ics/api/stock_per_gudang']                  = 'logistik/C_Ics/api_stock_per_gudang';
 
 
 $route['api/v1/stock/(:any)']                       = 'logistik/C_Ics/api_stock/$1';
@@ -392,15 +349,12 @@ $route['logistik/distibusi']                        = 'logistik/C_Distribusi';
 $route['logistik/distibusi/get_ploting_rute']       = 'logistik/C_Distribusi/get_ploting_rute';
 $route['logistik/distibusi/driver_rute_matrix']     = 'logistik/C_Distribusi/driver_rute_matrix';
 $route['logistik/distibusi/driver_ready']           = 'logistik/C_Distribusi/driver_ready';
-$route['logistik/distibusi/list_faktur_status']     = 'logistik/C_Distribusi/list_faktur_status';
-$route['logistik/distibusi/ajax_list_faktur_status'] = 'logistik/C_Distribusi/ajax_list_faktur_status';
 $route['logistik/distibusi/list_total_kirim_do']    = 'logistik/C_Distribusi/list_total_kirim_do';
 $route['logistik/distibusi/ajax_total_kirim_do']    = 'logistik/C_Distribusi/ajax_total_kirim_do';
 $route['logistik/distibusi/export_total_kirim_do']    = 'logistik/C_Distribusi/export_total_kirim_do';
 $route['logistik/distibusi/driver_productif']       = 'logistik/C_Distribusi/driver_productif';
 $route['logistik/distibusi/ajax_driver_productif']  = 'logistik/C_Distribusi/ajax_driver_productif';
 $route['logistik/distibusi/export_driver_productif']  = 'logistik/C_Distribusi/export_driver_productif';
-$route['logistik/distibusi/list_do_status_2']       = 'logistik/C_Distribusi/list_do_status_2';
 $route['logistik/distibusi/ajax_detail_tonase_by_rute'] = 'logistik/C_Distribusi/ajax_detail_tonase_by_rute';
 $route['logistik/distibusi/ajax_dashboard_distribusi'] = 'logistik/C_Distribusi/ajax_dashboard_distribusi';
 
@@ -557,10 +511,8 @@ $route['user_report']                               = 'karyawan_report/C_Report'
 $route['pricelist_online']                          = 'keuangan/C_Keuangan/pricelist_online';
 
 // SALES TONASE KUBIKASI
-$route['sales_report']                              = 'sales/C_Sales/dashboard_sales';
 
 // EXPORT
-$route['export-stock']                              = 'logistik/C_ExportStock/export';
 
 // SALES KIU KATALOG
 $route['kiu_katalog']                               = 'sales/C_ExportStock/export';

@@ -104,50 +104,7 @@
     });
 </script>
 
-<script type="text/javascript">
-    var table;
-    var tablegl;
-    var tblelotxp;
 
-    var sup1;
-    var sup2;
-    var sup3;
-
-    $(document).ready(function() {
-
-        //datatables
-        table = $('#tb_qty').DataTable({
-            "processing": true,
-            "serverSide": true,
-            "order": [],
-            "ajax": {
-                "url": "<?= base_url('get_data_a/' . $gudangid)  ?>",
-                "type": "POST"
-            },
-            "columnDefs": [{
-                "targets": [0],
-                "orderable": false,
-            }, ],
-        });
-
-        tablegl = $('#tb_qty_global').DataTable({
-
-            "processing": true,
-            "serverSide": true,
-            "order": [],
-            "ajax": {
-                "url": "<?= base_url('get_data_global')  ?>",
-                "type": "POST"
-            },
-            "columnDefs": [{
-                "targets": [0],
-                "orderable": false,
-            }, ],
-        });
-
-
-    });
-</script>
 
 </body>
 

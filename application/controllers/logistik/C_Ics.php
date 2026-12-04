@@ -107,161 +107,6 @@ class C_Ics extends CI_Controller
         $this->load->view('partial/main/footer.php');
     }
 
-    public function ics_by_expdate()
-    {
-        $pic    = $this->session->userdata('tim');
-
-        if ($pic == '1') {
-            $rpic = "A";
-        } elseif ($pic == '2') {
-            $rpic = "B";
-        } elseif ($pic == '3') {
-            $rpic = "C";
-        } elseif ($pic == '4') {
-            $rpic = "D";
-        } elseif ($pic == '0') {
-            $rpic = "E";
-        }
-
-        $data['page_title']         = 'KARISMA - LOGISTIK';
-        $data['barang_ics']         = $this->M_Ics->list_barang_ics_expdate($rpic);
-
-        $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/logistik/ics/ics_by_expdate.php', $data);
-        $this->load->view('content/logistik/ics/ajaxics.php', $data);
-        $this->load->view('partial/main/footer.php');
-    }
-
-    public function ics_by_allbarang()
-    {
-
-        $pic    = $this->session->userdata('tim');
-
-        if ($pic == '1') {
-            $rpic = "A";
-        } elseif ($pic == '2') {
-            $rpic = "B";
-        } elseif ($pic == '3') {
-            $rpic = "C";
-        } elseif ($pic == '4') {
-            $rpic = "D";
-        } elseif ($pic == '0') {
-            $rpic = "E";
-        }
-
-        $data['page_title']         = 'KARISMA - ICS';
-        $data['barang_ics']         = $this->M_Ics->list_barang_ics_allbarang($rpic);
-
-        $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/logistik/ics/ics_by_allbarang.php', $data);
-        $this->load->view('content/logistik/ics/ajaxics.php', $data);
-        $this->load->view('partial/main/footer.php');
-    }
-
-    public function ics_diffrent()
-    {
-        $akses = $this->session->userdata('nama');
-
-        $data['page_title']         = 'KARISMA - ICS';
-
-        if ($akses == 'Admin ICS') {
-            $data['barang_ics_a']         = $this->M_Ics->list_barang_ics_diffrent_a();
-            $data['barang_ics_b']         = $this->M_Ics->list_barang_ics_diffrent_b();
-            $data['barang_ics_c']         = $this->M_Ics->list_barang_ics_diffrent_c();
-            $data['barang_ics_d']         = $this->M_Ics->list_barang_ics_diffrent_d();
-            $data['barang_ics_e']         = $this->M_Ics->list_barang_ics_diffrent_e();
-            $data['barang_ics_0']         = $this->M_Ics->list_barang_ics_diffrent_0();
-            $this->load->view('partial/main/header.php', $data);
-            $this->load->view('content/logistik/ics/ics_show_diff.php', $data);
-            $this->load->view('content/logistik/ics/ajaxics.php', $data);
-            $this->load->view('partial/main/footer.php');
-        } elseif ($akses == 'Admin ICS 1') {
-            $data['barang_ics_a']         = $this->M_Ics->list_barang_ics_diffrent_a();
-            $this->load->view('partial/main/header.php', $data);
-            $this->load->view('content/logistik/ics/ics_show_diff.php', $data);
-            $this->load->view('content/logistik/ics/ajaxics.php', $data);
-            $this->load->view('partial/main/footer.php');
-        } elseif ($akses == 'Admin ICS 2') {
-            $data['barang_ics_b']         = $this->M_Ics->list_barang_ics_diffrent_b();
-            $this->load->view('partial/main/header.php', $data);
-            $this->load->view('content/logistik/ics/ics_show_diff.php', $data);
-            $this->load->view('content/logistik/ics/ajaxics.php', $data);
-            $this->load->view('partial/main/footer.php');
-        } elseif ($akses == 'Admin ICS 3') {
-            $data['barang_ics_c']         = $this->M_Ics->list_barang_ics_diffrent_c();
-            $this->load->view('partial/main/header.php', $data);
-            $this->load->view('content/logistik/ics/ics_show_diff.php', $data);
-            $this->load->view('content/logistik/ics/ajaxics.php', $data);
-            $this->load->view('partial/main/footer.php');
-        } elseif ($akses == 'Admin ICS 4') {
-            $data['barang_ics_d']         = $this->M_Ics->list_barang_ics_diffrent_d();
-            $this->load->view('partial/main/header.php', $data);
-            $this->load->view('content/logistik/ics/ics_show_diff.php', $data);
-            $this->load->view('content/logistik/ics/ajaxics.php', $data);
-            $this->load->view('partial/main/footer.php');
-        } elseif ($akses == 'Admin ICS 5') {
-            $data['barang_ics_e']         = $this->M_Ics->list_barang_ics_diffrent_e();
-            $this->load->view('partial/main/header.php', $data);
-            $this->load->view('content/logistik/ics/ics_show_diff.php', $data);
-            $this->load->view('content/logistik/ics/ajaxics.php', $data);
-            $this->load->view('partial/main/footer.php');
-        } elseif ($akses == 'Admin ICS 6') {
-            $data['barang_ics_0']         = $this->M_Ics->list_barang_ics_diffrent_0();
-            $this->load->view('partial/main/header.php', $data);
-            $this->load->view('content/logistik/ics/ics_show_diff.php', $data);
-            $this->load->view('content/logistik/ics/ajaxics.php', $data);
-            $this->load->view('partial/main/footer.php');
-        }
-    }
-
-    public function by_allbarang_ics($pic)
-    {
-        $data['page_title']         = 'KARISMA - ICS';
-
-        if ($pic == '1') {
-            $rpic = "A";
-        } elseif ($pic == '2') {
-            $rpic = "B";
-        } elseif ($pic == '3') {
-            $rpic = "C";
-        } elseif ($pic == '4') {
-            $rpic = "D";
-        } elseif ($pic == '0') {
-            $rpic = "E";
-        }
-
-        $data['tim']                = $pic;
-        $data['barang_ics']         = $this->M_Ics->list_barang_ics_allbarang($rpic);
-
-        $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/logistik/ics/ics_by_allbarang.php', $data);
-        $this->load->view('partial/main/footer.php');
-    }
-
-    public function by_expdate_ics($pic)
-    {
-        $data['page_title']         = 'KARISMA - ICS';
-
-        if ($pic == '1') {
-            $rpic = "A";
-        } elseif ($pic == '2') {
-            $rpic = "B";
-        } elseif ($pic == '3') {
-            $rpic = "C";
-        } elseif ($pic == '4') {
-            $rpic = "D";
-        } elseif ($pic == '0') {
-            $rpic = "E";
-        }
-        $data['tim']                = $pic;
-        $data['barang_ics']         = $this->M_Ics->list_barang_ics_expdate($rpic);
-
-        $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/logistik/ics/ics_by_expdate.php', $data);
-        $this->load->view('content/logistik/ics/ajaxics.php', $data);
-        $this->load->view('partial/main/footer.php');
-    }
-
     public function stock_by_kodebr($kd)
     {
         $kdbarang = $this->M_Ics->getnmbarang($kd);
@@ -331,67 +176,6 @@ class C_Ics extends CI_Controller
         $this->load->view('content/logistik/ics/stock_by_kodebr.php', $data);
         $this->load->view('content/logistik/ics/ajaxics.php', $data);
         $this->load->view('partial/main/footer.php');
-    }
-
-    public function update_gudang()
-    {
-        if (!$this->input->is_ajax_request()) {
-            show_404();
-        }
-
-        $opname_id = $this->input->post('opname_id');
-        $id_gudang = $this->input->post('id_gudang');
-
-        if (empty($opname_id) || empty($id_gudang)) {
-            echo json_encode([
-                'status' => false,
-                'message' => 'Data tidak lengkap'
-            ]);
-            return;
-        }
-
-        $update = $this->M_Ics->updateGudangByOpname($opname_id, $id_gudang);
-
-        echo json_encode([
-            'status' => $update,
-            'message' => $update ? 'Gudang berhasil diperbarui' : 'Gagal update gudang'
-        ]);
-    }
-
-    public function update_wilayah()
-    {
-        if (!$this->input->is_ajax_request()) {
-            show_404();
-        }
-
-        $opname_id  = $this->input->post('opname_id');
-        $id_wilayah = $this->input->post('id_wilayah');
-
-        if (empty($opname_id) || empty($id_wilayah)) {
-            echo json_encode([
-                'status' => false,
-                'message' => 'Data tidak lengkap'
-            ]);
-            return;
-        }
-
-        $update = $this->M_Ics->updateWilayahByOpname($opname_id, $id_wilayah);
-
-        echo json_encode([
-            'status' => $update,
-            'message' => $update ? 'Wilayah berhasil diperbarui' : 'Gagal update wilayah'
-        ]);
-    }
-
-    public function get_wilayah_by_gudang()
-    {
-        $id_gudang = $this->input->post('id_gudang');
-        log_message('error', 'ID GUDANG: ' . $id_gudang);
-
-        $data = $this->M_Ics->getWilayahByGudang($id_gudang);
-        log_message('error', json_encode($data));
-
-        echo json_encode($data);
     }
 
     public function get_detail_by_exp()
@@ -480,14 +264,6 @@ class C_Ics extends CI_Controller
             'data_retur'  => $data_retur,
             'data_log' => $data_log
         ]);
-    }
-
-    public function get_detail_by_exp_date()
-    {
-        $exp_date = $this->input->post('exp_date');
-        $nama_barang = $this->input->post('nama_barang');
-        $data = $this->M_Ics->get_exp_detail($nama_barang, $exp_date);
-        echo json_encode($data);
     }
 
     public function master_barang()
@@ -628,21 +404,6 @@ class C_Ics extends CI_Controller
 
         $ok = $this->Stok_model->update_cell($id, $field, $value);
         echo json_encode(['success' => $ok]);
-    }
-
-    public function ics_do()
-    {
-        date_default_timezone_set('Asia/Jakarta');
-
-        $data['page_title']         = 'KARISMA - LOGISTIK';
-        $tgl                        = date('d/m/Y');
-        $data['tanggal_now']        = date('d/m/Y');
-        // $data['ics_do']             = $this->M_Ics->list_do_today($tgl);
-        $data['ics_do']             = $this->M_Ics->list_all_do();
-
-        $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/logistik/ics/icsdo.php', $data);
-        $this->load->view('partial/main/footer.php');
     }
 
     public function ics_po()
@@ -4256,81 +4017,6 @@ class C_Ics extends CI_Controller
         echo json_encode(['status' => 'success']);
     }
 
-    public function ics_stock_controller($idbarang)
-    {
-        $data['page_title']         = 'KARISMA - LOGISTIK';
-        $data['nmbarang']           = $this->M_Ics->get_br_name($idbarang);
-        $data_barang = $this->db
-            ->select('a.nama_barang, a.exp_date')
-            ->from('tb_saldo_awal a')
-            ->join('tb_mbarang b', 'b.nm_barang = a.nama_barang')
-            ->where('a.id', $idbarang)
-            ->get()
-            ->row();
-
-        if (!$data_barang) {
-            show_404();
-        }
-
-        $nama_barang = $data_barang->nama_barang;
-        $exp_date    = $data_barang->exp_date;
-
-        $query = $this->db->query("SELECT
-            a.id,
-            a.nama_barang,
-            a.exp_date as exp_date,
-            (b.p*b.l*b.t) AS dimensi,
-            SUM(a.qty) AS qty_awal,
-            COALESCE(pending.qty_pending, 0) AS DO,
-            COALESCE(purchase.qty_po, 0) AS PO,
-            COALESCE(opname.qty_opname, 0) AS ICS,
-            (SUM(a.qty) - COALESCE(pending.qty_pending, 0)) + COALESCE(purchase.qty_po, 0) AS qty_all,
-            COALESCE(opname.qty_opname, 0) - ((SUM(a.qty) - COALESCE(pending.qty_pending, 0)) + COALESCE(purchase.qty_po, 0)) AS selisih,
-            IF(((SUM(a.qty) - COALESCE(pending.qty_pending, 0)) + COALESCE(purchase.qty_po, 0)) = COALESCE(opname.qty_opname, 0), 1, 0) AS status
-            FROM tb_saldo_awal a
-            JOIN tb_mbarang b ON b.nm_barang = a.nama_barang
-            LEFT JOIN (
-                SELECT nama_barang, exp_date, SUM(qty) AS qty_pending
-                FROM tb_ics_do
-                GROUP BY nama_barang, exp_date
-            ) pending ON pending.nama_barang = a.nama_barang AND pending.exp_date = a.exp_date
-            LEFT JOIN (
-                SELECT nama_barang, exp_date, SUM(qty) AS qty_po
-                FROM tb_ics_po
-                GROUP BY nama_barang, exp_date
-            ) purchase ON purchase.nama_barang = a.nama_barang AND purchase.exp_date = a.exp_date
-            LEFT JOIN (
-                SELECT nama_barang, exp_date, SUM(qty) AS qty_opname
-                FROM tb_ics_opname
-                GROUP BY nama_barang, exp_date
-            ) opname ON opname.nama_barang = a.nama_barang AND opname.exp_date = a.exp_date
-            WHERE a.nama_barang = ? AND a.exp_date = ?
-            GROUP BY a.nama_barang, a.exp_date", array($nama_barang, $exp_date));
-
-        $data['detail_stok']        = $query->result();
-        $data['detail_allbarang']   = $this->M_Ics->ics_get_all_qty_barang($nama_barang);
-        $data['input_log']          = $this->M_Ics->ics_log_input($nama_barang, $exp_date);
-        $data['data_do']            = $this->M_Ics->get_do_by_expdate($nama_barang, $exp_date);
-        $data['data_po']            = $this->M_Ics->get_po_by_expdate($nama_barang, $exp_date);
-
-        $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/logistik/ics/ics_stock_controller.php', $data);
-        $this->load->view('partial/main/footer.php');
-        $this->load->view('content/logistik/ics/ajaxics.php', $data);
-    }
-
-    public function get_detail_barang()
-    {
-        $id = $this->input->post('id');
-        $this->db->select('i.id, i.nama_barang, i.exp_date, COALESCE(m.dimensi, 0) AS dimensi');
-        $this->db->from('tb_ics i');
-        $this->db->join('tb_mbarang m', 'm.nm_barang = i.nama_barang', 'left');
-        $this->db->where('i.id', $id);
-        $query = $this->db->get()->row();
-
-        echo json_encode($query);
-    }
-
     public function view_detail_master_barang($kd)
     {
         $data['page_title']         = 'KARISMA - LOGISTIK';
@@ -4340,42 +4026,6 @@ class C_Ics extends CI_Controller
         $this->load->view('content/logistik/ics/master_barang_detail.php', $data);
         $this->load->view('partial/main/footer.php');
         $this->load->view('content/logistik/ics/ajaxics.php', $data);
-    }
-
-    public function ics_detail_allbarang($nmbarang)
-    {
-        $data['ics_detail_all'] = $this->M_Ics->get_detail_ics_allbarang($nmbarang);
-
-        $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/logistik/ics/ics_detail_allbarang.php', $data);
-        $this->load->view('partial/main/footer.php');
-        $this->load->view('content/logistik/ics/ajaxics.php', $data);
-    }
-
-    public function simpan_input_opname()
-    {
-        $dimensi   = (int) $this->input->post('dimensi');
-        $qty_box   = (int) $this->input->post('qty_box');
-        $qty_pcs   = (int) $this->input->post('qty_pcs');
-        $qty_total = ($qty_box * $dimensi) + $qty_pcs;
-        $today = date('d/m/Y');
-
-        $data = [
-            'nama_barang' => $this->input->post('nama_barang'),
-            'exp_date'    => $this->input->post('exp_date'),
-            'qty'         => $qty_total,
-            'qty_box'     => $qty_box,
-            'qty_pcs'     => $qty_pcs,
-            'dimensi'     => $dimensi,
-            'input_at'    => $today,
-            'create_at'   => date('Y-m-d H:i:s')
-        ];
-
-        if ($this->db->insert('tb_ics_opname', $data)) {
-            echo json_encode(['status' => 'success']);
-        } else {
-            echo json_encode(['status' => 'error', 'message' => 'Insert gagal']);
-        }
     }
 
     public function save_opname_ics()
@@ -4486,7 +4136,7 @@ class C_Ics extends CI_Controller
                 $this->db->insert('tb_ics', $data);
                 $this->db->insert('tb_log_ics', $logics);
                 $this->session->set_flashdata('success', 'Data opname berhasil disimpan.');
-                redirect('ics/ics_stock_controller/' . $id);
+                redirect('ics');
                 break;
             case 'formbyexp':
                 $this->db->update('tb_ics', $data, ['id' => $id]);
@@ -4511,10 +4161,11 @@ class C_Ics extends CI_Controller
                 $this->db->insert('tb_ics', $data);
                 $this->db->insert('tb_log_ics', $logics);
                 $this->session->set_flashdata('success', 'Data opname berhasil disimpan.');
-                redirect('ics/ics_diffrent');
+                redirect('ics');
                 break;
         }
     }
+
 
     public function import_csv_po()
     {
@@ -4637,48 +4288,6 @@ class C_Ics extends CI_Controller
     }
 
 
-    public function history_ics_do()
-    {
-        $data['page_title'] = 'KARISMA - LOGISTIK';
-
-        $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/logistik/ics/do_histori.php', $data);
-        $this->load->view('partial/main/footer.php');
-    }
-
-    public function sc_do_by_date_range()
-    {
-        $this->load->helper('date');
-
-        $tgl1 = $this->input->post('tgl1');
-        $tgl2 = $this->input->post('tgl2');
-
-        $start_date = DateTime::createFromFormat('d/m/Y', $tgl1);
-        $end_date = DateTime::createFromFormat('d/m/Y', $tgl2);
-
-        if (!$start_date || !$end_date) {
-
-            $this->session->set_flashdata('error', 'Format tanggal salah');
-            redirect('ics/by_expdate');
-            return;
-        }
-
-        $start_date_str = $start_date->format('Y-m-d');
-        $end_date_str = $end_date->format('Y-m-d');
-
-        $this->db->where('tgl_transaksi >=', $start_date_str);
-        $this->db->where('tgl_transaksi <=', $end_date_str);
-        $query = $this->db->get('tb_ics_do');
-
-        $data['page_title'] = 'Hasil Pencarian DO by Tanggal';
-        $data['results'] = $query->result();
-        $data['tgl1'] = $tgl1;
-        $data['tgl2'] = $tgl2;
-
-        $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/logistik/ics/do_date_range_view.php', $data);
-        $this->load->view('partial/main/footer.php');
-    }
     public function kalkulator_operan()
     {
         $expression = $this->input->post('expression');
@@ -4909,89 +4518,6 @@ class C_Ics extends CI_Controller
             ->set_output(json_encode($json));
     }
 
-    public function pic_barang($pic = null)
-    {
-        date_default_timezone_set('Asia/Jakarta');
-
-        $data['page_title'] = 'KARISMA - LOGISTIK';
-
-        $lokasi = $pic;
-
-        $data['itemtotal']  = $this->M_Ics->total_barang_pic();
-        $data['piclist']    = $this->M_Ics->get_list_barang_pic($lokasi);
-        $data['lokasi']     = $lokasi;
-
-        $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/logistik/ics/pic_barang.php', $data);
-        $this->load->view('partial/main/footer.php');
-    }
-
-    public function update_pic_lokasi()
-    {
-        $id_list   = $this->input->post('list_id'); // comma separated id
-        $kd_barang = $this->input->post('kd_barang');
-        $exp_date  = $this->input->post('expdate');
-        $lokasi    = $this->input->post('lokasi');
-
-        if (!$id_list || !$kd_barang || !$exp_date) {
-            echo json_encode([
-                'status' => false,
-                'msg' => 'Data tidak lengkap'
-            ]);
-            return;
-        }
-
-        $ids = explode(',', $id_list);
-
-        $this->db->trans_begin();
-
-        $this->M_Ics->update_pic_saldo_awal($ids, $lokasi);
-        $this->M_Ics->update_pic_ics($kd_barang, $exp_date, $lokasi);
-
-        if ($this->db->trans_status() === FALSE) {
-            $this->db->trans_rollback();
-            echo json_encode([
-                'status' => false,
-                'msg' => 'Update gagal'
-            ]);
-        } else {
-            $this->db->trans_commit();
-            echo json_encode([
-                'status' => true,
-                'msg' => 'PIC berhasil diupdate'
-            ]);
-        }
-        redirect('ics/barangpic');
-    }
-
-
-    public function master_gudang()
-    {
-        date_default_timezone_set('Asia/Jakarta');
-
-        $data['page_title'] = 'KARISMA - LOGISTIK';
-
-        $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/logistik/ics/master_gudang.php', $data);
-        $this->load->view('partial/main/footer.php');
-    }
-
-    public function gudang_list()
-    {
-        $list = $this->M_Ics->getGudangServerSide();
-        echo json_encode($list);
-    }
-
-    public function gudang_save()
-    {
-        $data = [
-            'nama_gudang' => $this->input->post('nama_gudang'),
-            'tipe'        => $this->input->post('tipe'),
-        ];
-        $this->M_Ics->insertGudang($data);
-        echo json_encode(['status' => true]);
-    }
-
     public function wilayah_by_gudang($id_gudang)
     {
         $data = $this->M_Ics->getWilayahByGudang($id_gudang);
@@ -5002,67 +4528,6 @@ class C_Ics extends CI_Controller
     {
         $list = $this->M_Ics->getBarangByGudangWilayah();
         echo json_encode($list);
-    }
-
-    public function detail_wilayah($id_gudang)
-    {
-        if (!$id_gudang) show_404();
-
-        $data['page_title'] = 'KARISMA - LOGISTIK';
-
-        $data['gudang']  = $this->M_Ics->getGudangById($id_gudang);
-        $data['wilayah'] = $this->M_Ics->getWilayahByGudang($id_gudang);
-
-        $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/logistik/ics/detail_gudang.php', $data);
-        $this->load->view('partial/main/footer.php');
-    }
-
-    public function barangpergudang()
-    {
-        $induk = $this->M_Ics->get_gudang_induk();
-
-        $data['page_title'] = 'KARISMA - LOGISTIK';
-        $data['gudang'] = $this->M_Ics->get_gudang();
-        $data['id_gudang_induk'] = $induk ? $induk->id_gudang : null;
-
-        $this->load->view('partial/main/header', $data);
-        $this->load->view('content/logistik/ics/barang_pergudang', $data);
-        $this->load->view('partial/main/footer');
-    }
-
-    public function ajax_barang_pergudang()
-    {
-        $id_gudang = $this->input->post('id_gudang');
-
-        if (!$id_gudang || $id_gudang == 'undefined') {
-            $induk = $this->M_Ics->get_gudang_induk();
-            $id_gudang = $induk ? $induk->id_gudang : null;
-        }
-
-        $data = $this->M_Ics->barangper_gudang($id_gudang);
-        echo json_encode($data);
-    }
-
-    public function api_stock_per_gudang()
-    {
-        if ($this->input->method(TRUE) !== 'GET') {
-            return $this->output
-                ->set_status_header(405)
-                ->set_content_type('application/json')
-                ->set_output(json_encode([
-                    'status' => false,
-                    'message' => 'Method not allowed'
-                ]));
-        }
-        $gudang = $this->input->get('gudang', true);
-        $data = $this->M_Ics->get_stock_per_gudang_view($gudang);
-        return $this->output
-            ->set_content_type('application/json')
-            ->set_output(json_encode([
-                'status' => true,
-                'data' => $data
-            ]));
     }
 
     public function mutasi_barang()

@@ -139,13 +139,11 @@ class M_Dashboard extends CI_Model
                 'description' => 'Kontrol stok harian, keuangan operasional, penjualan, katalog, dan laporan sales.',
                 'menus' => array(
                     $this->menu('Kas Bon', 'C_Kasbon', 'fas fa-money-bill-wave', 'lime', 'Form pengajuan dan riwayat Kas Bon.', 'kas_bon'),
-                    $this->menu('Daily Stock', 'keuangan', 'fas fa-chart-line', 'blue', 'Pantau dashboard daily stock dan ringkasan data keuangan.', 'daily_stock'),
                     $this->menu('Jurnal Pembelian', 'keuangan/pembelian', 'fas fa-shopping-cart', 'orange', 'Akses modul jurnal pembelian dan monitoring PO keuangan.', 'jurnal_pembelian'),
                     $this->menu('Pembayaran Supplier', 'keuangan/pembayaran-supplier', 'fas fa-money-check-alt', 'green', 'Bayar hutang supplier dari LPB, retur, invoice, dan jurnal hutang.', 'pembayaran_supplier'),
                     $this->menu('Jurnal Penjualan', 'keuangan/penjualan', 'fas fa-handshake', 'green', 'Akses modul jurnal penjualan dan jurnal pembayaran.', 'jurnal_penjualan'),
                     $this->menu('Retur Pembelian', $retur_pb_route, 'fas fa-undo-alt', 'red', 'Akses retur pembelian untuk verifikasi dampak stok serta jurnal.', 'retur_pembelian'),
                     $this->menu('Penyesuaian Barang', 'persediaan/penyesuaian_barang', 'fas fa-sliders-h', 'teal', 'Kelola penyesuaian persediaan barang gudang (penambahan/pengurangan stok).', 'penyesuaian_barang'),
-                    $this->menu('Daily Stock Lot', 'daily_stock_lot', 'fas fa-layer-group', 'teal', 'Buka stok harian berbasis lot untuk rekonsiliasi persediaan.', 'daily_stock_lot'),
                     $this->menu('Master Barang', 'master_barang', 'fas fa-boxes', 'slate', 'Kelola master barang yang dipakai modul keuangan dan stok.', 'master_barang'),
                     $this->menu('Master Supplier', 'master_supplier', 'fas fa-truck', 'teal', 'Kelola master data supplier (tbpo_suplier) dan riwayat perubahannya.', 'master_supplier'),
                     $this->menu('Jurnal', 'jurnal', 'fas fa-book-open', 'purple', 'Kelola chart of accounts dan akun jurnal general ledger.', 'jurnal'),
@@ -166,7 +164,6 @@ class M_Dashboard extends CI_Model
                     $this->menu('Sales Order Loby', 'sales_order_loby', 'fas fa-store', 'orange', 'Penjualan langsung / walk-in cash customer di Loby.', 'sales_order_loby'),
                     $this->menu('Faktur Penjualan', 'admin/transaksi', 'fas fa-file-invoice-dollar', 'cyan', 'Kelola, audit, edit kuantitas & harga faktur penjualan serta sinkronisasi jurnal.', 'faktur_penjualan'),
                     $this->menu('Katalog Sales', 'kiu_katalog', 'fas fa-store', 'green', 'Buka katalog penjualan untuk tim sales.', 'katalog_sales'),
-                    $this->menu('Sales Report', 'sales_report', 'fas fa-chart-bar', 'purple', 'Pantau laporan sales counter dan aktivitas penjualan.', 'sales_report'),
                     $this->menu('Stock Gudang', 'stock', 'fas fa-box-open', 'teal', 'Cek stock gudang yang dipakai kanal sales.', 'stok_online'),
                     $this->menu('Buffer Stock', 'stock/buffer', 'fas fa-cubes', 'orange', 'Pantau status buffer stock, minimum stok, defisit, dan rekomendasi reorder barang.', 'buffer_stock'),
                     $this->menu('Pengajuan OD', 'sales/C_PengajuanOD', 'fas fa-calendar-alt', 'red', 'Kelola pengajuan overdue (OD) untuk tempo faktur.', 'pengajuan_od'),
@@ -194,22 +191,13 @@ class M_Dashboard extends CI_Model
                     $this->menu('Kas Bon', 'C_Kasbon', 'fas fa-money-bill-wave', 'lime', 'Form pengajuan dan riwayat Kas Bon.', 'kas_bon'),
                     $this->menu('Delivery Order', 'logistik', 'fas fa-truck', 'cyan', 'Kelola data Delivery Order, verifikasi SO loading, dan pengiriman barang.', 'delivery_order'),
                     $this->menu('Activity Warehouse', 'checker', 'fas fa-warehouse', 'orange', 'Akses aktivitas bongkar muat dan loading barang gudang / checker.', 'activity_warehouse'),
-                    $this->menu('Data All Barang', 'ics/by_allbarang', 'fas fa-boxes', 'blue', 'Pantau seluruh stok barang ICS lintas gudang dalam satu pintu data.', 'data_all_barang'),
-                    $this->menu('Data By Expired Date', 'ics/by_expdate', 'fas fa-calendar-alt', 'orange', 'Lihat barang berdasarkan tanggal expired untuk prioritas kontrol stok.', 'data_by_expired'),
-                    $this->menu('Data DO', 'ics/icsdo', 'fas fa-truck-loading', 'slate', 'Masuk ke data Delivery Order dan arus keluar barang.', 'data_do'),
-                    $this->menu('Master Gudang', 'ics/gudang', 'fas fa-warehouse', 'green', 'Kelola master gudang dan wilayah penyimpanan.', 'master_gudang'),
                     $this->menu('Data PO', 'ics/icspo', 'fas fa-file-invoice', 'red', 'Buka data Purchase Order untuk kontrol barang masuk.', 'data_po'),
                     $this->menu('Data LPB', 'ics/data_lpb', 'fas fa-clipboard-list', 'teal', 'Pantau progress penerimaan barang dari PO berdasarkan status belum, partial, dan done.', 'data_lpb'),
                     $this->menu('Input LPB Manual', 'ics/lpb_manual', 'fas fa-keyboard', 'green', 'Input penerimaan fisik LPB tanpa PO (draft, harga diisi oleh Purchasing).', 'input_lpb_manual'),
                     $this->menu('Laporan LPB', 'ics/lpb_report', 'fas fa-chart-bar', 'cyan', 'Pantau LPB manual dan LPB hasil input Logistik.', 'laporan_lpb'),
                     $this->menu('Retur Pembelian', $retur_pb_route, 'fas fa-undo-alt', 'orange', 'Buka dashboard retur pembelian berbasis stok gudang.', 'retur_pembelian'),
-                    $this->menu('Master Barang PIC', 'ics/barangpic', 'fas fa-user-check', 'lime', 'Atur daftar barang yang menjadi tanggung jawab PIC.', 'master_barang_pic'),
-                    $this->menu('Barang Per Gudang', 'ics/barangpergudang', 'fas fa-dolly-flatbed', 'purple', 'Cek komposisi barang pada setiap gudang.', 'barang_per_gudang'),
                     $this->menu('Mutasi Barang Gudang', 'ics/mutasi_barang', 'fas fa-exchange-alt', 'teal', 'Telusuri perpindahan barang antar gudang secara operasional.', 'mutasi_barang'),
                     $this->menu('Penyesuaian Barang', 'persediaan/penyesuaian_barang', 'fas fa-sliders-h', 'purple', 'Kelola penyesuaian persediaan barang gudang (penambahan/pengurangan stok).', 'penyesuaian_barang'),
-                    $this->menu('Show Diffrent', 'ics/ics_diffrent', 'fas fa-eye', 'dark', 'Bandingkan selisih data stok ICS untuk tindakan koreksi.', 'show_diffrent'),
-                    $this->menu('List Faktur Terkirim / Belum', 'logistik/distibusi/list_faktur_status', 'fas fa-file-signature', 'brown', 'Monitor status faktur distribusi yang sudah atau belum terkirim.', 'list_faktur_status'),
-                    $this->menu('Export Data Expired Date', 'export-stock', 'fas fa-file-export', 'cyan', 'Unduh data expired date untuk kebutuhan pelaporan dan audit.', 'export_expired'),
                     $this->menu('Stockopname', 'admin/stockopname', 'fas fa-tasks', 'blue', 'Buka dashboard admin stockopname dan monitoring stok fisik.', 'stockopname'),
                     $this->menu('Retur Penjualan', $retur_pj_route, 'fas fa-undo-alt', 'orange', 'Kelola data dan input transaksi retur penjualan.', 'retur_penjualan'),
                     $this->menu('Realisasi Paket Bundling', 'logistik/bundling', 'fas fa-boxes', 'blue', 'Monitoring request, mutasi bahan, dan perakitan (assembly) paket bundling.', 'realisasi_bundling'),
@@ -229,8 +217,6 @@ class M_Dashboard extends CI_Model
                     $this->menu('Input LPB Manual', 'ics/lpb_manual', 'fas fa-keyboard', 'green', 'Input LPB tanpa data PO dengan lot dan expired manual.', 'input_lpb_manual'),
                     $this->menu('Laporan LPB', 'ics/lpb_report', 'fas fa-chart-bar', 'cyan', 'Pantau LPB manual Purchasing dan LPB hasil input Logistik.', 'laporan_lpb'),
                     $this->menu('Retur Pembelian', $retur_pb_route, 'fas fa-undo-alt', 'orange', 'Akses retur pembelian dari LPB final dan monitoring retur.', 'retur_pembelian'),
-                    $this->menu('Pending PO', 'pendingpo', 'fas fa-hourglass-half', 'orange', 'Pantau PO yang masih membutuhkan tindak lanjut.', 'pending_po'),
-                    $this->menu('Buffer Stock', 'stock/buffer', 'fas fa-cubes', 'orange', 'Pantau status buffer stock, minimum stok, defisit, dan rekomendasi reorder barang.', 'buffer_stock'),
                     $this->menu('Master Barang', 'master_barang', 'fas fa-box', 'slate', 'Buka master barang untuk referensi pembelian.', 'master_barang'),
                     $this->menu('Master Supplier', 'master_supplier', 'fas fa-truck', 'teal', 'Kelola master data supplier (tbpo_suplier) untuk pembelian.', 'master_supplier'),
                 ),
@@ -623,11 +609,6 @@ class M_Dashboard extends CI_Model
                 'uri_prefixes' => array('c_kasbon'),
                 'controller_prefixes' => array('c_kasbon/'),
             ),
-            'daily_stock' => array(
-                'title' => 'Daily Stock',
-                'uri_prefixes' => array('keuangan', 'get_data_a', 'detail_lot', 'gudang', 'get_data_global', 'list_stock_minimum'),
-                'controller_prefixes' => array('keuangan/c_keuangan/index', 'keuangan/c_keuangan/get_stock_a', 'keuangan/c_keuangan/gudang', 'keuangan/c_keuangan/get_data_global', 'keuangan/c_keuangan/list_stock_minimum', 'keuangan/c_keuangan/stock_suplier'),
-            ),
             'jurnal_pembelian' => array(
                 'title' => 'Jurnal Pembelian',
                 'uri_prefixes' => array('keuangan/pembelian'),
@@ -659,11 +640,6 @@ class M_Dashboard extends CI_Model
                 'title' => 'Penyesuaian Barang',
                 'uri_prefixes' => array('persediaan/penyesuaian_barang'),
                 'controller_prefixes' => array('keuangan/c_penyesuaianbarang/'),
-            ),
-            'daily_stock_lot' => array(
-                'title' => 'Daily Stock Lot',
-                'uri_prefixes' => array('daily_stock_lot'),
-                'controller_prefixes' => array('keuangan/c_keuangan/daily_stock_lot', 'keuangan/c_keuangan/detail_lot'),
             ),
             'master_barang' => array(
                 'title' => 'Master Barang',
@@ -807,26 +783,6 @@ class M_Dashboard extends CI_Model
                 'uri_prefixes' => array('checker'),
                 'controller_prefixes' => array('logistik/c_checker/'),
             ),
-            'data_all_barang' => array(
-                'title' => 'Data All Barang',
-                'uri_prefixes' => array('ics/by_allbarang', 'ics/by_allbarang_ics', 'ics/detail_allbarang'),
-                'controller_prefixes' => array('logistik/c_ics/ics_by_allbarang', 'logistik/c_ics/by_allbarang_ics', 'logistik/c_ics/ics_detail_allbarang'),
-            ),
-            'data_by_expired' => array(
-                'title' => 'Data By Expired Date',
-                'uri_prefixes' => array('ics/by_expdate', 'ics/by_expdate_ics'),
-                'controller_prefixes' => array('logistik/c_ics/ics_by_expdate', 'logistik/c_ics/by_expdate_ics'),
-            ),
-            'data_do' => array(
-                'title' => 'Data DO',
-                'uri_prefixes' => array('ics/icsdo'),
-                'controller_prefixes' => array('logistik/c_ics/ics_do', 'logistik/c_ics/history_ics_do'),
-            ),
-            'master_gudang' => array(
-                'title' => 'Master Gudang',
-                'uri_prefixes' => array('ics/gudang', 'ics/gudang_list', 'ics/gudang_save', 'ics/update_gudang', 'ics/update_wilayah', 'ics/detail_wilayah'),
-                'controller_prefixes' => array('logistik/c_ics/master_gudang', 'logistik/c_ics/gudang_'),
-            ),
             'data_po' => array(
                 'title' => 'Data PO',
                 'uri_prefixes' => array('ics/icspo', 'ics/detail_po'),
@@ -847,40 +803,10 @@ class M_Dashboard extends CI_Model
                 'uri_prefixes' => array('ics/lpb_report'),
                 'controller_prefixes' => array('logistik/c_ics/lpb_report', 'logistik/c_ics/ajax_lpb_report_data', 'logistik/c_ics/export_lpb_report_excel'),
             ),
-            'master_barang_pic' => array(
-                'title' => 'Master Barang PIC',
-                'uri_prefixes' => array('ics/barangpic', 'ics/update_pic_lokasi'),
-                'controller_prefixes' => array('logistik/c_ics/pic_barang', 'logistik/c_ics/update_pic_lokasi'),
-            ),
-            'barang_per_gudang' => array(
-                'title' => 'Barang Per Gudang',
-                'uri_prefixes' => array('ics/barangpergudang', 'ics/ajax_barang_pergudang'),
-                'controller_prefixes' => array('logistik/c_ics/barangpergudang', 'logistik/c_ics/ajax_barang_pergudang'),
-            ),
             'mutasi_barang' => array(
                 'title' => 'Mutasi Barang Gudang',
                 'uri_prefixes' => array('ics/mutasi_barang'),
                 'controller_prefixes' => array('logistik/c_ics/mutasi_barang', 'logistik/c_ics/input_mutasi_barang', 'logistik/c_ics/list_barang_mutasi'),
-            ),
-            'show_diffrent' => array(
-                'title' => 'Show Diffrent',
-                'uri_prefixes' => array('ics/ics_diffrent', 'ics/diffrent'),
-                'controller_prefixes' => array('logistik/c_ics/ics_diffrent'),
-            ),
-            'ics_daily_control' => array(
-                'title' => 'ICS Daily Control',
-                'uri_prefixes' => array('ics/dailycontrol'),
-                'controller_prefixes' => array('logistik/c_icsdailycontrol'),
-            ),
-            'list_faktur_status' => array(
-                'title' => 'List Faktur Terkirim / Belum',
-                'uri_prefixes' => array('logistik/distibusi/list_faktur_status', 'logistik/distibusi/ajax_list_faktur_status'),
-                'controller_prefixes' => array('logistik/c_distribusi/list_faktur_status', 'logistik/c_distribusi/ajax_list_faktur_status'),
-            ),
-            'export_expired' => array(
-                'title' => 'Export Data Expired Date',
-                'uri_prefixes' => array('export-stock'),
-                'controller_prefixes' => array('logistik/c_exportstock/'),
             ),
             'stockopname' => array(
                 'title' => 'Stockopname',
@@ -904,13 +830,6 @@ class M_Dashboard extends CI_Model
                 'uri_prefixes' => array('purchasing/konsinyasi', 'purchasing/konsinyasi_settlement'),
                 'controller_prefixes' => array('purchasing/c_konsinyasi/'),
             ),
-            'pending_po' => array(
-                'title' => 'Pending PO',
-                'uri_prefixes' => array('pendingpo'),
-                'controller_prefixes' => array('keuangan/c_keuangan/pendingpo'),
-            ),
-
-            // IT
             'log_lpb_manual' => array(
                 'title' => 'Log LPB Manual',
                 'uri_prefixes' => array('ics/lpb_manual_log'),
@@ -947,11 +866,6 @@ class M_Dashboard extends CI_Model
                 'title' => 'Katalog Sales',
                 'uri_prefixes' => array('kiu_katalog'),
                 'controller_prefixes' => array('sales/c_exportstock/'),
-            ),
-            'sales_report' => array(
-                'title' => 'Sales Report',
-                'uri_prefixes' => array('sales_report'),
-                'controller_prefixes' => array('sales/c_sales/'),
             ),
             'stok_online' => array(
                 'title' => 'Stock Gudang',

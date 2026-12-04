@@ -64,16 +64,6 @@ class C_Distribusi extends CI_Controller
         $this->load->view('partial/main/footer.php');
     }
 
-    public function list_faktur_status()
-    {
-        $data['page_title'] = 'KARISMA - LOGISTIK';
-
-        $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/logistik/distribusi/list_faktur_status.php', $data);
-        $this->load->view('partial/main/footer.php');
-        $this->load->view('content/logistik/distribusi/ajax_list_faktur_status.php');
-    }
-
     public function list_total_kirim_do()
     {
         $data['page_title'] = 'KARISMA - LOGISTIK';
@@ -127,38 +117,6 @@ class C_Distribusi extends CI_Controller
             'status' => true,
             'data' => $data
         ]);
-    }
-
-    public function ajax_list_faktur_status()
-    {
-        $status = trim((string) $this->input->post('status'));
-        if (!in_array($status, ['1', '3'], true)) {
-            $status = '1';
-        }
-
-        $data = $this->M_Distribusi->get_list_do_by_status($status);
-
-        echo json_encode([
-            'status' => true,
-            'data' => $data
-        ]);
-    }
-
-    public function list_do_status_2()
-    {
-        $data['page_title'] = 'KARISMA - LOGISTIK';
-        $data['listdo_status2'] = [];
-
-        $listdo = $this->M_Logistik->getdo();
-        foreach ($listdo as $row) {
-            if (isset($row->status) && (string) $row->status === '2') {
-                $data['listdo_status2'][] = $row;
-            }
-        }
-
-        $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/logistik/distribusi/list_do_status_2.php', $data);
-        $this->load->view('partial/main/footer.php');
     }
 
     public function detail_rute($kd)

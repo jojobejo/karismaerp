@@ -239,16 +239,6 @@ $formatDate = function ($dateStr) {
                     <?php if (!$isDataLpbPage && !$isAdminPo && ($lvInt >= 1) && !in_array($jobdeskUpper, ['ADMINLOGLPB', 'ADMLPB', 'ADMLPB2', 'ADMIN LPB & GUDANG BENIH'], true)) : ?>
                         <div class="row">
                             <div class="col-auto">
-                                <a href="<?= base_url('ics/ics_diffrent') ?>" class="btn btn-md btn-primary w-100 mb-3">
-                                    <i class="fas fa-arrow-left"></i>
-                                </a>
-                            </div>
-                            <div class="col-auto">
-                                <a href="<?= base_url('ics/icsdo') ?>" class="btn btn-md btn-primary w-100 mb-3">
-                                    <i class="fas fa-minus-circle"></i> Data DO
-                                </a>
-                            </div>
-                            <div class="col-auto">
                                 <a href="<?= base_url('ics/icspo') ?>" class="btn btn-md btn-secondary w-100 mb-3">
                                     <i class="fas fa-plus-circle"></i> Data LPB
                                 </a>

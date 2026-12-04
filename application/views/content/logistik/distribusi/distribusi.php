@@ -174,7 +174,6 @@
                             <a href="<?= base_url('histori_driver') ?>" class="btn btn-primary mb-2">Histori Driver</a>
                         </div>
                         <div class="col-auto">
-                            <a href="<?= base_url('logistik/distibusi/list_faktur_status') ?>" class="btn btn-success mb-2">List Faktur Terkirim / Belum</a>
                         </div>
                         <div class="col-auto">
                             <a href="<?= base_url('logistik/distibusi/list_total_kirim_do') ?>" class="btn btn-info mb-2">Total Kirim DO</a>

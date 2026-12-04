@@ -12,7 +12,7 @@
 
             <div class="row m-2 ">
                 <div class="col-auto">
-                    <a href="<?= base_url('ics/ics_diffrent') ?>" class="btn btn-md btn-primary">Dashboard</a>
+                    <a href="<?= base_url('ics') ?>" class="btn btn-md btn-primary">Dashboard</a>
                 </div>
                 <div class="col-auto">
                     <a href="<?= base_url('ics/mutasi_barang/input') ?>" class="btn btn-md btn-success">Input Data</a>
