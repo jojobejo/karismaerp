@@ -22,8 +22,8 @@
                     <?php else : ?>
                         <div class="row">
                             <div class="col-auto">
-                                <a href="<?= base_url('logistik/distibusi') ?>" class="btn btn-secondary mb-2">
-                                    <i class="fas fa-arrow-left"></i> Kembali ke Distribusi
+                                <a href="<?= base_url('logistik') ?>" class="btn btn-secondary mb-2">
+                                    <i class="fas fa-arrow-left"></i> Kembali ke Delivery Order
                                 </a>
                             </div>
                         </div>

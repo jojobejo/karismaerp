@@ -56,6 +56,11 @@
                                     <?php endif; ?>
                                 </a>
                             </div>
+                            <div class="col-auto">
+                                <a href="<?= base_url('logistik/distibusi') ?>" class="btn btn-info mb-2">
+                                    <i class="fas fa-chart-line mr-1"></i>Distribusi
+                                </a>
+                            </div>
                         </div>
 
                     </div>

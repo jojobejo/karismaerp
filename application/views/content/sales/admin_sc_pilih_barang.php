@@ -222,7 +222,7 @@
                                                  <span class="badge <?= $item_tempo <= 0 ? 'badge-success' : ($item_tempo <= 30 ? 'badge-info' : ($item_tempo <= 60 ? 'badge-danger' : 'badge-dark')) ?>">
                                                      <?= $item_tempo ?> hari
                                                  </span>
-                                                 <?php if ($item_tempo !== $item_tempo_master): ?>
+                                                 <?php if (empty($so['is_test_market']) && $item_tempo !== $item_tempo_master): ?>
                                                      <br><small class="text-warning font-weight-bold">Master: <?= $item_tempo_master ?> hari</small>
                                                  <?php endif; ?>
                                              </td>

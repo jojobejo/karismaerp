@@ -811,7 +811,28 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                                                         <div class="info-lain-row">
                                                             <label for="berat">Berat :</label>
                                                             <input type="number" step="0.01" class="form-control" id="berat" name="berat" min="0">
-                                                            <span class="info-lain-unit">kg</span>
+                                                            <span class="info-lain-unit">gr</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div>
+                                                    <div class="info-lain-section-title">Kubikasi</div>
+                                                    <div class="info-lain-grid">
+                                                        <div class="info-lain-row">
+                                                            <label for="panjang">Panjang :</label>
+                                                            <input type="number" class="form-control" id="panjang" name="panjang" min="0" placeholder="Kosongkan dulu">
+                                                            <span class="info-lain-unit">cm</span>
+                                                        </div>
+                                                        <div class="info-lain-row">
+                                                            <label for="lebar">Lebar :</label>
+                                                            <input type="number" class="form-control" id="lebar" name="lebar" min="0" placeholder="Kosongkan dulu">
+                                                            <span class="info-lain-unit">cm</span>
+                                                        </div>
+                                                        <div class="info-lain-row">
+                                                            <label for="tinggi">Tinggi :</label>
+                                                            <input type="number" class="form-control" id="tinggi" name="tinggi" min="0" placeholder="Kosongkan dulu">
+                                                            <span class="info-lain-unit">cm</span>
                                                         </div>
                                                     </div>
                                                 </div>

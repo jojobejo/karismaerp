@@ -205,7 +205,7 @@
             if ($.fn.select2) {
                 $('#kd_suplier').prop('disabled', !canFullEdit).trigger('change.select2');
             }
-            $('#kotak, #pcs, #dus, #berat, #isi, #kemasan').prop('disabled', !canInfoLainEdit);
+            $('#kotak, #pcs, #dus, #berat, #isi, #kemasan, #panjang, #lebar, #tinggi').prop('disabled', !canInfoLainEdit);
             $('.note-barang-check, .notepo-check').prop('disabled', !canPurchasingEdit);
         }
 
@@ -270,6 +270,9 @@
             $('#kotak').val(row.kotak || 0);
             $('#pcs').val(row.pcs || 0);
             $('#dus').val(row.dus || 0);
+            $('#panjang').val(row.panjang || '');
+            $('#lebar').val(row.lebar || '');
+            $('#tinggi').val(row.tinggi || '');
             $('#berat').val(row.berat || 0);
             $('#isi').val(row.isi || 0);
             $('#kemasan').val(row.kemasan || 0);
@@ -492,6 +495,9 @@
                     kotak: $('#kotak').val(),
                     pcs: $('#pcs').val(),
                     dus: $('#dus').val(),
+                    panjang: $('#panjang').val(),
+                    lebar: $('#lebar').val(),
+                    tinggi: $('#tinggi').val(),
                     berat: $('#berat').val(),
                     isi: $('#isi').val(),
                     kemasan: $('#kemasan').val(),

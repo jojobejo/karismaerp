@@ -825,7 +825,7 @@ function buatBaris(idx, d) {
     h += '<td>'
        + '<input type="text" inputmode="numeric" autocomplete="off" name="hrg_satuan[]" id="hrg_'+idx+'"'
        + ' class="form-control form-control-sm text-right'+(isBelowPl ? ' text-danger border-danger font-weight-bold' : '')+'" value="'+(hrg > 0 ? formatHargaInput(hrg) : '')+'" placeholder="Harga" required>'
-       + '<small id="pl_info_'+idx+'" class="text-muted mt-1 '+(pl > 0 ? 'd-block' : 'd-none')+'">Pricelist'+(plTierLabel ? ' ('+esc(plTierLabel)+')' : '')+': <b>Rp <span id="pl_val_'+idx+'">'+fmtNum(pl)+'</span></b></small>'
+       + '<small id="pl_info_'+idx+'" class="text-muted mt-1 '+(pl > 0 ? 'd-block' : 'd-none')+'"><span id="pl_info_label_'+idx+'">'+(isBelowPl ? 'Di bawah pricelist' : 'Harga pricelist')+'</span>'+(plTierLabel ? ' ('+esc(plTierLabel)+')' : '')+'</small>'
        + '<small id="pl_warn_'+idx+'" class="text-danger font-weight-bold '+(isBelowPl ? 'd-block' : 'd-none')+'"><i class="fas fa-exclamation-circle mr-1"></i>Di bawah pricelist</small>'
        + '<div id="hargaapproval_wrap_'+idx+'" class="mt-1" style="'+(hargaApproval ? '' : 'display:none')+'">'
        +   '<select name="harga_approval_by[]" id="hargaapproval_'+idx+'" class="form-control form-control-sm">'
@@ -862,6 +862,24 @@ function tambahBaris(d) {
     document.getElementById('item-body').insertAdjacentHTML('beforeend', buatBaris(rowIdx, d || {}));
     bindBaris(rowIdx);
     return rowIdx++;   // ← return idx, LALU increment
+}
+
+function terapkanTempoTestMarket() {
+    var checkbox = document.getElementById('is_test_market');
+    var isTestMarket = checkbox && checkbox.checked;
+    document.querySelectorAll('#item-body tr').forEach(function(tr) {
+        var i = tr.dataset.idx;
+        var input = document.getElementById('tempo_hari_' + i);
+        var warn = document.getElementById('tempo_master_warn_' + i);
+        if (isTestMarket && input) input.value = '0';
+        if (warn) warn.classList.toggle('d-none', isTestMarket);
+    });
+    updateTempoMismatchNotice();
+}
+
+var checkboxTestMarket = document.getElementById('is_test_market');
+if (checkboxTestMarket) {
+    checkboxTestMarket.addEventListener('change', terapkanTempoTestMarket);
 }
 
 function bindBaris(idx) {
@@ -977,7 +995,7 @@ function applyQtyTierPrice(idx) {
         var tierHarga = parseFloat(matched.harga);
         elPl.value = tierHarga;
         if (elPlInfo) {
-            elPlInfo.innerHTML = 'Pricelist (' + esc(matched.label || '') + '): <b>Rp <span id="pl_val_' + idx + '">' + fmtNum(tierHarga) + '</span></b>';
+            elPlInfo.innerHTML = '<span id="pl_info_label_' + idx + '">Harga pricelist</span>' + (matched.label ? ' (' + esc(matched.label) + ')' : '');
             elPlInfo.classList.remove('d-none');
             elPlInfo.classList.add('d-block');
         }
@@ -987,7 +1005,7 @@ function applyQtyTierPrice(idx) {
     } else {
         elPl.value = basePl;
         if (elPlInfo) {
-            elPlInfo.innerHTML = 'Pricelist: <b>Rp <span id="pl_val_' + idx + '">' + fmtNum(basePl) + '</span></b>';
+            elPlInfo.innerHTML = '<span id="pl_info_label_' + idx + '">Harga pricelist</span>';
             elPlInfo.classList.toggle('d-block', basePl > 0);
             elPlInfo.classList.toggle('d-none', !(basePl > 0));
         }
@@ -1001,16 +1019,14 @@ function updatePricelistIndicator(idx) {
     var elHrg = document.getElementById('hrg_' + idx);
     var elPl = document.getElementById('pl_' + idx);
     var elPlInfo = document.getElementById('pl_info_' + idx);
-    var elPlVal = document.getElementById('pl_val_' + idx);
     var elPlWarn = document.getElementById('pl_warn_' + idx);
     if (!elHrg || !elPl) return;
 
     var pl = parseFloat(elPl.value || 0);
     var hrg = parseHargaInput(elHrg.value);
 
-    if (elPlInfo && elPlVal) {
+    if (elPlInfo) {
         if (pl > 0) {
-            elPlVal.textContent = fmtNum(pl);
             elPlInfo.classList.remove('d-none');
             elPlInfo.classList.add('d-block');
         } else {
@@ -1020,6 +1036,8 @@ function updatePricelistIndicator(idx) {
     }
 
     var isBelow = (pl > 0 && hrg > 0 && (hrg + 0.0001) < pl);
+    var elPlLabel = document.getElementById('pl_info_label_' + idx);
+    if (elPlLabel) elPlLabel.textContent = isBelow ? 'Di bawah pricelist' : 'Harga pricelist';
     elHrg.classList.toggle('text-danger', isBelow);
     elHrg.classList.toggle('border-danger', isBelow);
     elHrg.classList.toggle('font-weight-bold', isBelow);
@@ -1076,8 +1094,9 @@ function updateTempoMismatchNotice() {
 
         var masterVal = masterEl ? parseInt(masterEl.value, 10) : NaN;
         var rowMasterMismatch = (!isNaN(val) && !isNaN(masterVal) && val !== masterVal);
-        if (warnEl) warnEl.classList.toggle('d-none', !rowMasterMismatch);
-        if (rowMasterMismatch) hasMasterMismatch = true;
+        var isTestMarket = !!((document.getElementById('is_test_market') || {}).checked);
+        if (warnEl) warnEl.classList.toggle('d-none', isTestMarket || !rowMasterMismatch);
+        if (rowMasterMismatch && !isTestMarket) hasMasterMismatch = true;
     });
 
     if (!noticeEl) return;
@@ -1852,6 +1871,7 @@ document.getElementById('gudang_id_input').addEventListener('change', function()
 /* Submit */
 var soSubmitConfirmed = false;
 document.getElementById('form-so').addEventListener('submit', function(e){
+    terapkanTempoTestMarket();
     if (CAN_SELECT_SALESMAN && elSalesmanSelect && !String(elSalesmanSelect.value || '').trim()) {
         e.preventDefault();
         salesToast('warning', 'Pilih salesman terlebih dahulu.');
@@ -1986,6 +2006,7 @@ document.getElementById('form-so').addEventListener('submit', function(e){
         if (elG) elG.dataset.prevVal = GUDANG_AWAL;
         EDIT_DETAILS.forEach(function(d){ tambahBaris(d); });
         hitungGrand(); hitungTK();
+        terapkanTempoTestMarket();
 
         stockLoaded = false;
         stockCache = [];
