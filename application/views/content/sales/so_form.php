@@ -825,7 +825,7 @@ function buatBaris(idx, d) {
     h += '<td>'
        + '<input type="text" inputmode="numeric" autocomplete="off" name="hrg_satuan[]" id="hrg_'+idx+'"'
        + ' class="form-control form-control-sm text-right'+(isBelowPl ? ' text-danger border-danger font-weight-bold' : '')+'" value="'+(hrg > 0 ? formatHargaInput(hrg) : '')+'" placeholder="Harga" required>'
-       + '<small id="pl_info_'+idx+'" class="text-muted mt-1 '+(pl > 0 ? 'd-block' : 'd-none')+'"><span id="pl_info_label_'+idx+'">'+(isBelowPl ? 'Di bawah pricelist' : 'Harga pricelist')+'</span>'+(plTierLabel ? ' ('+esc(plTierLabel)+')' : '')+'</small>'
+       + '<small id="pl_info_'+idx+'" class="text-muted mt-1 '+(pl > 0 && !isBelowPl ? 'd-block' : 'd-none')+'"><span id="pl_info_label_'+idx+'">Harga pricelist</span>'+(plTierLabel ? ' ('+esc(plTierLabel)+')' : '')+'</small>'
        + '<small id="pl_warn_'+idx+'" class="text-danger font-weight-bold '+(isBelowPl ? 'd-block' : 'd-none')+'"><i class="fas fa-exclamation-circle mr-1"></i>Di bawah pricelist</small>'
        + '<div id="hargaapproval_wrap_'+idx+'" class="mt-1" style="'+(hargaApproval ? '' : 'display:none')+'">'
        +   '<select name="harga_approval_by[]" id="hargaapproval_'+idx+'" class="form-control form-control-sm">'
@@ -1026,7 +1026,7 @@ function updatePricelistIndicator(idx) {
     var hrg = parseHargaInput(elHrg.value);
 
     if (elPlInfo) {
-        if (pl > 0) {
+        if (pl > 0 && !isBelow) {
             elPlInfo.classList.remove('d-none');
             elPlInfo.classList.add('d-block');
         } else {
