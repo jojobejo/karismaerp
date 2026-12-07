@@ -165,7 +165,6 @@ class M_Dashboard extends CI_Model
                     $this->menu('Faktur Penjualan', 'admin/transaksi', 'fas fa-file-invoice-dollar', 'cyan', 'Kelola, audit, edit kuantitas & harga faktur penjualan serta sinkronisasi jurnal.', 'faktur_penjualan'),
                     $this->menu('Katalog Sales', 'kiu_katalog', 'fas fa-store', 'green', 'Buka katalog penjualan untuk tim sales.', 'katalog_sales'),
                     $this->menu('Stock Gudang', 'stock', 'fas fa-box-open', 'teal', 'Cek stock gudang yang dipakai kanal sales.', 'stok_online'),
-                    $this->menu('Buffer Stock', 'stock/buffer', 'fas fa-cubes', 'orange', 'Pantau status buffer stock, minimum stok, defisit, dan rekomendasi reorder barang.', 'buffer_stock'),
                     $this->menu('Pengajuan OD', 'sales/C_PengajuanOD', 'fas fa-calendar-alt', 'red', 'Kelola pengajuan overdue (OD) untuk tempo faktur.', 'pengajuan_od'),
                     $this->menu('Pricelist Barang', 'pricelist', 'fas fa-tags', 'blue', 'Modul Pricelist Barang Terpadu (Utama, Mulsa, Produk ABC, & HPP LPB).', 'pricelist_barang'),
                     $this->menu('Pengajuan Plafon', 'dashboard/plafon_sso', 'fas fa-credit-card', 'blue', 'Buka halaman pengajuan plafon customer.', 'pengajuan_plafon'),
@@ -219,6 +218,7 @@ class M_Dashboard extends CI_Model
                     $this->menu('Retur Pembelian', $retur_pb_route, 'fas fa-undo-alt', 'orange', 'Akses retur pembelian dari LPB final dan monitoring retur.', 'retur_pembelian'),
                     $this->menu('Master Barang', 'master_barang', 'fas fa-box', 'slate', 'Buka master barang untuk referensi pembelian.', 'master_barang'),
                     $this->menu('Master Supplier', 'master_supplier', 'fas fa-truck', 'teal', 'Kelola master data supplier (tbpo_suplier) untuk pembelian.', 'master_supplier'),
+                    $this->menu('Buffer Stock', 'stock/buffer', 'fas fa-cubes', 'orange', 'Pantau status buffer stock, minimum stok, defisit, dan rekomendasi reorder barang.', 'buffer_stock'),
                 ),
             ),
             'it' => array(
@@ -350,9 +350,6 @@ class M_Dashboard extends CI_Model
                 }
             }
 
-            if ($secKey === 'keuangan_sales' && !isset($configuredKeys['buffer_stock']) && isset($sectionMenuMap[$secKey]['buffer_stock'])) {
-                $newMenus[] = $sectionMenuMap[$secKey]['buffer_stock'];
-            }
             if ($secKey === 'keuangan_sales' && !isset($configuredKeys['pricelist_barang']) && isset($sectionMenuMap[$secKey]['pricelist_barang'])) {
                 $newMenus[] = $sectionMenuMap[$secKey]['pricelist_barang'];
             }
