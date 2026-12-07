@@ -22,7 +22,9 @@
                     <button type="button" class="btn btn-primary shadow-sm font-weight-bold" data-toggle="modal" data-target="#modalTambahCustomerAcak">
                         <i class="fas fa-plus-circle mr-1"></i> Tambah Customer Acak
                     </button>
-                    <!-- Tombol Sinkronisasi Excel dihapus: import data awal cukup sekali via db/import_customer_acak.php -->
+                    <button type="button" class="btn btn-outline-primary shadow-sm font-weight-bold" data-toggle="modal" data-target="#modalImportCustomerAcak">
+                        <i class="fas fa-file-upload mr-1"></i> Import Customer Acak
+                    </button>
                     <!-- Export master customer acak sesuai filter aktif -->
                     <a href="<?= base_url('sales_order/export_customer_acak') . (!empty($_SERVER['QUERY_STRING']) ? '?' . htmlspecialchars($_SERVER['QUERY_STRING']) : '') ?>" class="btn btn-success font-weight-bold shadow-sm">
                         <i class="fas fa-file-excel mr-1"></i> Export Master Cust Acak
@@ -245,6 +247,33 @@
     </section>
 </div>
 </div> <!-- /.wrapper -->
+
+<!-- MODAL IMPORT CUSTOMER ACAK -->
+<div class="modal fade" id="modalImportCustomerAcak" tabindex="-1" role="dialog" aria-labelledby="modalImportCustomerAcakTitle" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content shadow">
+            <form action="<?= base_url('sales_order/import_customer_acak') ?>" method="post" enctype="multipart/form-data">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title font-weight-bold" id="modalImportCustomerAcakTitle"><i class="fas fa-file-upload mr-1"></i> Import Master Customer Acak</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">Unggah Excel atau CSV dengan kolom berurutan: <strong>Kode, Nama Toko, Kode Induk, Kontak Person, Alamat, Kota, NIK, NPWP.</strong></p>
+                    <p class="small text-muted">Baris dengan kode yang sudah terdaftar akan dilewati. Pastikan Kode, Nama Toko, dan Kontak Person terisi.</p>
+                    <a class="btn btn-sm btn-outline-success mb-3" href="<?= base_url('sales_order/template_import_customer_acak') ?>"><i class="fas fa-download mr-1"></i> Unduh Template</a>
+                    <div class="form-group mb-0">
+                        <label for="fileImportCustomerAcak">File Excel / CSV</label>
+                        <input type="file" class="form-control-file" id="fileImportCustomerAcak" name="file_import" accept=".xlsx,.xls,.csv" required>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm font-weight-bold"><i class="fas fa-upload mr-1"></i> Import Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
 <!-- MODAL TAMBAH CUSTOMER ACAK -->
 <div class="modal fade" id="modalTambahCustomerAcak" tabindex="-1" role="dialog" aria-labelledby="modalTambahTitle" aria-hidden="true">

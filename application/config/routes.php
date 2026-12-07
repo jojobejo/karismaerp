@@ -1131,8 +1131,8 @@ $route['pecah_faktur/unpost_batch']                      = 'sales/C_SalesOrder/u
 $route['sales_order/ubah_customer_faktur_z']             = 'sales/C_SalesOrder/ubah_customer_faktur_z';
 $route['pecah_faktur/ubah_customer']                     = 'sales/C_SalesOrder/ubah_customer_faktur_z';
 $route['sales_order/customer_acak']                  = 'sales/C_SalesOrder/customer_acak';
-// Dinonaktifkan: sinkronisasi dari file cust acak.xlsx tidak dipakai lagi (import awal hanya sekali)
-// $route['sales_order/sync_customer_acak']             = 'sales/C_SalesOrder/sync_customer_acak';
+$route['sales_order/import_customer_acak']          = 'sales/C_SalesOrder/import_customer_acak';
+$route['sales_order/template_import_customer_acak'] = 'sales/C_SalesOrder/template_import_customer_acak';
 $route['sales_order/export_customer_acak']           = 'sales/C_SalesOrder/export_customer_acak';
 $route['sales_order/simpan_customer_acak']           = 'sales/C_SalesOrder/simpan_customer_acak';
 $route['sales_order/update_customer_acak']           = 'sales/C_SalesOrder/update_customer_acak';

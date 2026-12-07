@@ -45,6 +45,8 @@ class C_SalesOrder extends CI_Controller
                 'export_faktur_z_selesai',
                 'customer_acak',
                 'sync_customer_acak',
+                'import_customer_acak',
+                'template_import_customer_acak',
                 'simpan_customer_acak',
                 'update_customer_acak',
                 'hapus_customer_acak',
@@ -5895,6 +5897,114 @@ class C_SalesOrder extends CI_Controller
         header('Cache-Control: max-age=0');
         (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
         exit;
+    }
+
+    /** Mengunduh format file untuk menambahkan customer acak secara massal. */
+    public function template_import_customer_acak()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $this->_loadPhpSpreadsheetForFakturZ();
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Import Customer Acak');
+        $sheet->fromArray(['Kode', 'Nama Toko', 'Kode Induk', 'Kontak Person', 'Alamat', 'Kota', 'NIK', 'NPWP'], null, 'A1');
+        $sheet->getStyle('A1:H1')->getFont()->setBold(true);
+        foreach (range('A', 'H') as $column) {
+            $sheet->getColumnDimension($column)->setAutoSize(true);
+        }
+        $sheet->freezePane('A2');
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="Template_Import_Customer_Acak.xlsx"');
+        header('Cache-Control: max-age=0');
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
+        exit;
+    }
+
+    /** Menambahkan data customer acak baru dari berkas Excel tanpa mengubah data yang sudah ada. */
+    public function import_customer_acak()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        if (empty($_FILES['file_import']['name'])) {
+            $this->session->set_flashdata('error', 'Pilih file Excel yang akan diimpor.');
+            redirect('sales_order/customer_acak');
+            return;
+        }
+
+        $extension = strtolower(pathinfo($_FILES['file_import']['name'], PATHINFO_EXTENSION));
+        if (!in_array($extension, ['xlsx', 'xls', 'csv'], true)) {
+            $this->session->set_flashdata('error', 'Format file harus XLSX, XLS, atau CSV.');
+            redirect('sales_order/customer_acak');
+            return;
+        }
+
+        try {
+            $this->M_SalesOrder->ensure_customer_acak_table();
+            $this->_loadPhpSpreadsheetForFakturZ();
+            $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($_FILES['file_import']['tmp_name']);
+            $reader->setReadDataOnly(true);
+            $sheetRows = $reader->load($_FILES['file_import']['tmp_name'])->getActiveSheet()->toArray(null, true, true, false);
+            if (count($sheetRows) < 2) {
+                throw new \RuntimeException('File tidak berisi baris data.');
+            }
+
+            $now = date('Y-m-d H:i:s');
+            $added = 0;
+            $skipped = 0;
+            $invalid = 0;
+            $this->db->trans_begin();
+            foreach (array_slice($sheetRows, 1) as $row) {
+                $kdCustomer = strtoupper(trim((string)($row[0] ?? '')));
+                $namaToko = trim((string)($row[1] ?? ''));
+                $kdInduk = trim((string)($row[2] ?? ''));
+                $kontak = trim((string)($row[3] ?? ''));
+                if ($kdCustomer === '' && $namaToko === '' && $kontak === '') {
+                    continue;
+                }
+                if ($kdCustomer === '' || $namaToko === '' || $kontak === '') {
+                    $invalid++;
+                    continue;
+                }
+                if ($this->db->get_where('tb_customer_acak', ['kd_customer' => $kdCustomer])->row_array()) {
+                    $skipped++;
+                    continue;
+                }
+                $this->db->insert('tb_customer_acak', [
+                    'kd_customer' => $kdCustomer,
+                    'nama_toko' => $namaToko,
+                    'kd_customer_induk' => $kdInduk !== '' ? $kdInduk : null,
+                    'kontak_person' => $kontak,
+                    'alamat' => trim((string)($row[4] ?? '')),
+                    'kota' => trim((string)($row[5] ?? '')),
+                    'nik' => trim((string)($row[6] ?? '')),
+                    'npwp' => trim((string)($row[7] ?? '')),
+                    'created_at' => $now,
+                ]);
+                if ($this->db->affected_rows() !== 1) {
+                    throw new \RuntimeException('Gagal menyimpan baris dengan kode ' . $kdCustomer . '.');
+                }
+                $added++;
+            }
+
+            if ($this->db->trans_status() === false) {
+                throw new \RuntimeException('Terjadi kesalahan saat menyimpan data.');
+            }
+            $this->db->trans_commit();
+            $this->session->set_flashdata('success', 'Import selesai: ' . $added . ' data ditambahkan, ' . $skipped . ' kode sudah ada dilewati, ' . $invalid . ' baris tidak lengkap dilewati.');
+        } catch (\Throwable $e) {
+            $this->db->trans_rollback();
+            $this->session->set_flashdata('error', 'Import gagal: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8'));
+        }
+
+        redirect('sales_order/customer_acak');
     }
 
     public function customer_acak()
