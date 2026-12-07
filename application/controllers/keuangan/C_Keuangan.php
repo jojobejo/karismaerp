@@ -589,6 +589,550 @@ class C_Keuangan extends CI_Controller
         ]);
     }
 
+    /**
+     * Daftar kolom standar untuk export dan template CSV Master Barang.
+     */
+    private function master_barang_io_columns()
+    {
+        return [
+            'kode_barang'  => 'kode_barang',
+            'nama_barang'  => 'nama_barang',
+            'nama_suplier' => 'nama_suplier',
+            'satuan'       => 'satuan',
+            'kotak'        => 'kotak',
+            'pcs'          => 'pcs',
+            'dus'          => 'dus',
+            'panjang'      => 'panjang',
+            'lebar'        => 'lebar',
+            'tinggi'       => 'tinggi',
+            'berat'             => 'berat',
+            'isi'               => 'isi',
+            'kemasan'           => 'kemasan',
+            'kategori_logistik' => 'kategori_logistik',
+        ];
+    }
+
+    /**
+     * Mengekspor data Master Barang ke file Excel (.xlsx jika PhpSpreadsheet tersedia, atau .xls HTML table).
+     */
+    public function master_barang_export_excel()
+    {
+        $search = trim((string)$this->input->get('search', true));
+        $kelompokDagang = trim((string)$this->input->get('kelompok_barang', true));
+        $rows = $this->M_Keuangan->master_barang_all($search, $kelompokDagang, 0, 0);
+        $columns = $this->master_barang_io_columns();
+
+        if (file_exists(FCPATH . 'vendor/autoload.php')) {
+            require_once FCPATH . 'vendor/autoload.php';
+            if (class_exists('\PhpOffice\PhpSpreadsheet\Spreadsheet')) {
+                $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+                $sheet = $spreadsheet->getActiveSheet();
+                $sheet->setTitle('Master Barang');
+
+                $colIdx = 1;
+                foreach (array_values($columns) as $headerLabel) {
+                    $cellCoord = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx) . '1';
+                    $sheet->setCellValue($cellCoord, $headerLabel);
+                    $colIdx++;
+                }
+
+                $rowNum = 2;
+                $textFields = [
+                    'kode_barang', 'kd_suplier', 'kelompok_dagang',
+                    'kode_akun_harga_pokok', 'kode_akun_penjualan', 'kode_akun_persediaan',
+                    'kode_akun_pengiriman_beli', 'kode_akun_pengiriman_jual', 'kode_akun_retur_penjualan'
+                ];
+                foreach ($rows as $row) {
+                    $colIdx = 1;
+                    foreach (array_keys($columns) as $field) {
+                        $val = isset($row->$field) ? (string)$row->$field : '';
+                        $cellCoord = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx) . $rowNum;
+                        if (in_array($field, $textFields, true)) {
+                            $sheet->setCellValueExplicit($cellCoord, $val, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                        } else {
+                            $sheet->setCellValue($cellCoord, $val);
+                        }
+                        $colIdx++;
+                    }
+                    $rowNum++;
+                }
+
+                $filename = 'Master_Barang_' . date('Ymd_His') . '.xlsx';
+                while (ob_get_level() > 0) {
+                    ob_end_clean();
+                }
+                header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+                header('Content-Disposition: attachment; filename="' . $filename . '"');
+                header('Cache-Control: max-age=0');
+                $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+                $writer->save('php://output');
+                exit;
+            }
+        }
+
+        // Fallback format .xls berbasis HTML Table agar tetap kompatibel di Excel tanpa vendor PhpSpreadsheet
+        $filename = 'Master_Barang_' . date('Ymd_His') . '.xls';
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/vnd.ms-excel; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+
+        $textFields = [
+            'kode_barang', 'kd_suplier', 'kelompok_dagang',
+            'kode_akun_harga_pokok', 'kode_akun_penjualan', 'kode_akun_persediaan',
+            'kode_akun_pengiriman_beli', 'kode_akun_pengiriman_jual', 'kode_akun_retur_penjualan'
+        ];
+
+        echo "\xEF\xBB\xBF";
+        echo '<html><head><meta charset="utf-8"><style>';
+        echo 'table { border-collapse: collapse; font-family: Arial, sans-serif; font-size: 12px; }';
+        echo 'th { background-color: #1788b8; color: #ffffff; font-weight: bold; border: 1px solid #999; padding: 6px 8px; }';
+        echo 'td { border: 1px solid #ccc; padding: 4px 8px; }';
+        echo '.text-col { mso-number-format:"\@"; }';
+        echo '</style></head><body>';
+        echo '<table><thead><tr>';
+        foreach (array_values($columns) as $headerLabel) {
+            echo '<th>' . htmlspecialchars($headerLabel, ENT_QUOTES, 'UTF-8') . '</th>';
+        }
+        echo '</tr></thead><tbody>';
+        foreach ($rows as $row) {
+            echo '<tr>';
+            foreach (array_keys($columns) as $field) {
+                $val = isset($row->$field) ? (string)$row->$field : '';
+                $cls = in_array($field, $textFields, true) ? ' class="text-col"' : '';
+                echo '<td' . $cls . '>' . htmlspecialchars($val, ENT_QUOTES, 'UTF-8') . '</td>';
+            }
+            echo '</tr>';
+        }
+        echo '</tbody></table></body></html>';
+        exit;
+    }
+
+    /**
+     * Mengekspor data Master Barang ke file CSV (UTF-8 BOM).
+     */
+    public function master_barang_export_csv()
+    {
+        $search = trim((string)$this->input->get('search', true));
+        $kelompokDagang = trim((string)$this->input->get('kelompok_barang', true));
+        $rows = $this->M_Keuangan->master_barang_all($search, $kelompokDagang, 0, 0);
+        $columns = $this->master_barang_io_columns();
+
+        $filename = 'Master_Barang_' . date('Ymd_His') . '.csv';
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+
+        $out = fopen('php://output', 'w');
+        fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
+        fputcsv($out, array_values($columns));
+
+        foreach ($rows as $row) {
+            $line = [];
+            foreach (array_keys($columns) as $field) {
+                $line[] = isset($row->$field) ? (string)$row->$field : '';
+            }
+            fputcsv($out, $line);
+        }
+
+        fclose($out);
+        exit;
+    }
+
+    /**
+     * Mengunduh contoh template CSV untuk import update data Master Barang.
+     */
+    public function master_barang_template_csv()
+    {
+        $columns = $this->master_barang_io_columns();
+        $sampleRows = $this->M_Keuangan->master_barang_all('', '', 2, 0);
+
+        $filename = 'Template_Import_Master_Barang.csv';
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+
+        $out = fopen('php://output', 'w');
+        fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
+        fputcsv($out, array_values($columns));
+
+        $sampleKategoriLogistik = ['BENIH', 'OBAT_DENGAN_LOT', 'OBAT_TANPA_LOT'];
+
+        if (!empty($sampleRows)) {
+            foreach ($sampleRows as $idx => $row) {
+                $line = [];
+                foreach (array_keys($columns) as $field) {
+                    $val = isset($row->$field) ? (string)$row->$field : '';
+                    // Bila kategori_logistik pada data contoh masih kosong, isi dengan contoh nilai valid
+                    if ($field === 'kategori_logistik' && trim($val) === '') {
+                        $val = $sampleKategoriLogistik[$idx % count($sampleKategoriLogistik)];
+                    }
+                    $line[] = $val;
+                }
+                fputcsv($out, $line);
+            }
+        } else {
+            $dummyRows = [
+                [
+                    'kode_barang'       => 'CONTOH-001',
+                    'nama_barang'       => 'Benih Jagung Contoh 1 Kg',
+                    'nama_suplier'      => 'PT SUPPLIER CONTOH',
+                    'satuan'            => 'Box',
+                    'kotak'             => '1',
+                    'pcs'               => '10',
+                    'dus'               => '1',
+                    'panjang'           => '30',
+                    'lebar'             => '20',
+                    'tinggi'            => '15',
+                    'berat'             => '10.00',
+                    'isi'               => '10.00',
+                    'kemasan'           => '1.00',
+                    'kategori_logistik' => 'BENIH',
+                ],
+                [
+                    'kode_barang'       => 'CONTOH-002',
+                    'nama_barang'       => 'Fungisida Contoh 500 ml',
+                    'nama_suplier'      => 'PT SUPPLIER CONTOH',
+                    'satuan'            => 'Botol',
+                    'kotak'             => '0',
+                    'pcs'               => '20',
+                    'dus'               => '1',
+                    'panjang'           => '40',
+                    'lebar'             => '25',
+                    'tinggi'            => '20',
+                    'berat'             => '12.50',
+                    'isi'               => '20.00',
+                    'kemasan'           => '0.50',
+                    'kategori_logistik' => 'OBAT_DENGAN_LOT',
+                ],
+            ];
+            foreach ($dummyRows as $dummyRow) {
+                $line = [];
+                foreach (array_keys($columns) as $field) {
+                    $line[] = $dummyRow[$field] ?? '';
+                }
+                fputcsv($out, $line);
+            }
+        }
+
+        fclose($out);
+        exit;
+    }
+
+    /**
+     * Memproses import file CSV untuk melakukan update data Master Barang berdasarkan kode_barang.
+     */
+    public function master_barang_import_csv()
+    {
+        if (!$this->can_edit_info_lain_master_barang() && !$this->can_edit_logistik_master_barang()) {
+            return $this->response_json([
+                'status'  => false,
+                'message' => 'Akses anda tidak diizinkan mengubah data master barang.',
+            ], 403);
+        }
+
+        if (empty($_FILES['file_csv']['tmp_name']) || (int)($_FILES['file_csv']['size'] ?? 0) <= 0) {
+            return $this->response_json([
+                'status'  => false,
+                'message' => 'Silakan pilih file CSV terlebih dahulu.',
+            ], 422);
+        }
+
+        $ext = strtolower(pathinfo((string)($_FILES['file_csv']['name'] ?? ''), PATHINFO_EXTENSION));
+        if ($ext !== 'csv') {
+            return $this->response_json([
+                'status'  => false,
+                'message' => 'Format file harus .csv.',
+            ], 422);
+        }
+
+        $tmpPath = $_FILES['file_csv']['tmp_name'];
+        $handle = fopen($tmpPath, 'r');
+        if (!$handle) {
+            return $this->response_json([
+                'status'  => false,
+                'message' => 'Gagal membaca file CSV yang diunggah.',
+            ], 500);
+        }
+
+        // Deteksi delimiter otomatis (koma atau titik koma) dari baris pertama
+        $firstLine = fgets($handle);
+        if ($firstLine === false) {
+            fclose($handle);
+            return $this->response_json([
+                'status'  => false,
+                'message' => 'File CSV kosong.',
+            ], 422);
+        }
+        $delimiter = (substr_count($firstLine, ';') > substr_count($firstLine, ',')) ? ';' : ',';
+        rewind($handle);
+
+        $rawHeader = fgetcsv($handle, 0, $delimiter);
+        if (!is_array($rawHeader) || empty($rawHeader)) {
+            fclose($handle);
+            return $this->response_json([
+                'status'  => false,
+                'message' => 'Header CSV tidak valid.',
+            ], 422);
+        }
+
+        // Bersihkan UTF-8 BOM dan normalisasi nama kolom header
+        $headers = [];
+        foreach ($rawHeader as $idx => $colName) {
+            $clean = (string)$colName;
+            if ($idx === 0) {
+                $clean = preg_replace('/^\xEF\xBB\xBF/', '', $clean);
+            }
+            $headers[$idx] = strtolower(trim($clean));
+        }
+
+        $kodeIdx = array_search('kode_barang', $headers, true);
+        if ($kodeIdx === false) {
+            fclose($handle);
+            return $this->response_json([
+                'status'  => false,
+                'message' => 'Kolom wajib "kode_barang" tidak ditemukan pada header CSV.',
+            ], 422);
+        }
+
+        $canFullEdit = $this->can_full_edit_master_barang();
+        $canInfoLainEdit = $this->can_edit_info_lain_master_barang();
+        $canPurchasingEdit = $this->can_edit_purchasing_master_barang();
+        $canLogistikEdit = $this->can_edit_logistik_master_barang();
+        $ignoreEmpty = $this->input->post('ignore_empty', true) !== '0';
+
+        // Daftar kolom yang diizinkan sesuai hak akses user
+        $fullFields = [
+            'nama_barang', 'kd_suplier', 'satuan', 'kelompok_dagang', 'kelompok_barang',
+            'kategori_barang', 'bahan_aktif', 'merk_barang', 'produsen', 'spesifikasi_merk',
+            'golongan', 'kelompok', 'komposisi', 'grup', 'produk_fokus', 'stock_minimum',
+            'kotak', 'pcs', 'dus', 'panjang', 'lebar', 'tinggi', 'berat', 'isi', 'kemasan',
+            'is_active', 'is_lot', 'is_inventori', 'is_beli', 'is_jual',
+            'hpp_average', 'hpp_fifo', 'hpp_lifo',
+            'kode_akun_harga_pokok', 'kode_akun_penjualan', 'kode_akun_persediaan',
+            'kode_akun_pengiriman_beli', 'kode_akun_pengiriman_jual', 'kode_akun_retur_penjualan',
+        ];
+        $infoLainFields = ['kotak', 'pcs', 'dus', 'panjang', 'lebar', 'tinggi', 'berat', 'isi', 'kemasan'];
+        $purchasingFields = ['note_barang', 'notepo'];
+        $logistikFields = ['kategori_logistik'];
+
+        $allowedFields = [];
+        if ($canFullEdit) {
+            $allowedFields = array_merge($allowedFields, $fullFields);
+        } elseif ($canInfoLainEdit) {
+            $allowedFields = array_merge($allowedFields, $infoLainFields);
+        }
+        if ($canPurchasingEdit) {
+            $allowedFields = array_merge($allowedFields, $purchasingFields);
+        }
+        if ($canLogistikEdit) {
+            $allowedFields = array_merge($allowedFields, $logistikFields);
+        }
+        $allowedFields = array_values(array_unique($allowedFields));
+
+        $intFields = ['stock_minimum', 'kotak', 'pcs', 'dus', 'panjang', 'lebar', 'tinggi'];
+        $floatFields = ['berat', 'isi', 'kemasan'];
+        $tfFields = ['is_active', 'is_lot', 'is_inventori', 'is_beli', 'is_jual', 'hpp_average', 'hpp_fifo', 'hpp_lifo'];
+        $akunFields = [
+            'kode_akun_harga_pokok', 'kode_akun_penjualan', 'kode_akun_persediaan',
+            'kode_akun_pengiriman_beli', 'kode_akun_pengiriman_jual', 'kode_akun_retur_penjualan',
+        ];
+
+        $this->load->model('M_MasterChangeLog');
+        $actor = $this->M_MasterChangeLog->web_actor_context();
+
+        $totalRows = 0;
+        $updated = 0;
+        $skipped = 0;
+        $failed = 0;
+        $errors = [];
+        $lineNumber = 1;
+
+        while (($row = fgetcsv($handle, 0, $delimiter)) !== false) {
+            $lineNumber++;
+            if (!is_array($row)) {
+                continue;
+            }
+            // Lewati baris yang seluruh selnya kosong
+            $nonEmptyCells = array_filter($row, function ($v) {
+                return trim((string)$v) !== '';
+            });
+            if (empty($nonEmptyCells)) {
+                continue;
+            }
+
+            $totalRows++;
+            $kodeBarang = trim((string)($row[$kodeIdx] ?? ''));
+            if ($kodeBarang === '') {
+                $failed++;
+                if (count($errors) < 50) {
+                    $errors[] = "Baris {$lineNumber}: kode_barang kosong.";
+                }
+                continue;
+            }
+
+            $beforeData = $this->M_Keuangan->master_barang_raw_by_kode($kodeBarang);
+            if (!$beforeData) {
+                $failed++;
+                if (count($errors) < 50) {
+                    $errors[] = "Baris {$lineNumber}: kode_barang '{$kodeBarang}' tidak ditemukan di database.";
+                }
+                continue;
+            }
+
+            $updateData = [];
+            $rowError = null;
+
+            foreach ($headers as $colIdx => $colKey) {
+                if ($colKey === '' || $colKey === 'kode_barang') {
+                    continue;
+                }
+                if (!in_array($colKey, $allowedFields, true)) {
+                    continue;
+                }
+
+                $rawVal = isset($row[$colIdx]) ? trim((string)$row[$colIdx]) : '';
+                if ($ignoreEmpty && $rawVal === '') {
+                    continue;
+                }
+
+                $dbCol = ($colKey === 'bahan_aktif') ? 'bhn_aktif' : $colKey;
+
+                if (in_array($colKey, $intFields, true)) {
+                    if ($rawVal !== '' && !is_numeric($rawVal)) {
+                        $rowError = "kolom {$colKey} harus berupa angka";
+                        break;
+                    }
+                    $updateData[$dbCol] = ($rawVal === '') ? 0 : (int)$rawVal;
+                } elseif (in_array($colKey, $floatFields, true)) {
+                    $normalizedNum = str_replace(',', '.', $rawVal);
+                    if ($normalizedNum !== '' && !is_numeric($normalizedNum)) {
+                        $rowError = "kolom {$colKey} harus berupa angka desimal";
+                        break;
+                    }
+                    $updateData[$dbCol] = ($normalizedNum === '') ? 0.0 : (float)$normalizedNum;
+                } elseif (in_array($colKey, $tfFields, true)) {
+                    $upperVal = strtoupper($rawVal);
+                    if (!in_array($upperVal, ['T', 'F'], true)) {
+                        $rowError = "kolom {$colKey} harus bernilai T atau F";
+                        break;
+                    }
+                    $updateData[$dbCol] = $upperVal;
+                } elseif ($colKey === 'note_barang') {
+                    $upperVal = strtoupper($rawVal);
+                    if ($upperVal !== '' && !in_array($upperVal, ['DEAD_STOCK', 'SLOW_MOVING'], true)) {
+                        $rowError = "kolom note_barang hanya boleh DEAD_STOCK, SLOW_MOVING, atau kosong";
+                        break;
+                    }
+                    $updateData[$dbCol] = $upperVal;
+                } elseif ($colKey === 'notepo') {
+                    $upperVal = strtoupper($rawVal);
+                    if ($upperVal !== '' && !in_array($upperVal, ['SP', 'TP'], true)) {
+                        $rowError = "kolom notepo hanya boleh SP, TP, atau kosong";
+                        break;
+                    }
+                    $updateData[$dbCol] = $upperVal;
+                } elseif ($colKey === 'kategori_logistik') {
+                    $upperVal = strtoupper($rawVal);
+                    if ($upperVal !== '' && !in_array($upperVal, ['BENIH', 'OBAT_TANPA_LOT', 'OBAT_DENGAN_LOT'], true)) {
+                        $rowError = "kolom kategori_logistik hanya boleh BENIH, OBAT_TANPA_LOT, OBAT_DENGAN_LOT, atau kosong";
+                        break;
+                    }
+                    $updateData[$dbCol] = $upperVal;
+                } elseif ($colKey === 'kelompok_dagang') {
+                    if ($rawVal !== '' && !$this->M_Keuangan->master_barang_kelompok_dagang_exists($rawVal)) {
+                        $rowError = "kelompok_dagang '{$rawVal}' tidak valid";
+                        break;
+                    }
+                    $updateData[$dbCol] = $rawVal;
+                } elseif (in_array($colKey, $akunFields, true)) {
+                    if ($rawVal !== '' && !$this->M_Keuangan->master_barang_akun_exists($rawVal)) {
+                        $rowError = "{$colKey} '{$rawVal}' tidak ditemukan";
+                        break;
+                    }
+                    $updateData[$dbCol] = $rawVal;
+                } elseif ($colKey === 'nama_barang' && $rawVal === '') {
+                    $rowError = "nama_barang tidak boleh kosong";
+                    break;
+                } else {
+                    $updateData[$dbCol] = $rawVal;
+                }
+            }
+
+            if ($rowError !== null) {
+                $failed++;
+                if (count($errors) < 50) {
+                    $errors[] = "Baris {$lineNumber} ({$kodeBarang}): {$rowError}.";
+                }
+                continue;
+            }
+
+            // Validasi konsistensi metode HPP jika salah satu kolom HPP ikut diubah
+            if (isset($updateData['hpp_average']) || isset($updateData['hpp_fifo']) || isset($updateData['hpp_lifo'])) {
+                $hppAvg = $updateData['hpp_average'] ?? ($beforeData['hpp_average'] ?? 'T');
+                $hppFifo = $updateData['hpp_fifo'] ?? ($beforeData['hpp_fifo'] ?? 'F');
+                $hppLifo = $updateData['hpp_lifo'] ?? ($beforeData['hpp_lifo'] ?? 'F');
+                $trueCount = ($hppAvg === 'T' ? 1 : 0) + ($hppFifo === 'T' ? 1 : 0) + ($hppLifo === 'T' ? 1 : 0);
+                if ($trueCount !== 1) {
+                    $failed++;
+                    if (count($errors) < 50) {
+                        $errors[] = "Baris {$lineNumber} ({$kodeBarang}): metode HPP (hpp_average/hpp_fifo/hpp_lifo) harus tepat satu yang bernilai T.";
+                    }
+                    continue;
+                }
+            }
+
+            if (empty($updateData)) {
+                $skipped++;
+                continue;
+            }
+
+            $idBarang = (int)$beforeData['id_barang'];
+            $ok = $this->M_Keuangan->master_barang_update_partial($idBarang, $updateData);
+            if ($ok) {
+                $updated++;
+                $afterData = $this->M_Keuangan->master_barang_raw_by_id($idBarang);
+                $this->M_MasterChangeLog->record(array_merge($actor, [
+                    'module'      => 'master_barang',
+                    'action'      => 'UPDATE',
+                    'record_id'   => $idBarang,
+                    'record_code' => $afterData['kode_barang'] ?? $kodeBarang,
+                    'record_name' => $afterData['nama_barang'] ?? ($beforeData['nama_barang'] ?? ''),
+                    'before_data' => $beforeData,
+                    'after_data'  => $afterData,
+                    'note'        => 'Update massal master barang melalui import CSV',
+                ]));
+            } else {
+                $failed++;
+                if (count($errors) < 50) {
+                    $errors[] = "Baris {$lineNumber} ({$kodeBarang}): gagal menyimpan perubahan ke database.";
+                }
+            }
+        }
+
+        fclose($handle);
+
+        return $this->response_json([
+            'status'  => true,
+            'message' => "Proses import CSV selesai. {$updated} data diupdate, {$skipped} dilewati, {$failed} gagal.",
+            'summary' => [
+                'total_rows' => $totalRows,
+                'updated'    => $updated,
+                'skipped'    => $skipped,
+                'failed'     => $failed,
+            ],
+            'errors'  => $errors,
+        ]);
+    }
+
     public function master_customer()
     {
         $data['page_title'] = 'KARISMA';

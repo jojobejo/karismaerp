@@ -1,0 +1,65 @@
+Success Output: {"status":"success","step":"save_final","message":"Penerimaan berhasil disimpan ke LPB dengan status POST, status PO diperbarui, dan draft temporary sudah dibersihkan.","accounting":{"success":true,"message":"Jurnal sudah pernah dibuat untuk event sumber ini.","data":{"id_jurnal":1,"nomor_jurnal":"PJ-202607-00001","idempotent":true},"errors":[]},"debug":{"id_lpb":12,"no_po":"Q001\/KIU\/VII\/2026E","kd_po":"AKPO300726SAPRO030003","total_detail":1}}
+Success Output: {"status":"success","step":"save_final","message":"Penerimaan berhasil disimpan ke LPB dengan status POST, status PO diperbarui, dan draft temporary sudah dibersihkan.","accounting":{"success":true,"message":"Jurnal berhasil diposting.","data":{"id_jurnal":16,"nomor_jurnal":"PJ-202607-00014","status":"POSTED"},"errors":[]},"debug":{"id_lpb":13,"no_po":"Q001\/KIU\/VII\/2026E","kd_po":"AKPO300726SAPRO030003","total_detail":1}}
+Success Output: <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Database Error</title>
+<style type="text/css">
+
+::selection { background-color: #E13300; color: white; }
+::-moz-selection { background-color: #E13300; color: white; }
+
+body {
+	background-color: #fff;
+	margin: 40px;
+	font: 13px/20px normal Helvetica, Arial, sans-serif;
+	color: #4F5155;
+}
+
+a {
+	color: #003399;
+	background-color: transparent;
+	font-weight: normal;
+}
+
+h1 {
+	color: #444;
+	background-color: transparent;
+	border-bottom: 1px solid #D0D0D0;
+	font-size: 19px;
+	font-weight: normal;
+	margin: 0 0 14px 0;
+	padding: 14px 15px 10px 15px;
+}
+
+code {
+	font-family: Consolas, Monaco, Courier New, Courier, monospace;
+	font-size: 12px;
+	background-color: #f9f9f9;
+	border: 1px solid #D0D0D0;
+	color: #002166;
+	display: block;
+	margin: 14px 0 14px 0;
+	padding: 12px 10px 12px 10px;
+}
+
+#container {
+	margin: 10px;
+	border: 1px solid #D0D0D0;
+	box-shadow: 0 0 8px #D0D0D0;
+}
+
+p {
+	margin: 12px 15px 12px 15px;
+}
+</style>
+</head>
+<body>
+	<div id="container">
+		<h1>A Database Error Occurred</h1>
+		<p>Error Number: 1048</p><p>Column 'tgl_sj' cannot be null</p><p>INSERT INTO `tb_lpb` (`kd_po`, `no_po`, `nosj`, `tgl_sj`, `no_invoice`, `gudang_id`, `keterangan`, `input_at`, `jenis_lpb`, `nomor_lpb`, `status_lpb`, `checker_name`, `checker_by`, `checker_at`) VALUES ('SKPO310726ADVAN010002', 'Q002/KIU/VII/2026', '5151234', NULL, '-', '2', '-', '2026-07-31 14:35:59', 'LPB CP', '2600008', 1, 'admlpb', 'QIUK11111', '2026-07-31 14:35:59')</p><p>Filename: C:/xampp/htdocs/karismaerp/system/database/DB_driver.php</p><p>Line Number: 692</p>	</div>
+</body>
+</html>
+Success Output: {"status":"success","step":"save_final","message":"Penerimaan berhasil disimpan ke LPB dengan status POST, status PO diperbarui, dan draft temporary sudah dibersihkan.","accounting":{"success":true,"message":"Jurnal berhasil diposting.","data":{"id_jurnal":17,"nomor_jurnal":"PJ-202607-00015","status":"POSTED"},"errors":[]},"debug":{"id_lpb":14,"no_po":"Q002\/KIU\/VII\/2026","kd_po":"SKPO310726ADVAN010002","total_detail":3}}
+Success Output: {"status":"success","step":"save_final","message":"Penerimaan berhasil disimpan ke LPB dengan status POST, status PO diperbarui, dan draft temporary sudah dibersihkan.","accounting":{"success":false,"message":"Periode fiskal tidak ditemukan atau sudah CLOSED.","data":null,"errors":["PERIOD_NOT_OPEN"]},"debug":{"id_lpb":16,"no_po":"Q001\/KIU\/VII\/2026D","kd_po":"SKPO300726ADVAN010002","total_detail":2}}

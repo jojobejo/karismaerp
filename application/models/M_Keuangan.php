@@ -325,9 +325,9 @@ class M_Keuangan extends CI_Model
             " . $this->master_barang_text_select('grup', '') . ",
             COALESCE(a.produk_fokus, '') AS produk_fokus,
             COALESCE(a.stock_minimum, 0) AS stock_minimum,
-            COALESCE(a.kotak, 0) AS kotak,
-            COALESCE(a.pcs, 0) AS pcs,
-            COALESCE(a.dus, 0) AS dus,
+            " . ($this->master_barang_field_exists('kotak') ? 'COALESCE(a.kotak, 0) AS kotak,' : '0 AS kotak,') . "
+            " . ($this->master_barang_field_exists('pcs') ? 'COALESCE(a.pcs, 0) AS pcs,' : '0 AS pcs,') . "
+            " . ($this->master_barang_field_exists('dus') ? 'COALESCE(a.dus, 0) AS dus,' : '0 AS dus,') . "
             " . $this->master_barang_text_select('panjang', '0') . ",
             " . $this->master_barang_text_select('lebar', '0') . ",
             " . $this->master_barang_text_select('tinggi', '0') . ",
@@ -404,12 +404,6 @@ class M_Keuangan extends CI_Model
             'kd_suplier'       => $input['kd_suplier'],
             'nama_barang'      => $input['nama_barang'],
             'satuan'           => $input['satuan'],
-            'kotak'          => $input['kotak'],
-            'pcs'            => $input['pcs'],
-            'dus'           => $input['dus'],
-            'panjang'        => $input['panjang'],
-            'lebar'          => $input['lebar'],
-            'tinggi'         => $input['tinggi'],
             'berat'            => $input['berat'],
             'isi'              => $input['isi'],
             'kemasan'          => $input['kemasan'],
@@ -428,6 +422,12 @@ class M_Keuangan extends CI_Model
         }
 
         foreach ([
+            'kotak',
+            'pcs',
+            'dus',
+            'panjang',
+            'lebar',
+            'tinggi',
             'produsen',
             'spesifikasi_merk',
             'golongan',
@@ -549,7 +549,9 @@ class M_Keuangan extends CI_Model
     {
         $this->master_barang_base_query($search, $kelompokDagang);
         $this->db->order_by('a.kode_barang', 'ASC');
-        $this->db->limit((int)$limit, (int)$offset);
+        if ((int)$limit > 0) {
+            $this->db->limit((int)$limit, (int)$offset);
+        }
         return $this->db->get()->result();
     }
 
@@ -577,6 +579,31 @@ class M_Keuangan extends CI_Model
     public function master_barang_raw_by_id($id)
     {
         return $this->db->where('id_barang', (int)$id)->get('tbpo_barang')->row_array();
+    }
+
+    /**
+     * Mengambil satu baris mentah dari tabel tbpo_barang berdasarkan kode_barang untuk proses import CSV.
+     */
+    public function master_barang_raw_by_kode($kodeBarang)
+    {
+        return $this->db->where('kode_barang', trim((string)$kodeBarang))->get('tbpo_barang')->row_array();
+    }
+
+    /**
+     * Memperbarui sebagian kolom master barang secara aman hanya untuk kolom yang tersedia di tabel tbpo_barang.
+     */
+    public function master_barang_update_partial($id, $data)
+    {
+        $filtered = [];
+        foreach ($data as $field => $value) {
+            if ($this->master_barang_field_exists($field)) {
+                $filtered[$field] = $value;
+            }
+        }
+        if (empty($filtered)) {
+            return true;
+        }
+        return $this->db->where('id_barang', (int)$id)->update('tbpo_barang', $filtered);
     }
 
     public function master_barang_by_kode($kodeBarang, $excludeId = 0)
@@ -616,16 +643,17 @@ class M_Keuangan extends CI_Model
     public function master_barang_update_info_lain($id, $input)
     {
         $data = [
-            'kotak' => $input['kotak'],
-            'pcs'   => $input['pcs'],
-            'dus'  => $input['dus'],
-            'panjang' => $input['panjang'],
-            'lebar' => $input['lebar'],
-            'tinggi' => $input['tinggi'],
             'berat'   => $input['berat'],
             'isi'     => $input['isi'],
             'kemasan' => $input['kemasan'],
         ];
+
+        // Sertakan kolom satuan kemasan dan dimensi hanya bila kolomnya tersedia di tabel tbpo_barang
+        foreach (['kotak', 'pcs', 'dus', 'panjang', 'lebar', 'tinggi'] as $dimField) {
+            if ($this->master_barang_field_exists($dimField) && isset($input[$dimField])) {
+                $data[$dimField] = $input[$dimField];
+            }
+        }
 
         // Sertakan kolom Informasi Logistik bila user berhak mengubahnya (Logistik / Admin)
         if (!empty($input['_include_logistik_fields']) && $this->master_barang_field_exists('kategori_logistik') && isset($input['kategori_logistik'])) {

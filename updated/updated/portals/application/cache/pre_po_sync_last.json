@@ -1,0 +1,10 @@
+{
+    "sync_time": "2026-07-07 13:26:35",
+    "source_url": "database:kiucoid_po",
+    "inserted": 0,
+    "updated": 52,
+    "skipped": 0,
+    "discount_rows": 13,
+    "invoice_adjustment_rows": 51,
+    "total_fetched": 53
+}

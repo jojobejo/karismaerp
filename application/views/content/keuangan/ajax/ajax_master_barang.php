@@ -624,6 +624,106 @@
             }
         });
 
+        function buildExportQueryString() {
+            const params = new URLSearchParams();
+            if (currentSearch) {
+                params.set('search', currentSearch);
+            }
+            if (currentKelompokBarang) {
+                params.set('kelompok_barang', currentKelompokBarang);
+            }
+            const qs = params.toString();
+            return qs ? ('?' + qs) : '';
+        }
+
+        $('#btnExportExcelMasterBarang').on('click', function() {
+            window.location.href = "<?= base_url('master_barang/export-excel') ?>" + buildExportQueryString();
+        });
+
+        $('#btnExportCsvMasterBarang').on('click', function() {
+            window.location.href = "<?= base_url('master_barang/export-csv') ?>" + buildExportQueryString();
+        });
+
+        $('#btnTemplateCsvMasterBarang').on('click', function() {
+            window.location.href = "<?= base_url('master_barang/template-csv') ?>";
+        });
+
+        $('#btnImportCsvMasterBarang').on('click', function() {
+            $('#formImportCsvMasterBarang')[0].reset();
+            $('#importCsvIgnoreEmpty').prop('checked', true);
+            $('#importCsvResultBox').addClass('d-none');
+            $('#importCsvErrorList').addClass('d-none').empty();
+            $('#modalImportCsvMasterBarang').modal('show');
+        });
+
+        $('#formImportCsvMasterBarang').on('submit', function(e) {
+            e.preventDefault();
+            const fileInput = $('#importCsvFile')[0];
+            if (!fileInput || !fileInput.files || !fileInput.files.length) {
+                notify('warning', 'Perhatian', 'Silakan pilih file CSV terlebih dahulu.');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file_csv', fileInput.files[0]);
+            formData.append('ignore_empty', $('#importCsvIgnoreEmpty').is(':checked') ? '1' : '0');
+
+            const $btn = $('#btnSubmitImportCsv');
+            const originalHtml = $btn.html();
+            $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Memproses...');
+            $('#importCsvResultBox').addClass('d-none');
+            $('#importCsvErrorList').addClass('d-none').empty();
+
+            $.ajax({
+                url: "<?= base_url('master_barang/import-csv') ?>",
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                dataType: 'json',
+                success: function(resp) {
+                    const ok = !!(resp && resp.status);
+                    const msg = (resp && resp.message) ? resp.message : 'Proses selesai.';
+                    $('#importCsvResultBox').removeClass('d-none');
+                    $('#importCsvResultAlert')
+                        .removeClass('alert-success alert-danger alert-warning')
+                        .addClass(ok ? (resp.summary && resp.summary.failed > 0 ? 'alert-warning' : 'alert-success') : 'alert-danger')
+                        .html('<strong>' + escapeHtml(msg) + '</strong>');
+
+                    if (resp && Array.isArray(resp.errors) && resp.errors.length) {
+                        const errHtml = '<ul class="mb-0 pl-3">' + resp.errors.map(function(err) {
+                            return '<li class="text-danger">' + escapeHtml(err) + '</li>';
+                        }).join('') + '</ul>';
+                        $('#importCsvErrorList').html(errHtml).removeClass('d-none');
+                    }
+
+                    if (ok && resp.summary && resp.summary.updated > 0) {
+                        notify('success', 'Berhasil', msg);
+                        loadList(currentSearch, currentKelompokBarang);
+                    } else if (!ok) {
+                        notify('error', 'Gagal', msg);
+                    } else {
+                        notify('info', 'Informasi', msg);
+                    }
+                },
+                error: function(xhr) {
+                    let message = 'Terjadi kesalahan saat mengimpor file CSV.';
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        message = xhr.responseJSON.message;
+                    }
+                    $('#importCsvResultBox').removeClass('d-none');
+                    $('#importCsvResultAlert')
+                        .removeClass('alert-success alert-warning')
+                        .addClass('alert-danger')
+                        .text(message);
+                    notify('error', 'Gagal', message);
+                },
+                complete: function() {
+                    $btn.prop('disabled', false).html(originalHtml);
+                }
+            });
+        });
+
         setFormReadOnlyState();
         resetKodeAkunDefaults();
 

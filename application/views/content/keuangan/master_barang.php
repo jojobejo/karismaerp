@@ -618,6 +618,20 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                         </div>
                         <?php if (!$isAdmkeu) : ?>
                             <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+                                <button type="button" class="btn btn-outline-success btn-sm" id="btnExportExcelMasterBarang" title="Export data Master Barang ke Excel">
+                                    <i class="fas fa-file-excel mr-1"></i> Export Excel
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnExportCsvMasterBarang" title="Export data Master Barang ke CSV">
+                                    <i class="fas fa-file-csv mr-1"></i> Export CSV
+                                </button>
+                                <button type="button" class="btn btn-outline-warning btn-sm" id="btnTemplateCsvMasterBarang" title="Unduh contoh template CSV untuk update Master Barang">
+                                    <i class="fas fa-download mr-1"></i> Template CSV
+                                </button>
+                                <?php if ($canInfoLainEdit || $canLogistikEdit) : ?>
+                                    <button type="button" class="btn btn-primary btn-sm" id="btnImportCsvMasterBarang" title="Import file CSV untuk update data Master Barang">
+                                        <i class="fas fa-file-upload mr-1"></i> Import CSV
+                                    </button>
+                                <?php endif; ?>
                                 <button type="button" class="btn btn-outline-info btn-sm" id="btnRiwayatMasterBarang">
                                     <i class="fas fa-history mr-1"></i> Riwayat Perubahan
                                 </button>
@@ -1070,6 +1084,61 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                             </table>
                         </div>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Import CSV Update Master Barang -->
+        <div class="modal fade" id="modalImportCsvMasterBarang" tabindex="-1" role="dialog" aria-hidden="true">
+            <div class="modal-dialog modal-lg" role="document">
+                <div class="modal-content">
+                    <div class="modal-header bg-primary text-white">
+                        <h5 class="modal-title">
+                            <i class="fas fa-file-upload mr-1"></i> Import CSV Update Master Barang
+                        </h5>
+                        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <form id="formImportCsvMasterBarang" enctype="multipart/form-data">
+                        <div class="modal-body">
+                            <div class="alert alert-info py-2 px-3 mb-3">
+                                <small>
+                                    <strong>Petunjuk:</strong>
+                                    <ul class="mb-0 pl-3">
+                                        <li>Gunakan tombol <strong>Template CSV</strong> atau hasil <strong>Export CSV</strong> sebagai acuan struktur kolom.</li>
+                                        <li>Pencocokan data dilakukan berdasarkan kolom wajib <code>kode_barang</code>.</li>
+                                        <li>Pembaruan hanya berlaku untuk kolom yang diizinkan sesuai hak akses akun anda.</li>
+                                    </ul>
+                                </small>
+                            </div>
+                            <div class="form-group">
+                                <label for="importCsvFile" class="font-weight-bold">Pilih File CSV (.csv)</label>
+                                <input type="file" class="form-control-file border rounded p-2" id="importCsvFile" name="file_csv" accept=".csv,text/csv" required>
+                            </div>
+                            <div class="form-group form-check mb-0">
+                                <input type="checkbox" class="form-check-input" id="importCsvIgnoreEmpty" name="ignore_empty" value="1" checked>
+                                <label class="form-check-label" for="importCsvIgnoreEmpty">
+                                    Abaikan sel kosong (kolom yang dikosongkan tidak menimpa data lama)
+                                </label>
+                            </div>
+                            <div id="importCsvResultBox" class="mt-3 d-none">
+                                <div class="alert mb-2" id="importCsvResultAlert"></div>
+                                <div id="importCsvErrorList" class="border rounded bg-light p-2 d-none" style="max-height: 200px; overflow-y: auto; font-size: 12px;"></div>
+                            </div>
+                        </div>
+                        <div class="modal-footer justify-content-between">
+                            <a href="<?= base_url('master_barang/template-csv') ?>" class="btn btn-outline-warning btn-sm">
+                                <i class="fas fa-download mr-1"></i> Unduh Template CSV
+                            </a>
+                            <div>
+                                <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Tutup</button>
+                                <button type="submit" class="btn btn-primary btn-sm" id="btnSubmitImportCsv">
+                                    <i class="fas fa-upload mr-1"></i> Proses Import &amp; Update
+                                </button>
+                            </div>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>

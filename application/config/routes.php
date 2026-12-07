@@ -579,12 +579,20 @@ $route['master_barang/store']                       = 'keuangan/C_Keuangan/maste
 $route['master_barang/update']                      = 'keuangan/C_Keuangan/master_barang_update';
 $route['master_barang/delete']                      = 'keuangan/C_Keuangan/master_barang_delete';
 $route['master_barang/logs']                        = 'keuangan/C_Keuangan/master_barang_logs';
+$route['master_barang/export-excel']                = 'keuangan/C_Keuangan/master_barang_export_excel';
+$route['master_barang/export-csv']                  = 'keuangan/C_Keuangan/master_barang_export_csv';
+$route['master_barang/template-csv']                = 'keuangan/C_Keuangan/master_barang_template_csv';
+$route['master_barang/import-csv']                  = 'keuangan/C_Keuangan/master_barang_import_csv';
 $route['purchase/listBarang']                       = 'keuangan/C_Keuangan/master_barang';
 $route['purchase/listBarang/list']                  = 'keuangan/C_Keuangan/master_barang_list';
 $route['purchase/listBarang/detail']                = 'keuangan/C_Keuangan/master_barang_detail';
 $route['purchase/listBarang/store']                 = 'keuangan/C_Keuangan/master_barang_store';
 $route['purchase/listBarang/update']                = 'keuangan/C_Keuangan/master_barang_update';
 $route['purchase/listBarang/delete']                = 'keuangan/C_Keuangan/master_barang_delete';
+$route['purchase/listBarang/export-excel']          = 'keuangan/C_Keuangan/master_barang_export_excel';
+$route['purchase/listBarang/export-csv']            = 'keuangan/C_Keuangan/master_barang_export_csv';
+$route['purchase/listBarang/template-csv']          = 'keuangan/C_Keuangan/master_barang_template_csv';
+$route['purchase/listBarang/import-csv']            = 'keuangan/C_Keuangan/master_barang_import_csv';
 
 // MASTER SUPPLIER
 $route['master_supplier']                           = 'master/C_MasterSupplier/index';
