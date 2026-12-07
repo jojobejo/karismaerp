@@ -119,6 +119,9 @@
             $('#dash-total-pending').text(data.summary.total_pending || 0);
             $('#dash-total-driver').text(data.summary.total_driver || 0);
             $('#dash-total-faktur').text('Total faktur: ' + (data.summary.total_faktur || 0));
+            $('#dash-total-trip-aktif').text((data.operational || {}).total_trip_aktif || 0);
+            $('#dash-total-loading-aktif').text((data.operational || {}).total_loading_aktif || 0);
+            $('#dash-total-do-aktif').text((data.operational || {}).total_do_aktif || 0);
 
             const labels = [];
             const values = [];
@@ -197,6 +200,7 @@
             $('#dash-total-pending').text('0');
             $('#dash-total-driver').text('0');
             $('#dash-total-faktur').text('Total faktur: 0');
+            $('#dash-total-trip-aktif, #dash-total-loading-aktif, #dash-total-do-aktif').text('0');
             $('#dash-top-driver-list').html('<li><span class="text-danger">Gagal memuat data</span></li>');
             $('#dash-top-rute-list').html('<li><span class="text-danger">Gagal memuat data</span></li>');
             $('#dash-bottom-rute-list').html('<li><span class="text-danger">Gagal memuat data</span></li>');

@@ -191,7 +191,7 @@
                         <div class="col-md-6">
                             <h4>Dashboard Distribusi</h4>
                             <div class="text-small">
-                                Ringkasan faktur terkirim dan produktivitas driver tanpa reload halaman.
+                                Ringkasan faktur, trip, loading, dan DO dari alur distribusi aktif.
                             </div>
                             <div class="dash-sub mt-2" id="dash-periode-label">Periode: -</div>
                         </div>
@@ -239,7 +239,7 @@
                         <div class="dash-card">
                             <h6>Driver Produktif</h6>
                             <div class="dash-metric" id="dash-total-driver">0</div>
-                            <div class="dash-sub">Driver dengan DO selesai</div>
+                            <div class="dash-sub">Driver dengan detail DO On Delivery</div>
                         </div>
                     </div>
                     <div class="col-lg-4 mb-3">
@@ -247,6 +247,30 @@
                             <h6>Faktur Pending</h6>
                             <div class="dash-metric" id="dash-total-pending">0</div>
                             <div class="dash-sub">Menunggu terkirim</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-lg-4 mb-3">
+                        <div class="dash-card">
+                            <h6>Trip Aktif</h6>
+                            <div class="dash-metric" id="dash-total-trip-aktif">0</div>
+                            <div class="dash-sub">Trip belum ditutup atau selesai</div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4 mb-3">
+                        <div class="dash-card">
+                            <h6>Loading Berjalan</h6>
+                            <div class="dash-metric" id="dash-total-loading-aktif">0</div>
+                            <div class="dash-sub">Jalur LK dan KK, belum DONE</div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4 mb-3">
+                        <div class="dash-card">
+                            <h6>DO On Delivery</h6>
+                            <div class="dash-metric" id="dash-total-do-aktif">0</div>
+                            <div class="dash-sub">Status DO 5 atau menunggu tambahan</div>
                         </div>
                     </div>
                 </div>
@@ -405,7 +429,7 @@
                         <hr>
                         <div class="table-responsive">
                             <div class="mt-2 text-muted small">
-                                Menampilkan distribusi driver berdasarkan rute <strong>(status DO = selesai)</strong>
+                                Menampilkan DO yang sudah berangkat berdasarkan tanggal pengiriman.
                             </div>
                             <table class="table table-bordered table-striped" id="tbl_driver_rute">
                                 <thead id="thead_rute"></thead>

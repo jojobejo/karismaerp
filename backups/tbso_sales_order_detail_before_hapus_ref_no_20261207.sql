@@ -1,0 +1,87 @@
+-- MySQL dump 10.13  Distrib 8.0.30, for Win64 (x86_64)
+--
+-- Host: localhost    Database: kiucoid_karismaerp_local
+-- ------------------------------------------------------
+-- Server version	8.0.30
+
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!50503 SET NAMES utf8mb4 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
+
+--
+-- Table structure for table `tbso_sales_order_detail`
+--
+
+DROP TABLE IF EXISTS `tbso_sales_order_detail`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `tbso_sales_order_detail` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `id_so` int DEFAULT NULL COMMENT 'FK ke tbso_sales_order.id_so',
+  `no_so` varchar(30) NOT NULL,
+  `kd_barang` varchar(50) NOT NULL,
+  `nama_barang` varchar(200) NOT NULL,
+  `qty` decimal(15,3) NOT NULL,
+  `qty_box` decimal(15,3) NOT NULL DEFAULT '0.000',
+  `qty_satuan` decimal(15,3) NOT NULL DEFAULT '0.000',
+  `isi_per_box` int NOT NULL DEFAULT '1',
+  `satuan` varchar(20) NOT NULL,
+  `expired_date` date NOT NULL,
+  `no_lot` varchar(50) DEFAULT NULL,
+  `pajak` decimal(5,2) NOT NULL DEFAULT '0.00',
+  `disc` decimal(5,2) NOT NULL DEFAULT '0.00',
+  `subtotal_before_disc` decimal(15,2) NOT NULL DEFAULT '0.00',
+  `subtotal_after_disc` decimal(15,2) NOT NULL DEFAULT '0.00',
+  `hrg_satuan` decimal(18,2) NOT NULL,
+  `hrg_pokok` decimal(18,2) NOT NULL DEFAULT '0.00',
+  `harga_pricelist` decimal(18,2) DEFAULT NULL,
+  `is_below_pricelist` tinyint(1) NOT NULL DEFAULT '0',
+  `total_harga` decimal(18,2) NOT NULL,
+  `berat_gram` decimal(12,4) NOT NULL DEFAULT '0.0000',
+  `kubikasi_m3` decimal(12,6) NOT NULL DEFAULT '0.000000',
+  `create_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `create_by` varchar(50) NOT NULL,
+  `qty_faktur` int DEFAULT '0',
+  `qty_siap_faktur` decimal(12,3) DEFAULT NULL,
+  `qty_tidak_terkirim` decimal(12,3) NOT NULL DEFAULT '0.000',
+  `verifikasi_loading_status` varchar(20) NOT NULL DEFAULT 'pending',
+  `verifikasi_loading_note` text,
+  `verifikasi_loading_by` varchar(50) DEFAULT NULL,
+  `verifikasi_loading_at` datetime DEFAULT NULL,
+  `checker_loaded` tinyint(1) NOT NULL DEFAULT '0',
+  `qty_checker_loaded` decimal(15,3) DEFAULT NULL,
+  `ref_no` varchar(100) DEFAULT NULL,
+  `tempo_hari` int DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_sod_idso` (`no_so`),
+  KEY `idx_sod_barang` (`kd_barang`)
+) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `tbso_sales_order_detail`
+--
+
+LOCK TABLES `tbso_sales_order_detail` WRITE;
+/*!40000 ALTER TABLE `tbso_sales_order_detail` DISABLE KEYS */;
+INSERT INTO `tbso_sales_order_detail` VALUES (1,1,'SO/251126/0001','QSPON01','Spontan 400 SL 20 X 200 ml',400.000,20.000,0.000,20,'Btl','2027-07-26','8898',11.00,0.00,32000000.00,32000000.00,80000.00,54054.05,NULL,0,32000000.00,292.5000,0.000638,'2026-11-25 09:39:50','Super Sales',400,NULL,0.000,'verified',NULL,'amar','2026-11-25 10:09:53',1,400.000,NULL,NULL),(2,1,'SO/251126/0001','QPADI45','Padi NK 2133 20 X 1 kg',100.000,100.000,0.000,1,'Pack','2027-10-29','4457',0.00,0.00,10000000.00,10000000.00,100000.00,95000.00,NULL,0,10000000.00,1025.0000,0.002734,'2026-11-25 09:39:50','Super Sales',100,NULL,0.000,'verified',NULL,'amar','2026-11-25 10:09:53',1,100.000,NULL,NULL),(3,2,'SO/251126/0002','QPUPU16','Pupuk MagneWish Powder 10 kg',100.000,100.000,0.000,1,'Zak','2027-10-25','440144',11.00,0.00,5500000.00,5500000.00,55000.00,41441.44,NULL,0,5500000.00,10200.0000,0.002678,'2026-11-25 09:43:52','Super Sales',100,NULL,0.000,'verified',NULL,'amar','2026-11-25 10:08:07',1,100.000,NULL,NULL),(4,2,'SO/251126/0002','QSPON01','Spontan 400 SL 20 X 200 ml',200.000,10.000,0.000,20,'Btl','2027-07-26','8898',11.00,0.00,16000000.00,16000000.00,80000.00,54054.05,NULL,0,16000000.00,292.5000,0.000638,'2026-11-25 09:43:52','Super Sales',200,NULL,0.000,'verified',NULL,'amar','2026-11-25 10:08:07',1,200.000,NULL,NULL),(5,3,'SO/251126/0003','QPUPU16','Pupuk MagneWish Powder 10 kg',100.000,100.000,0.000,1,'Zak','2027-10-25','776495',0.00,0.00,5500000.00,5500000.00,55000.00,45495.50,NULL,0,5500000.00,10200.0000,0.002678,'2026-11-25 10:05:11','Super Sales',0,NULL,0.000,'verified',NULL,'amar','2026-11-25 14:55:54',0,NULL,NULL,NULL),(6,4,'SO/271126/0001','QPUPU16','Pupuk MagneWish Powder 10 kg',10.000,10.000,0.000,1,'Zak','2027-10-25','440144',0.00,0.00,500000.00,500000.00,50000.00,45495.50,NULL,0,500000.00,10.0000,0.002678,'2026-11-27 10:51:52','admin',0,NULL,0.000,'pending',NULL,NULL,NULL,0,NULL,NULL,30),(7,4,'SO/271126/0001','QPADI45','Padi NK 2133 20 X 1 kg',10.000,10.000,0.000,1,'Pack','2027-10-29','4457',0.00,0.00,600000.00,600000.00,60000.00,95000.00,NULL,0,600000.00,1025.0000,0.002734,'2026-11-27 10:51:52','admin',0,NULL,0.000,'pending',NULL,NULL,NULL,0,NULL,NULL,60),(8,5,'SO/271126/0002','QSPON01','Spontan 400 SL 20 X 200 ml',20.000,1.000,0.000,20,'Btl','2027-07-26','8898',0.00,0.00,1000000.00,1000000.00,50000.00,54054.05,NULL,0,1000000.00,292.5000,0.000638,'2026-11-27 10:58:19','admin',0,NULL,0.000,'verified',NULL,'admlog','2026-11-27 10:59:11',0,NULL,NULL,60),(9,5,'SO/271126/0002','QPUPU16','Pupuk MagneWish Powder 10 kg',10.000,10.000,0.000,1,'Zak','2027-10-25','776495',0.00,0.00,600000.00,600000.00,60000.00,45495.50,NULL,0,600000.00,10.0000,0.002678,'2026-11-27 10:58:19','admin',0,NULL,0.000,'verified',NULL,'admlog','2026-11-27 10:59:11',0,NULL,NULL,30),(10,6,'SO/301126/0001','QPUPU16','Pupuk MagneWish Powder 10 kg',100.000,100.000,0.000,1,'Zak','2027-10-25','440144',0.00,0.00,10000000.00,10000000.00,100000.00,45495.50,NULL,0,10000000.00,10.0000,0.002678,'2026-11-30 14:49:07','Super Sales',0,NULL,0.000,'pending',NULL,NULL,NULL,0,NULL,NULL,30),(11,6,'SO/301126/0001','QPUPU16','Pupuk MagneWish Powder 10 kg',100.000,100.000,0.000,1,'Zak','2027-10-25','776495',0.00,0.00,15000000.00,15000000.00,150000.00,45495.50,NULL,0,15000000.00,10.0000,0.002678,'2026-11-30 14:49:07','Super Sales',0,NULL,0.000,'pending',NULL,NULL,NULL,0,NULL,NULL,30),(12,7,'SO/021226/0001','QPUPU16','Pupuk MagneWish Powder 10 kg',100.000,100.000,0.000,1,'Zak','2027-10-25','440144',0.00,0.00,20000000.00,20000000.00,200000.00,45495.50,NULL,0,20000000.00,10.0000,0.002678,'2026-12-02 13:50:51','admin',0,NULL,0.000,'pending',NULL,NULL,NULL,0,NULL,NULL,30),(13,8,'SO/041226/0001','QPUPU16','Pupuk MagneWish Powder 10 kg',5.000,5.000,0.000,1,'Zak','2027-10-25','440144',0.00,0.00,350000.00,350000.00,70000.00,45495.50,70000.00,0,350000.00,10.0000,0.002678,'2026-12-04 09:50:13','admin',0,NULL,0.000,'verified',NULL,'amar','2026-12-04 09:51:41',0,NULL,NULL,0),(14,9,'SO/071226/0001','QPADI45','Padi NK 2133 20 X 1 kg',390.000,0.000,390.000,1,'Pack','2027-10-29','4457',0.00,0.00,47970000.00,47970000.00,123000.00,95000.00,123000.00,0,47970000.00,1025.0000,0.002734,'2026-12-07 09:10:45','admin',0,NULL,0.000,'pending',NULL,NULL,NULL,0,NULL,NULL,30);
+/*!40000 ALTER TABLE `tbso_sales_order_detail` ENABLE KEYS */;
+UNLOCK TABLES;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
+
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+
+-- Dump completed on 2026-12-07 10:27:04

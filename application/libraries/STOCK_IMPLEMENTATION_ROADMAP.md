@@ -119,7 +119,7 @@ Pekerjaan:
 4. SO update/cancel release reservation lama.
 5. DO draft tidak mengubah stock.
 6. DO posted release reserved dan insert `OUT`.
-7. Partial delivery update `qty_delivered`.
+7. Pengiriman parsial dicatat melalui reservation dan detail DO/faktur; `qty_delivered` sudah tidak digunakan.
 8. Buat reconciliation reservation harian.
 9. Blok user double-click dengan idempotency dan UI state.
 10. Tambahkan audit log approval dan posting.

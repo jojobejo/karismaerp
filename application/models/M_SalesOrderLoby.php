@@ -60,6 +60,9 @@ class M_SalesOrderLoby extends CI_Model
 
     private function _prepareSalesOrderDetailData(array $detail)
     {
+        if (!$this->db->field_exists('produk_id', 'tbso_sales_order_detail')) {
+            unset($detail['produk_id']);
+        }
         if (!$this->db->field_exists('harga_approval_by', 'tbso_sales_order_detail')) {
             unset($detail['harga_approval_by']);
         }

@@ -171,6 +171,7 @@ class C_Distribusi extends CI_Controller
         }
 
         $summary = $this->M_Distribusi->dashboard_faktur_summary($start, $end, $rute);
+        $operational = $this->M_Distribusi->dashboard_operational_summary($start, $end, $ket_status, $rute);
         $series = $this->M_Distribusi->dashboard_faktur_series($start, $end, $rute);
         $top_driver = $this->M_Distribusi->dashboard_driver_productif_top($start, $end, 5, $rute);
         $driver_count = $this->M_Distribusi->dashboard_driver_productif_count($start, $end, $rute);
@@ -188,6 +189,11 @@ class C_Distribusi extends CI_Controller
                 'total_pending' => $total_pending,
                 'total_faktur' => $total_faktur,
                 'total_driver' => (int) ($driver_count->total_driver ?? 0),
+            ],
+            'operational' => [
+                'total_trip_aktif' => (int) ($operational->total_trip_aktif ?? 0),
+                'total_loading_aktif' => (int) ($operational->total_loading_aktif ?? 0),
+                'total_do_aktif' => (int) ($operational->total_do_aktif ?? 0),
             ],
             'series' => $series,
             'top_driver' => $top_driver,

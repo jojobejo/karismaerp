@@ -9,59 +9,82 @@ class M_Distribusi extends CI_Model
     {
         return $this->db->query("SELECT
             r.kd_rute AS rute,
-            COALESCE(ROUND(SUM(CASE WHEN p.data_sts = '3' AND CAST(p.delivery_at AS CHAR) <> '0000-00-00' THEN (b.berat * p.qty) ELSE 0 END ) / 1000000, 3), 0) AS tonase_terkirim,
-            COALESCE(ROUND(SUM(CASE WHEN p.data_sts <> '3'THEN (b.berat * p.qty)ELSE 0 END) / 1000000, 3),0) AS tonase_belum_terkirim,
-            COALESCE(ROUND(SUM(b.berat * p.qty) / 1000000, 3),0) AS total_tonase,
-            COUNT(DISTINCT CASE WHEN p.data_sts = '3' AND CAST(p.delivery_at AS CHAR) <> '0000-00-00' THEN p.kd_faktur END) AS total_faktur_terkirim,
-            COUNT(DISTINCT CASE WHEN p.data_sts != '3' THEN p.kd_faktur END) AS total_faktur_pending,
-            COUNT(DISTINCT p.kd_faktur) AS total_faktur
+            COALESCE(ROUND(SUM(CASE WHEN COALESCE(d.status, 0) = 4 OR f.status = 'selesai_do' THEN COALESCE(d.qty, fd.qty, 0) * COALESCE(m.berat, fd.berat_gram, 0) ELSE 0 END) / 1000000, 3), 0) AS tonase_terkirim,
+            COALESCE(ROUND(SUM(CASE WHEN COALESCE(d.status, 0) <> 4 AND f.status <> 'selesai_do' THEN COALESCE(fd.qty, 0) * COALESCE(m.berat, fd.berat_gram, 0) ELSE 0 END) / 1000000, 3), 0) AS tonase_belum_terkirim,
+            COALESCE(ROUND(SUM(CASE WHEN d.kd_faktur IS NOT NULL OR f.status IN ('confirmed', 'proses_do', 'selesai', 'selesai_do') THEN COALESCE(d.qty, fd.qty, 0) * COALESCE(m.berat, fd.berat_gram, 0) ELSE 0 END) / 1000000, 3), 0) AS total_tonase,
+            COUNT(DISTINCT CASE WHEN COALESCE(d.status, 0) = 4 OR f.status = 'selesai_do' THEN f.no_faktur END) AS total_faktur_terkirim,
+            COUNT(DISTINCT CASE WHEN COALESCE(d.status, 0) <> 4 AND f.status <> 'selesai_do' THEN f.no_faktur END) AS total_faktur_pending,
+            COUNT(DISTINCT CASE WHEN d.kd_faktur IS NOT NULL OR f.status IN ('confirmed', 'proses_do', 'selesai_do') THEN f.no_faktur END) AS total_faktur
         FROM tb_rutecs r
-        LEFT JOIN tb_pre_do p
-            ON p.kd_rute = r.kd_rute
-        LEFT JOIN tbpo_barang b
-            ON b.kode_barang = p.kd_barang
+        LEFT JOIN tbso_sales_order so ON COALESCE(NULLIF(so.kd_rute, ''), (SELECT c.kd_rute FROM tb_customer c WHERE c.kd_customer = so.kd_customer LIMIT 1), 'TANPA_RUTE') = r.kd_rute
+        LEFT JOIN tbso_faktur_penjualan f ON f.id_so = so.id_so AND f.status NOT IN ('draft', 'cancelled')
+        LEFT JOIN tbso_faktur_detail fd ON fd.id_faktur = f.id_faktur
+        LEFT JOIN tb_detail_do d ON d.kd_faktur = f.no_faktur AND d.id_pre_do = fd.id
+        LEFT JOIN tbpo_barang m ON m.kode_barang = fd.kd_barang
         GROUP BY r.kd_rute
         ORDER BY tonase_terkirim DESC;
         ")->result();
     }
 
+    public function dashboard_operational_summary($start, $end, $ket_status = null, $rute = null)
+    {
+        $filterTrip = '';
+        $filterLoading = '';
+        $filterDo = '';
+        if ($ket_status) {
+            $escaped = $this->db->escape($ket_status);
+            $filterTrip .= ' AND r.ket_status = ' . $escaped;
+            $filterLoading .= ' AND r.ket_status = ' . $escaped;
+            $filterDo .= ' AND r.ket_status = ' . $escaped;
+        }
+        if ($rute) {
+            $escaped = $this->db->escape($rute);
+            $filterTrip .= ' AND r.kd_rute = ' . $escaped;
+            $filterLoading .= ' AND r.kd_rute = ' . $escaped;
+            $filterDo .= ' AND r.kd_rute = ' . $escaped;
+        }
+        return $this->db->query("
+            SELECT
+                (SELECT COUNT(DISTINCT t.id_trip) FROM tb_delivery_trip t
+                    LEFT JOIN tb_rutecs r ON r.kd_rute = t.kd_rute
+                    WHERE t.tgl_pengiriman BETWEEN ? AND ? {$filterTrip}
+                    AND t.status IN ('DRAFT','VERIFIKASI','SIAP_LOADING','PROSES_LOADING','PROSES_FAKTUR','SIAP_BERANGKAT','MENUNGGU_TAMBAHAN','PROSES_TAMBAHAN')) AS total_trip_aktif,
+                (SELECT COUNT(DISTINCT COALESCE(l.id_trip, l.id)) FROM (
+                    SELECT id, id_trip, tgl, status, is_archived, keterangan FROM tb_loading_lk
+                    UNION ALL SELECT id, id_trip, tgl, status, is_archived, keterangan FROM tb_loading_kk
+                ) l LEFT JOIN tb_delivery_trip t ON t.id_trip = l.id_trip
+                    LEFT JOIN tb_rutecs r ON r.kd_rute = COALESCE(t.kd_rute, l.keterangan)
+                    WHERE l.tgl BETWEEN ? AND ? {$filterLoading}
+                    AND COALESCE(l.is_archived, 0) = 0 AND l.status <> 'DONE') AS total_loading_aktif,
+                (SELECT COUNT(DISTINCT o.kd_do) FROM tb_do o
+                    LEFT JOIN tb_delivery_trip t ON t.id_trip = o.id_trip
+                    LEFT JOIN tb_rutecs r ON r.kd_rute = COALESCE(t.kd_rute, o.regional)
+                    WHERE o.tgl_pengiriman BETWEEN ? AND ? {$filterDo}
+                    AND o.status IN (5, 6)) AS total_do_aktif
+        ", [$start, $end, $start, $end, $start, $end])->row();
+    }
+
     public function total_kirim_do($tanggal = null, $ket_status = null)
     {
         $this->db->select("r.kd_rute AS rute,
-            COUNT(DISTINCT CASE 
-                WHEN p.data_sts = '3' 
-                THEN p.kd_faktur 
-            END) AS total_faktur_terkirim,
-            COUNT(DISTINCT CASE 
-                WHEN p.data_sts <> '3' 
-                THEN p.kd_faktur 
-            END) AS total_faktur_pending,
-            COUNT(DISTINCT p.kd_faktur) AS total_faktur
+            COUNT(DISTINCT CASE WHEN d.status = 4 THEN d.kd_faktur END) AS total_faktur_terkirim,
+            COUNT(DISTINCT CASE WHEN COALESCE(d.status, 0) <> 4 THEN d.kd_faktur END) AS total_faktur_pending,
+            COUNT(DISTINCT d.kd_faktur) AS total_faktur
         ", false);
         $this->db->from('tb_rutecs r');
-        $this->db->join(
-            'tb_pre_do p',
-            "p.kd_rute = r.kd_rute 
-            AND p.delivery_at IS NOT NULL 
-            AND CAST(p.delivery_at AS CHAR) <> '0000-00-00'",
-            'left'
-        );
-
-        if (!empty($ket_status)) {
-            $this->db->where('r.ket_status', $ket_status);
-        }
-
-        if (!empty($tanggal)) {
+        $this->db->join('tb_do o', 'o.regional = r.kd_rute', 'left');
+        $this->db->join('tb_detail_do d', 'd.kd_do = o.kd_do', 'left');
+        if ($ket_status) $this->db->where('r.ket_status', $ket_status);
+        if ($tanggal) {
             $tgl = explode(' - ', $tanggal);
             if (count($tgl) === 2) {
-                $this->db->where('p.delivery_at >=', $tgl[0] . ' 00:00:00');
-                $this->db->where('p.delivery_at <=', $tgl[1] . ' 23:59:59');
+                $this->db->where('o.tgl_pengiriman >=', $tgl[0]);
+                $this->db->where('o.tgl_pengiriman <=', $tgl[1]);
+            } else {
+                $this->db->where('o.tgl_pengiriman', $tanggal);
             }
         }
-
-        $this->db->group_by("r.kd_rute");
-        $this->db->order_by('r.kd_rute', 'ASC');
-
+        $this->db->group_by('r.kd_rute')->order_by('r.kd_rute', 'ASC');
         return $this->db->get()->result();
     }
 
@@ -84,10 +107,13 @@ class M_Distribusi extends CI_Model
             COUNT(DISTINCT o.kd_do) AS total_do
         ', false);
         $this->db->from('tb_do o');
+        $this->db->where('o.driver IS NOT NULL', null, false);
+        $this->db->where('o.driver !=', '');
         $this->db->join('tb_detail_do det', 'det.kd_do = o.kd_do', 'inner');
         $this->db->join('tb_op_driver d', 'd.kd_driver = o.driver', 'inner');
         $this->db->join('tb_rutecs r', 'r.kd_rute = det.kd_rute', 'inner');
-        $this->db->where('o.status', '2');
+        $this->db->where('o.status', '5');
+        $this->db->join('tb_detail_do done', 'done.kd_do = o.kd_do AND done.status = 4', 'inner');
         if (!empty($ket_status)) {
             $this->db->where('r.ket_status', $ket_status);
         }
@@ -158,88 +184,59 @@ class M_Distribusi extends CI_Model
 
     public function persentase_faktur()
     {
-        return $this->db->query("SELECT
-            total_faktur,
-            total_terkirim,
-            total_belum,
-            
-            IF(total_faktur = 0, 0,
-                ROUND((total_terkirim / total_faktur) * 100, 2)
-            ) AS persen_terkirim,
-            
-            IF(total_faktur = 0, 0,
-                ROUND((total_belum / total_faktur) * 100, 2)
-            ) AS persen_belum_terkirim
-
-        FROM (
-            SELECT
-                COUNT(DISTINCT kd_faktur) AS total_faktur,
-                COUNT(DISTINCT CASE WHEN data_sts = '3' THEN kd_faktur END) AS total_terkirim,
-                COUNT(DISTINCT CASE WHEN data_sts = '1' THEN kd_faktur END) AS total_belum
-            FROM tb_pre_do
-        ) x;")->result();
+        return $this->db->query("
+            SELECT total_faktur, total_terkirim, total_belum,
+                IF(total_faktur = 0, 0, ROUND(total_terkirim / total_faktur * 100, 2)) AS persen_terkirim,
+                IF(total_faktur = 0, 0, ROUND(total_belum / total_faktur * 100, 2)) AS persen_belum_terkirim
+            FROM (
+                SELECT COUNT(DISTINCT f.no_faktur) AS total_faktur,
+                    COUNT(DISTINCT CASE WHEN f.status = 'selesai_do' OR EXISTS (
+                        SELECT 1 FROM tb_detail_do d WHERE d.kd_faktur = f.no_faktur AND d.status = 4
+                    ) THEN f.no_faktur END) AS total_terkirim,
+                    COUNT(DISTINCT CASE WHEN f.status IN ('confirmed','proses_do','selesai') AND NOT EXISTS (
+                        SELECT 1 FROM tb_detail_do d WHERE d.kd_faktur = f.no_faktur AND d.status = 4
+                    ) THEN f.no_faktur END) AS total_belum
+                FROM tbso_faktur_penjualan f
+                WHERE f.status NOT IN ('draft','cancelled')
+            ) x
+        ")->result();
     }
 
     public function dashboard_faktur_summary($start, $end, $rute = null)
     {
-        $start_dt = $this->db->escape($start . ' 00:00:00');
-        $end_dt = $this->db->escape($end . ' 23:59:59');
-        $start_date = $this->db->escape($start);
-        $end_date = $this->db->escape($end);
-        $rute_clause = '';
-        if (!empty($rute)) {
-            $rute_clause = ' AND kd_rute = ' . $this->db->escape($rute);
-        }
-
-        $sql = "
+        $routeFilter = $rute ? ' AND x.kd_rute = ' . $this->db->escape($rute) : '';
+        return $this->db->query("
             SELECT
-                COUNT(DISTINCT CASE 
-                    WHEN data_sts = '3'
-                        AND delivery_at IS NOT NULL
-                        AND CAST(delivery_at AS CHAR) <> '0000-00-00'
-                        AND delivery_at BETWEEN {$start_dt} AND {$end_dt}
-                        {$rute_clause}
-                    THEN kd_faktur
-                END) AS total_terkirim,
-                COUNT(DISTINCT CASE 
-                    WHEN data_sts = '1'
-                        AND (
-                            (delivery_at IS NOT NULL
-                                AND CAST(delivery_at AS CHAR) <> '0000-00-00'
-                                AND delivery_at BETWEEN {$start_dt} AND {$end_dt})
-                            OR (
-                                (delivery_at IS NULL OR CAST(delivery_at AS CHAR) = '0000-00-00')
-                                AND STR_TO_DATE(tgl_inputer, '%e/%c/%Y') BETWEEN {$start_date} AND {$end_date}
-                            )
-                        )
-                        {$rute_clause}
-                    THEN kd_faktur
-                END) AS total_pending
-            FROM tb_pre_do
-        ";
-
-        return $this->db->query($sql)->row();
+                COUNT(DISTINCT CASE WHEN EXISTS (
+                    SELECT 1 FROM tb_detail_do d JOIN tb_do o ON o.kd_do = d.kd_do
+                    WHERE d.kd_faktur = x.no_faktur AND d.status = 4 AND o.tgl_pengiriman BETWEEN ? AND ?
+                ) THEN x.no_faktur END) AS total_terkirim,
+                COUNT(DISTINCT CASE WHEN x.status IN ('confirmed','proses_do','selesai') AND NOT EXISTS (
+                    SELECT 1 FROM tb_detail_do d WHERE d.kd_faktur = x.no_faktur AND d.status = 4
+                ) AND x.tanggal_faktur BETWEEN ? AND ? THEN x.no_faktur END) AS total_pending
+            FROM (
+                SELECT f.no_faktur, f.status, f.tanggal_faktur,
+                    COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') AS kd_rute
+                FROM tbso_faktur_penjualan f
+                LEFT JOIN tbso_sales_order so ON so.id_so = f.id_so
+                LEFT JOIN tb_customer c ON c.kd_customer = f.kd_customer
+                WHERE f.status NOT IN ('draft','cancelled')
+            ) x WHERE 1=1 {$routeFilter}
+        ", [$start, $end, $start, $end])->row();
     }
 
     public function dashboard_faktur_series($start, $end, $rute = null)
     {
-        $this->db->select([
-            "DATE(delivery_at) AS tgl",
-            "COUNT(DISTINCT kd_faktur) AS total_terkirim"
-        ], false);
-        $this->db->from('tb_pre_do');
-        $this->db->where('data_sts', '3');
-        $this->db->where('delivery_at IS NOT NULL', null, false);
-        $this->db->where("CAST(delivery_at AS CHAR) <> '0000-00-00'", null, false);
-        $this->db->where('delivery_at >=', $start . ' 00:00:00');
-        $this->db->where('delivery_at <=', $end . ' 23:59:59');
-        if (!empty($rute)) {
-            $this->db->where('kd_rute', $rute);
-        }
-        $this->db->group_by('DATE(delivery_at)');
-        $this->db->order_by('DATE(delivery_at)', 'ASC');
-
-        return $this->db->get()->result();
+        $routeFilter = $rute ? " AND COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = " . $this->db->escape($rute) : '';
+        return $this->db->query("
+            SELECT o.tgl_pengiriman AS tgl, COUNT(DISTINCT d.kd_faktur) AS total_terkirim
+            FROM tb_do o JOIN tb_detail_do d ON d.kd_do = o.kd_do AND d.status = 4
+            LEFT JOIN tbso_faktur_penjualan f ON f.no_faktur = d.kd_faktur
+            LEFT JOIN tbso_sales_order so ON so.id_so = f.id_so
+            LEFT JOIN tb_customer c ON c.kd_customer = f.kd_customer
+            WHERE o.tgl_pengiriman BETWEEN ? AND ? {$routeFilter}
+            GROUP BY o.tgl_pengiriman ORDER BY o.tgl_pengiriman ASC
+        ", [$start, $end])->result();
     }
 
     public function dashboard_driver_productif_top($start, $end, $limit = 5, $rute = null)
@@ -255,7 +252,8 @@ class M_Distribusi extends CI_Model
             $this->db->join('tb_detail_do det', 'det.kd_do = o.kd_do', 'inner');
             $this->db->where('det.kd_rute', $rute);
         }
-        $this->db->where('o.status', '2');
+        $this->db->where('o.status', '5');
+        $this->db->join('tb_detail_do done', 'done.kd_do = o.kd_do AND done.status = 4', 'inner');
         $this->db->where('o.tgl_pengiriman >=', $start);
         $this->db->where('o.tgl_pengiriman <=', $end);
         $this->db->group_by(['d.kd_driver', 'd.nama_driver']);
@@ -269,11 +267,14 @@ class M_Distribusi extends CI_Model
     {
         $this->db->select('COUNT(DISTINCT o.driver) AS total_driver', false);
         $this->db->from('tb_do o');
+        $this->db->where('o.driver IS NOT NULL', null, false);
+        $this->db->where('o.driver !=', '');
         if (!empty($rute)) {
             $this->db->join('tb_detail_do det', 'det.kd_do = o.kd_do', 'inner');
             $this->db->where('det.kd_rute', $rute);
         }
-        $this->db->where('o.status', '2');
+        $this->db->where('o.status', '5');
+        $this->db->join('tb_detail_do done', 'done.kd_do = o.kd_do AND done.status = 4', 'inner');
         $this->db->where('o.tgl_pengiriman >=', $start);
         $this->db->where('o.tgl_pengiriman <=', $end);
 
@@ -284,19 +285,11 @@ class M_Distribusi extends CI_Model
     {
         $this->db->select([
             'r.kd_rute',
-            'COUNT(DISTINCT p.kd_faktur) AS total_faktur'
+            'COUNT(DISTINCT d.kd_faktur) AS total_faktur'
         ], false);
         $this->db->from('tb_rutecs r');
-        $this->db->join(
-            'tb_pre_do p',
-            "p.kd_rute = r.kd_rute 
-            AND p.data_sts = '3' 
-            AND p.delivery_at IS NOT NULL 
-            AND CAST(p.delivery_at AS CHAR) <> '0000-00-00'
-            AND p.delivery_at >= " . $this->db->escape($start . ' 00:00:00') . "
-            AND p.delivery_at <= " . $this->db->escape($end . ' 23:59:59'),
-            'left'
-        );
+        $this->db->join('tb_do o', "o.regional = r.kd_rute AND o.status = 5 AND o.tgl_pengiriman BETWEEN " . $this->db->escape($start) . " AND " . $this->db->escape($end), 'left');
+        $this->db->join('tb_detail_do d', 'd.kd_do = o.kd_do AND d.status = 4', 'left');
 
         if (!empty($ket_status)) {
             $this->db->where('r.ket_status', $ket_status);
@@ -304,9 +297,9 @@ class M_Distribusi extends CI_Model
 
         $this->db->group_by('r.kd_rute');
         if ($min_total !== null) {
-            $this->db->having('COUNT(DISTINCT p.kd_faktur) <', (int) $min_total, false);
+            $this->db->having('COUNT(DISTINCT d.kd_faktur) <', (int) $min_total, false);
             if ($exclude_zero) {
-                $this->db->having('COUNT(DISTINCT p.kd_faktur) >', 0, false);
+                $this->db->having('COUNT(DISTINCT d.kd_faktur) >', 0, false);
             }
         }
         $this->db->order_by('total_faktur', $order);
@@ -316,21 +309,7 @@ class M_Distribusi extends CI_Model
     }
     public function total_tonase_by_rute()
     {
-        return $this->db->query("SELECT
-            r.kd_rute AS rute,
-            COALESCE(ROUND(SUM(CASE WHEN p.data_sts = '3' AND p.delivery_at BETWEEN '2026-01-20' AND '2026-01-22' THEN (b.berat * p.qty) ELSE 0 END ) / 1000000, 3),0) AS tonase_terkirim,
-            COALESCE(ROUND(SUM(CASE WHEN p.data_sts <> '3' AND p.delivery_at BETWEEN '2026-01-20' AND '2026-01-22' THEN (b.berat * p.qty) ELSE 0 END) / 1000000, 3),0) AS tonase_belum_terkirim,
-            COALESCE(ROUND(SUM(CASE WHEN p.delivery_at BETWEEN '2026-01-20' AND '2026-01-22' THEN (b.berat * p.qty) ELSE 0 END) / 1000000, 3),0) AS total_tonase,
-            COUNT(DISTINCT CASE WHEN p.data_sts = '3' AND p.delivery_at BETWEEN '2026-01-20' AND '2026-01-22' THEN p.kd_faktur END) AS total_faktur_terkirim,
-            COUNT(DISTINCT CASE WHEN p.data_sts <> '3' AND p.delivery_at BETWEEN '2026-01-20' AND '2026-01-22' THEN p.kd_faktur END) AS total_faktur_pending,
-            COUNT(DISTINCT CASE WHEN p.delivery_at BETWEEN '2026-01-20' AND '2026-01-22' THEN p.kd_faktur END) AS total_faktur
-        FROM tb_rutecs r
-        LEFT JOIN tb_pre_do p
-            ON p.kd_rute = r.kd_rute
-        LEFT JOIN tbpo_barang b
-            ON b.kode_barang = p.kd_barang
-        GROUP BY r.kd_rute
-        ORDER BY tonase_terkirim DESC;")->result();
+        return $this->tonase_all_do_done();
     }
 
     public function get_driver_rute_matrix($tanggal)
@@ -346,8 +325,8 @@ class M_Distribusi extends CI_Model
 
         $this->db->from('tb_do a');
         $this->db->join('tb_detail_do b', 'b.kd_do = a.kd_do');
-        $this->db->where('a.status !=', '1');
-        $this->db->where('b.status !=', '1');
+        $this->db->where('a.status', '5');
+        $this->db->where('b.status', '4');
         $this->db->where('a.regional !=', 'onsite');
 
         if (!empty($tanggal)) {
@@ -567,24 +546,22 @@ class M_Distribusi extends CI_Model
 
     public function detail_tonase_rute($rute)
     {
-        return $this->db->query("SELECT
-        a.kd_faktur,
-        a.kd_customer,
-        COUNT(a.kd_barang) AS total_barang,
-        COALESCE(ROUND(SUM(b.berat * a.qty) / 1000000, 3), 0) AS total_tonase,
-        CASE 
-            WHEN a.data_sts = '3' THEN 'Terkirim'
-            WHEN a.data_sts = '1' THEN 'Belum Terkirim'
-            ELSE 'Status Tidak Dikenal'
-        END AS keterangan_status
-    FROM tb_pre_do a
-    LEFT JOIN tbpo_barang b 
-        ON b.kode_barang = a.kd_barang
-    WHERE a.kd_rute = '$rute'
-    GROUP BY 
-        a.kd_faktur,
-        a.kd_customer,
-        a.data_sts;
-        ")->result();
+        return $this->db->query("
+            SELECT f.no_faktur AS kd_faktur, f.kd_customer,
+                COUNT(fd.id) AS total_barang,
+                COALESCE(ROUND(SUM(fd.qty * COALESCE(m.berat, fd.berat_gram, 0)) / 1000000, 3), 0) AS total_tonase,
+                CASE WHEN MAX(CASE WHEN d.status = 4 THEN 1 ELSE 0 END) = 1 OR f.status = 'selesai_do'
+                    THEN 'Terkirim' ELSE 'Belum Terkirim' END AS keterangan_status
+            FROM tbso_faktur_penjualan f
+            JOIN tbso_faktur_detail fd ON fd.id_faktur = f.id_faktur
+            LEFT JOIN tbso_sales_order so ON so.id_so = f.id_so
+            LEFT JOIN tb_customer c ON c.kd_customer = f.kd_customer
+            LEFT JOIN tb_detail_do d ON d.kd_faktur = f.no_faktur AND d.id_pre_do = fd.id
+            LEFT JOIN tbpo_barang m ON m.kode_barang = fd.kd_barang
+            WHERE COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ?
+                AND f.status NOT IN ('draft','cancelled')
+            GROUP BY f.id_faktur, f.no_faktur, f.kd_customer, f.status
+            ORDER BY f.tanggal_faktur DESC, f.no_faktur DESC
+        ", [$rute])->result();
     }
 }

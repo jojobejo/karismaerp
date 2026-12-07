@@ -1,6 +1,12 @@
 <?php
 $menus = [
     [
+        'title' => 'Mutasi Jurnal',
+        'icon'  => 'fas fa-book',
+        'url'   => base_url('laporan/keuangan/jurnal-transaksi'),
+        'desc'  => 'Rincian mutasi transaksi jurnal umum dan ayat jurnal.',
+    ],
+    [
         'title' => 'TAGPD',
         'icon'  => 'fas fa-file-invoice-dollar',
         'url'   => base_url('laporan/lainnya/tagpd'),

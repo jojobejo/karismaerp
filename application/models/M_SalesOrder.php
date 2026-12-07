@@ -11,13 +11,13 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  *  - Pengiriman parsial: qty_order vs qty_faktur vs qty_outstanding.
  *  - Qty Reserved berjalan di tberp_stock_batch: saat draft SO dibuat -> RESERVE,
  *    saat difakturkan → OUT dan qty_reserved ikut berkurang.
- *  - SO dianggap Completed apabila seluruh qty_outstanding = 0.
+ *  - SO dianggap Completed apabila seluruh sisa qty (qty - qty_faktur) = 0.
  *
  * TABEL BARU yang dibutuhkan:
  *  - tbso_faktur_penjualan  : header faktur (no_faktur, id_so, ...)
  *  - tbso_faktur_detail     : detail faktur (per baris barang per faktur)
  *  - tbso_sales_order       : HAPUS kolom no_faktur (sudah pindah ke tabel faktur)
- *  - tbso_sales_order_detail: tambah kolom qty_faktur, qty_outstanding
+ *  - tbso_sales_order_detail: qty_faktur menyimpan kuantitas yang difakturkan; sisa dihitung dari qty - qty_faktur
  *
  * DDL RINGKAS (jalankan sekali di DB):
  * -----------------------------------------------------------------------
@@ -29,9 +29,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  * ALTER TABLE tbso_sales_order_detail
  *   ADD COLUMN qty_faktur    DECIMAL(12,3) NOT NULL DEFAULT 0
  *     COMMENT 'total qty yang sudah dibuat faktur',
- *   ADD COLUMN qty_outstanding DECIMAL(12,3) GENERATED ALWAYS AS
- *     (qty - qty_faktur) STORED
- *     COMMENT 'sisa qty belum difakturkan';
+ *   -- Sisa qty tidak disimpan sebagai kolom agar nilainya tidak usang.
  *
  * CREATE TABLE IF NOT EXISTS tbso_faktur_penjualan (
  *   id_faktur       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -153,6 +151,9 @@ class M_SalesOrder extends CI_Model
 
     private function _prepareSalesOrderDetailData(array $detail)
     {
+        if (!$this->db->field_exists('produk_id', 'tbso_sales_order_detail')) {
+            unset($detail['produk_id']);
+        }
         if (!$this->db->field_exists('harga_approval_by', 'tbso_sales_order_detail')) {
             unset($detail['harga_approval_by']);
         }
@@ -1838,7 +1839,6 @@ class M_SalesOrder extends CI_Model
             $plFlags = $this->resolve_pricelist_flags($d['kd_barang'] ?? '', $d['hrg_satuan'] ?? 0, $pricelistMap, $d['qty_box'] ?? 0);
             $d['harga_pricelist']    = $plFlags['harga_pricelist'];
             $d['is_below_pricelist'] = $plFlags['is_below_pricelist'];
-            // qty_outstanding = generated column di DB, tidak perlu diisi
             $d = $this->_prepareSalesOrderDetailData($d);
             $this->db->insert('tbso_sales_order_detail', $d);
 

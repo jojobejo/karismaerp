@@ -374,7 +374,7 @@ Aturan:
 - Insert ledger `OUT` untuk DO posted.
 - Turunkan `qty_on_hand`.
 - Turunkan `qty_reserved`.
-- Update `qty_delivered` pada SO detail jika perlu.
+- Status pemenuhan SO dihitung dari reservation dan detail DO/faktur; jangan mengandalkan kolom lama `qty_delivered`.
 
 ### Method: reconcileReservation
 

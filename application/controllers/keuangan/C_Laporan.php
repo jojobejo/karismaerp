@@ -990,7 +990,7 @@ class C_Laporan extends CI_Controller
     // ====================================================
     public function jurnal_transaksi_report()
     {
-        $data['page_title'] = 'KARISMA - LAPORAN JURNAL TRANSAKSI';
+        $data['page_title'] = 'KARISMA - MUTASI JURNAL';
         $this->load->view('partial/main/header.php', $data);
         $this->load->view('content/keuangan/laporan/laporan_keuangan/jurnal_transaksi.php', $data);
         $this->load->view('partial/main/footergdg.php');

@@ -88,9 +88,9 @@
                 <div class="row mb-2 align-items-center">
                     <div class="col-sm-6">
                         <h1 class="m-0 text-dark font-weight-bold">
-                            <i class="fas fa-file-invoice-dollar text-info mr-2"></i> Report Jurnal Transaksi
+                            <i class="fas fa-file-invoice-dollar text-info mr-2"></i> Mutasi Jurnal
                         </h1>
-                        <small class="text-muted">Laporan Buku Jurnal Transaksi Akuntansi & Rincian Pembayaran</small>
+                        <small class="text-muted">Mutasi Jurnal Akuntansi & Rincian Pembayaran</small>
                     </div>
                     <div class="col-sm-6">
                         <ol class="breadcrumb float-sm-right bg-transparent p-0 mb-0">

@@ -1,12 +1,6 @@
 <?php
 $menus = [
     [
-        'title' => 'Laporan Jurnal Transaksi',
-        'icon'  => 'fas fa-book',
-        'url'   => base_url('laporan/keuangan/jurnal-transaksi'),
-        'desc'  => 'Laporan rincian semua transaksi jurnal umum dan ayat jurnal.',
-    ],
-    [
         'title'   => 'Arus Kas - Rangkuman',
         'icon'    => 'fas fa-file-invoice-dollar',
         'url'     => 'javascript:void(0)',
