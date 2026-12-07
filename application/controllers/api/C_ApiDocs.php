@@ -116,6 +116,58 @@ class C_ApiDocs extends CI_Controller
     }
 
     /**
+     * Daftar profil environment API yang tersedia (Lokal & Production).
+     */
+    private function get_environment_profiles()
+    {
+        $localBaseUrl = rtrim(base_url('api/v1'), '/');
+        $prodBaseUrl  = 'https://api.karismaerp.com/api/v1';
+
+        return [
+            'local' => [
+                'key'         => 'local',
+                'label'       => 'Lokal (Development)',
+                'short_label' => 'Lokal',
+                'base_url'    => $localBaseUrl,
+                'badge_class' => 'badge-info',
+                'description' => 'Server lokal / development saat ini untuk pengujian internal.',
+            ],
+            'production' => [
+                'key'         => 'production',
+                'label'       => 'Production (api.karismaerp.com)',
+                'short_label' => 'Production',
+                'base_url'    => $prodBaseUrl,
+                'badge_class' => 'badge-danger',
+                'description' => 'Server live production pada subdomain https://api.karismaerp.com.',
+            ],
+        ];
+    }
+
+    /**
+     * Menentukan environment aktif berdasarkan input, session, atau host saat ini.
+     */
+    private function resolve_active_environment($requestedEnv = null)
+    {
+        $profiles = $this->get_environment_profiles();
+        $requested = strtolower(trim((string)$requestedEnv));
+        if ($requested !== '' && isset($profiles[$requested])) {
+            return $requested;
+        }
+
+        $sessionEnv = strtolower(trim((string)$this->session->userdata('api_docs_env')));
+        if ($sessionEnv !== '' && isset($profiles[$sessionEnv])) {
+            return $sessionEnv;
+        }
+
+        $httpHost = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+        if (strpos($httpHost, 'api.karismaerp.com') !== false || (defined('ENVIRONMENT') && ENVIRONMENT === 'production')) {
+            return 'production';
+        }
+
+        return 'local';
+    }
+
+    /**
      * Halaman utama Portal Dokumentasi API.
      */
     public function index()
@@ -133,9 +185,14 @@ class C_ApiDocs extends CI_Controller
             }
         }
 
+        $envProfiles = $this->get_environment_profiles();
+        $activeEnv   = $this->resolve_active_environment($this->input->get('env', true));
+
         $data['page_title'] = 'KARISMA - Dokumentasi API & Log Perubahan';
         $data['gudangid'] = 0;
-        $data['api_base_url'] = rtrim(base_url('api/v1'), '/');
+        $data['env_profiles'] = $envProfiles;
+        $data['active_env'] = $activeEnv;
+        $data['api_base_url'] = $envProfiles[$activeEnv]['base_url'];
         $data['can_manage_keys'] = $canManageKeys;
         $data['clients'] = $canManageKeys ? $clients : [];
         $data['default_test_key'] = $canManageKeys ? $defaultTestKey : '';
@@ -147,6 +204,31 @@ class C_ApiDocs extends CI_Controller
         $this->load->view('content/api/docs/index.php', $data);
         $this->load->view('partial/main/footergdg.php', $data);
         $this->load->view('content/api/docs/ajax_docs.php', $data);
+    }
+
+    /**
+     * Menyimpan pilihan environment aktif (local / production) ke session via AJAX.
+     */
+    public function ajax_set_environment()
+    {
+        $env = strtolower(trim((string)$this->input->post('env', true)));
+        $profiles = $this->get_environment_profiles();
+
+        if (!isset($profiles[$env])) {
+            return $this->json_response([
+                'status'  => false,
+                'message' => 'Environment tidak valid. Pilih "local" atau "production".',
+            ], 422);
+        }
+
+        $this->session->set_userdata('api_docs_env', $env);
+
+        return $this->json_response([
+            'status'  => true,
+            'env'     => $env,
+            'profile' => $profiles[$env],
+            'message' => 'Environment API berhasil dialihkan ke ' . $profiles[$env]['label'] . '.',
+        ]);
     }
 
     public function ajax_clients()
@@ -310,13 +392,15 @@ class C_ApiDocs extends CI_Controller
     }
 
     /**
-     * Menghasilkan dan mengunduh file Postman Collection v2.1 siap import.
+     * Menghasilkan dan mengunduh file Postman Collection v2.1 siap import sesuai environment aktif.
      */
     public function download_postman_collection()
     {
-        $baseUrl = rtrim(base_url('api/v1'), '/');
-        $groups = $this->build_endpoint_catalog();
-        $folders = [];
+        $profiles  = $this->get_environment_profiles();
+        $activeEnv = $this->resolve_active_environment($this->input->get('env', true));
+        $baseUrl   = $profiles[$activeEnv]['base_url'];
+        $groups    = $this->build_endpoint_catalog();
+        $folders   = [];
 
         foreach ($groups as $group) {
             $items = [];
@@ -369,15 +453,18 @@ class C_ApiDocs extends CI_Controller
             ];
         }
 
+        $envLabel = $profiles[$activeEnv]['short_label'];
         $collection = [
             'info' => [
-                '_postman_id' => 'karisma-erp-master-api-v1',
-                'name'        => 'KARISMA ERP Master API v1 (Barang, Supplier & Audit Log)',
-                'description' => 'Koleksi endpoint resmi untuk integrasi CRUD Master Barang, Master Supplier, dan Audit Log Perubahan.',
+                '_postman_id' => 'karisma-erp-master-api-v1-' . $activeEnv,
+                'name'        => 'KARISMA ERP Master API v1 [' . $envLabel . '] (Barang, Supplier & Audit Log)',
+                'description' => 'Koleksi endpoint resmi untuk integrasi CRUD Master Barang, Master Supplier, dan Audit Log Perubahan. Environment aktif: ' . $profiles[$activeEnv]['label'] . '.',
                 'schema'      => 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
             ],
             'variable' => [
                 ['key' => 'base_url', 'value' => $baseUrl, 'type' => 'string'],
+                ['key' => 'base_url_local', 'value' => $profiles['local']['base_url'], 'type' => 'string'],
+                ['key' => 'base_url_production', 'value' => $profiles['production']['base_url'], 'type' => 'string'],
                 ['key' => 'api_key', 'value' => 'MASUKKAN_API_KEY_ANDA', 'type' => 'string'],
                 ['key' => 'actor_name', 'value' => 'Integrasi Sistem', 'type' => 'string'],
             ],
@@ -385,9 +472,10 @@ class C_ApiDocs extends CI_Controller
         ];
 
         $json = json_encode($collection, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $fileName = 'KARISMA_ERP_Master_API_v1_' . $activeEnv . '.postman_collection.json';
 
         return $this->output
-            ->set_header('Content-Disposition: attachment; filename="KARISMA_ERP_Master_API_v1.postman_collection.json"')
+            ->set_header('Content-Disposition: attachment; filename="' . $fileName . '"')
             ->set_content_type('application/json', 'utf-8')
             ->set_output($json);
     }

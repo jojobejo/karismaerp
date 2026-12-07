@@ -1,9 +1,12 @@
 <script>
     $(function() {
-        const apiBaseUrl = <?= json_encode(isset($api_base_url) ? $api_base_url : rtrim(base_url('api/v1'), '/')) ?>;
+        const envProfiles = <?= json_encode(isset($env_profiles) ? $env_profiles : []) ?>;
+        let activeEnv = <?= json_encode(isset($active_env) ? $active_env : 'local') ?>;
+        let apiBaseUrl = <?= json_encode(isset($api_base_url) ? $api_base_url : rtrim(base_url('api/v1'), '/')) ?>;
         const docsBaseUrl = <?= json_encode(rtrim(base_url('api_docs'), '/')) ?>;
         const endpointsCatalog = <?= json_encode(isset($endpoint_groups) ? $endpoint_groups : []) ?>;
         const canManageKeys = <?= !empty($can_manage_keys) ? 'true' : 'false' ?>;
+        const ENV_STORAGE_KEY = 'karisma_api_docs_env';
 
         const endpointIndex = {};
         endpointsCatalog.forEach(function(g) {
@@ -50,7 +53,64 @@
         }
 
         $(document).on('click', '.btn-copy-text', function() {
-            copyText($(this).data('copy') || '');
+            copyText($(this).attr('data-copy') || '');
+        });
+
+        function applyEnvironment(envKey, persistToServer) {
+            if (!envProfiles || !envProfiles[envKey]) {
+                return;
+            }
+            const profile = envProfiles[envKey];
+            activeEnv = envKey;
+            apiBaseUrl = profile.base_url;
+
+            // Perbarui UI Hero Banner & tombol switch
+            $('.env-switch-btn').removeClass('active');
+            $('.env-switch-btn[data-env="' + envKey + '"]').addClass('active');
+            $('#apiDocsHeroBanner').toggleClass('env-production-active', envKey === 'production');
+            $('#heroEnvBadge')
+                .removeClass('badge-info badge-danger')
+                .addClass(envKey === 'production' ? 'badge-danger' : 'badge-info')
+                .html('<i class="fas fa-server mr-1"></i> ENV: ' + esc((profile.short_label || envKey).toUpperCase()));
+
+            $('#heroBaseUrl').text(apiBaseUrl);
+            $('#btnCopyHeroBaseUrl').attr('data-copy', apiBaseUrl);
+
+            // Perbarui link Download Postman Collection
+            const postmanBase = $('#btnDownloadPostman').data('base-href') || (docsBaseUrl + '/postman');
+            $('#btnDownloadPostman').attr('href', postmanBase + '?env=' + encodeURIComponent(envKey));
+
+            // Tampilkan / sembunyikan alert peringatan mode production
+            $('#productionEnvAlert').toggleClass('d-none', envKey !== 'production');
+
+            // Render ulang seluruh snippet kode agar mengikuti Base URL terbaru
+            renderAllSnippets();
+
+            try {
+                localStorage.setItem(ENV_STORAGE_KEY, envKey);
+            } catch (e) {}
+
+            if (persistToServer) {
+                $.post(docsBaseUrl + '/environment', { env: envKey }, function(resp) {
+                    if (resp && resp.status && typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            toast: true,
+                            position: 'top-end',
+                            icon: envKey === 'production' ? 'warning' : 'info',
+                            title: resp.message || ('Environment dialihkan ke ' + profile.label),
+                            showConfirmButton: false,
+                            timer: 2400
+                        });
+                    }
+                }, 'json');
+            }
+        }
+
+        $(document).on('click', '.env-switch-btn, .env-switch-btn-inline', function() {
+            const targetEnv = $(this).data('env');
+            if (targetEnv && targetEnv !== activeEnv) {
+                applyEnvironment(targetEnv, true);
+            }
         });
 
         $(document).on('click', '.btn-copy-input', function() {
@@ -556,7 +616,17 @@
             }
         });
 
-        renderAllSnippets();
+        // Sinkronkan preferensi environment tersimpan di localStorage jika ada
+        try {
+            const savedEnv = localStorage.getItem(ENV_STORAGE_KEY);
+            if (savedEnv && envProfiles[savedEnv] && savedEnv !== activeEnv) {
+                applyEnvironment(savedEnv, true);
+            } else {
+                renderAllSnippets();
+            }
+        } catch (e) {
+            renderAllSnippets();
+        }
 
         if (window.location.hash === '#tab-logs') {
             $('#tab-logs-link').tab('show');

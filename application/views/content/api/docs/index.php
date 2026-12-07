@@ -1,4 +1,6 @@
 <?php
+$envProfiles = isset($env_profiles) && is_array($env_profiles) ? $env_profiles : [];
+$activeEnv = isset($active_env) && isset($envProfiles[$active_env]) ? (string)$active_env : 'local';
 $apiBase = isset($api_base_url) ? (string)$api_base_url : rtrim(base_url('api/v1'), '/');
 $canManageKeys = !empty($can_manage_keys);
 $clientList = isset($clients) && is_array($clients) ? $clients : [];
@@ -15,6 +17,10 @@ $actorDefault = isset($actor_default_name) ? (string)$actor_default_name : 'Deve
         padding: 22px 24px;
         margin-bottom: 18px;
         box-shadow: 0 10px 25px rgba(15, 23, 42, .14);
+        transition: background .3s ease;
+    }
+    .api-docs-page .hero-banner.env-production-active {
+        background: linear-gradient(135deg, #0f172a 0%, #3b1d36 55%, #991b1b 100%);
     }
     .api-docs-page .hero-base-box {
         background: rgba(255, 255, 255, .12);
@@ -25,6 +31,51 @@ $actorDefault = isset($actor_default_name) ? (string)$actor_default_name : 'Deve
         align-items: center;
         gap: 10px;
         flex-wrap: wrap;
+    }
+    .api-docs-page .env-switch-group {
+        display: inline-flex;
+        align-items: center;
+        background: rgba(15, 23, 42, .55);
+        border: 1px solid rgba(255, 255, 255, .22);
+        border-radius: 8px;
+        padding: 3px;
+        gap: 4px;
+    }
+    .api-docs-page .env-switch-btn {
+        border: 0;
+        background: transparent;
+        color: rgba(255, 255, 255, .78);
+        font-size: 12px;
+        font-weight: 700;
+        padding: 5px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all .2s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .api-docs-page .env-switch-btn:hover {
+        color: #fff;
+        background: rgba(255, 255, 255, .12);
+    }
+    .api-docs-page .env-switch-btn.active[data-env="local"] {
+        background: #0ea5e9;
+        color: #fff;
+        box-shadow: 0 2px 8px rgba(14, 165, 233, .45);
+    }
+    .api-docs-page .env-switch-btn.active[data-env="production"] {
+        background: #ef4444;
+        color: #fff;
+        box-shadow: 0 2px 8px rgba(239, 68, 68, .45);
+    }
+    .api-docs-page .env-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+        background: currentColor;
+        opacity: .85;
     }
     .api-docs-page .method-badge {
         font-size: 11px;
@@ -108,15 +159,18 @@ $actorDefault = isset($actor_default_name) ? (string)$actor_default_name : 'Deve
         <div class="content-wrapper">
             <section class="content pt-3">
                 <div class="container-fluid">
-                    <div class="hero-banner">
+                    <div id="apiDocsHeroBanner" class="hero-banner <?= $activeEnv === 'production' ? 'env-production-active' : '' ?>">
                         <div class="d-flex justify-content-between align-items-start flex-wrap" style="gap: 14px;">
                             <div>
-                                <div class="d-flex align-items-center mb-2" style="gap: 10px;">
+                                <div class="d-flex align-items-center flex-wrap mb-2" style="gap: 8px;">
                                     <a href="<?= base_url('dashboard') ?>" class="btn btn-light btn-sm" title="Kembali ke Dashboard">
                                         <i class="fas fa-home"></i>
                                     </a>
                                     <span class="badge badge-warning px-2 py-1">REST API v1</span>
                                     <span class="badge badge-success px-2 py-1">Audit Log Aktif</span>
+                                    <span id="heroEnvBadge" class="badge <?= $activeEnv === 'production' ? 'badge-danger' : 'badge-info' ?> px-2 py-1">
+                                        <i class="fas fa-server mr-1"></i> ENV: <?= html_escape(strtoupper($envProfiles[$activeEnv]['short_label'] ?? $activeEnv)) ?>
+                                    </span>
                                 </div>
                                 <h2 class="font-weight-bold mb-1">Dokumentasi API &amp; Audit Log Master Data</h2>
                                 <p class="mb-2" style="opacity: .9; max-width: 760px;">
@@ -124,17 +178,27 @@ $actorDefault = isset($actor_default_name) ? (string)$actor_default_name : 'Deve
                                     <strong>Master Supplier</strong> (<code>tbpo_suplier</code>), lengkap dengan panduan integrasi, uji coba langsung,
                                     serta pelacakan riwayat perubahan (kapan diedit/dihapus dan siapa pelakunya).
                                 </p>
-                                <div class="hero-base-box">
-                                    <span style="font-size: 12px; opacity: .85;">Base URL:</span>
-                                    <code id="heroBaseUrl" class="text-white font-weight-bold"><?= html_escape($apiBase) ?></code>
-                                    <button type="button" class="btn btn-xs btn-light btn-copy-text" data-copy="<?= html_escape($apiBase) ?>">
-                                        <i class="fas fa-copy mr-1"></i> Salin
-                                    </button>
+                                <div class="d-flex align-items-center flex-wrap" style="gap: 10px;">
+                                    <div class="env-switch-group" role="group" aria-label="Switch Environment API">
+                                        <button type="button" class="env-switch-btn <?= $activeEnv === 'local' ? 'active' : '' ?>" data-env="local" title="Gunakan endpoint Lokal (Development)">
+                                            <span class="env-dot"></span> Lokal
+                                        </button>
+                                        <button type="button" class="env-switch-btn <?= $activeEnv === 'production' ? 'active' : '' ?>" data-env="production" title="Gunakan endpoint Production (api.karismaerp.com)">
+                                            <span class="env-dot"></span> Production
+                                        </button>
+                                    </div>
+                                    <div class="hero-base-box">
+                                        <span style="font-size: 12px; opacity: .85;">Base URL:</span>
+                                        <code id="heroBaseUrl" class="text-white font-weight-bold"><?= html_escape($apiBase) ?></code>
+                                        <button type="button" id="btnCopyHeroBaseUrl" class="btn btn-xs btn-light btn-copy-text" data-copy="<?= html_escape($apiBase) ?>">
+                                            <i class="fas fa-copy mr-1"></i> Salin
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                             <div class="d-flex flex-column align-items-md-end" style="gap: 8px;">
                                 <div class="d-flex flex-wrap" style="gap: 8px;">
-                                    <a href="<?= base_url('api_docs/postman') ?>" class="btn btn-warning btn-sm font-weight-bold">
+                                    <a href="<?= base_url('api_docs/postman?env=' . urlencode($activeEnv)) ?>" id="btnDownloadPostman" data-base-href="<?= base_url('api_docs/postman') ?>" class="btn btn-warning btn-sm font-weight-bold">
                                         <i class="fas fa-file-download mr-1"></i> Download Postman Collection
                                     </a>
                                     <a href="<?= base_url('master_barang') ?>" class="btn btn-light btn-sm">
@@ -146,6 +210,20 @@ $actorDefault = isset($actor_default_name) ? (string)$actor_default_name : 'Deve
                                 </div>
                                 <small style="opacity: .85;">Timezone Server: <strong>Asia/Jakarta (WIB)</strong> &bull; Format: <strong>JSON UTF-8</strong></small>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Alert Peringatan Saat Mode Production Aktif -->
+                    <div id="productionEnvAlert" class="alert alert-danger py-2 px-3 mb-3 <?= $activeEnv === 'production' ? '' : 'd-none' ?>">
+                        <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 8px;">
+                            <small class="mb-0">
+                                <i class="fas fa-exclamation-triangle mr-1"></i>
+                                <strong>Mode Production Aktif:</strong> Seluruh contoh kode, Postman Collection, dan Live API Tester saat ini mengarah ke server live
+                                (<code>https://api.karismaerp.com/api/v1</code>). Berhati-hatilah saat menjalankan metode <code>POST</code>, <code>PATCH</code>, atau <code>DELETE</code>.
+                            </small>
+                            <button type="button" class="btn btn-xs btn-outline-light text-white border-white env-switch-btn-inline" data-env="local">
+                                Kembali ke Lokal
+                            </button>
                         </div>
                     </div>
 
