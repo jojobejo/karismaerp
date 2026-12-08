@@ -882,13 +882,13 @@ class M_SalesOrder extends CI_Model
                 break;
             }
         }
-        $kubikasi = 0;
-        foreach (['kubikasi', 'kubikasi_m3', 'volume', 'kubik', 'cbm'] as $c) {
-            if (array_key_exists($c, $row) && $row[$c] !== null && $row[$c] !== '') {
-                $kubikasi = (float)$row[$c];
-                break;
-            }
-        }
+        // Dimensi master barang disimpan dalam cm, lalu dikonversi ke meter kubik.
+        $panjang = (float)($row['panjang'] ?? 0);
+        $lebar = (float)($row['lebar'] ?? 0);
+        $tinggi = (float)($row['tinggi'] ?? 0);
+        $kubikasi = ($panjang > 0 && $lebar > 0 && $tinggi > 0)
+            ? ($panjang * $lebar * $tinggi) / 1000000
+            : 0;
         $hpp = 0;
         foreach (['hpp', 'harga_pokok', 'cost', 'cogs', 'h_pokok'] as $c) {
             if (array_key_exists($c, $row) && $row[$c] !== null && $row[$c] !== '') {
@@ -2126,7 +2126,7 @@ class M_SalesOrder extends CI_Model
                 ) AS total_tonase,
                 COALESCE(
                     NULLIF(f.total_kubikasi, 0),
-                    ROUND(SUM(fd.qty * COALESCE(NULLIF(fd.kubikasi_m3, 0), mb.kubikasi, 0)), 6)
+                    ROUND(SUM(fd.qty * COALESCE(NULLIF(fd.kubikasi_m3, 0), (COALESCE(mb.panjang, 0) * COALESCE(mb.lebar, 0) * COALESCE(mb.tinggi, 0)) / 1000000, 0)), 6)
                 ) AS total_kubikasi
             FROM tbso_faktur_penjualan f
             JOIN tbso_faktur_detail fd ON fd.id_faktur = f.id_faktur
@@ -2234,7 +2234,7 @@ class M_SalesOrder extends CI_Model
                 ) AS total_tonase,
                 COALESCE(
                     NULLIF(f.total_kubikasi, 0),
-                    ROUND(SUM(fd.qty * COALESCE(NULLIF(fd.kubikasi_m3, 0), mb.kubikasi, 0)), 6)
+                    ROUND(SUM(fd.qty * COALESCE(NULLIF(fd.kubikasi_m3, 0), (COALESCE(mb.panjang, 0) * COALESCE(mb.lebar, 0) * COALESCE(mb.tinggi, 0)) / 1000000, 0)), 6)
                 ) AS total_kubikasi
             FROM tbso_faktur_penjualan f
             JOIN tbso_faktur_detail fd ON fd.id_faktur = f.id_faktur

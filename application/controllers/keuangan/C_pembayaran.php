@@ -85,7 +85,7 @@ class C_pembayaran extends CI_Controller
         // Headers
         $headers = [
             'No Faktur', 'Tanggal Faktur', 'Tanggal Tempo', 'Sisa Hari', 'Customer',
-            'Total Piutang', 'Total Pembayaran', 'BG Belum Cair', 'Sisa Piutang',
+            'Total Piutang', 'Total Pembayaran', 'BG Belum Cair', 'Sisa Piutang', 'Saldo pd Faktur',
             'Status Bayar', 'Overdue', 'Frekuensi Bayar', 'Cara Pembayaran'
         ];
 
@@ -132,10 +132,11 @@ class C_pembayaran extends CI_Controller
             $sheet->setCellValueByColumnAndRow(7, $rowNum, (float)$faktur['total_pembayaran']);
             $sheet->setCellValueByColumnAndRow(8, $rowNum, (float)($faktur['total_bg_pending'] ?? 0));
             $sheet->setCellValueByColumnAndRow(9, $rowNum, (float)$faktur['sisa_tagihan']);
-            $sheet->setCellValueByColumnAndRow(10, $rowNum, $status_label);
-            $sheet->setCellValueByColumnAndRow(11, $rowNum, $faktur['status_overdue']);
-            $sheet->setCellValueByColumnAndRow(12, $rowNum, $frekuensi);
-            $sheet->setCellValueByColumnAndRow(13, $rowNum, $methods_str);
+            $sheet->setCellValueByColumnAndRow(10, $rowNum, max((float)$faktur['sisa_tagihan'] - (float)($faktur['total_bg_pending'] ?? 0), 0));
+            $sheet->setCellValueByColumnAndRow(11, $rowNum, $status_label);
+            $sheet->setCellValueByColumnAndRow(12, $rowNum, $faktur['status_overdue']);
+            $sheet->setCellValueByColumnAndRow(13, $rowNum, $frekuensi);
+            $sheet->setCellValueByColumnAndRow(14, $rowNum, $methods_str);
 
             $rowNum++;
         }

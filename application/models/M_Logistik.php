@@ -666,7 +666,7 @@ class M_Logistik extends CI_Model
                 COALESCE(r.keterangan, c.regional)   AS keterangan_rute,
                 COUNT(DISTINCT fd.kd_barang)         AS total_barang,
                 ROUND(SUM(fd.qty * COALESCE(mb.berat, fd.berat_gram, 0)) / 1000000, 3) AS total_tonase_faktur,
-                ROUND(SUM(fd.qty * COALESCE(mb.kubikasi, fd.kubikasi_m3, 0)), 4) AS total_kubikasi,
+                ROUND(SUM(fd.qty * COALESCE(NULLIF(fd.kubikasi_m3, 0), (COALESCE(mb.panjang, 0) * COALESCE(mb.lebar, 0) * COALESCE(mb.tinggi, 0)) / 1000000, 0)), 4) AS total_kubikasi,
                 CASE
                     WHEN d.kd_faktur IS NOT NULL THEN 'proses_do'
                     WHEN t.kd_faktur IS NOT NULL THEN 'in_delivery'
@@ -695,7 +695,7 @@ class M_Logistik extends CI_Model
         return $this->db->query("
             SELECT
                 ROUND(COALESCE(SUM(d.qty * COALESCE(m.berat, 0)), 0) / 1000000, 3) AS total_tonase_faktur,
-                ROUND(COALESCE(SUM(d.qty * COALESCE(m.kubikasi, 0)), 0), 4) AS total_kubikasi
+                ROUND(COALESCE(SUM(d.qty * (COALESCE(m.panjang, 0) * COALESCE(m.lebar, 0) * COALESCE(m.tinggi, 0)) / 1000000), 0), 4) AS total_kubikasi
             FROM tb_detail_do d
             LEFT JOIN tbpo_barang m ON m.kode_barang = d.kd_barang
             WHERE d.kd_do = ?
@@ -2145,7 +2145,7 @@ class M_Logistik extends CI_Model
 
         $this->db->select('d.kd_do, 
                        SUM(d.qty * m.berat) AS total_tonase_kg, 
-                       SUM(d.qty * m.kubikasi) AS total_kubikasi_m3');
+                       SUM(d.qty * COALESCE(m.panjang, 0) * COALESCE(m.lebar, 0) * COALESCE(m.tinggi, 0) / 1000000) AS total_kubikasi_m3', false);
         $this->db->from('tb_tmp_detaildo d');
         $this->db->join('tbpo_barang m', 'd.kd_barang = m.kode_barang');
         $this->db->where('d.kd_do', $kd_do);

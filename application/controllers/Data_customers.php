@@ -21,6 +21,22 @@ class Data_customers extends CI_Controller
 
         $hasCollectionCol = $this->db->field_exists('nama_collection', 'tb_customer');
         $collectionSelect = $hasCollectionCol ? "COALESCE(nama_collection, '') AS nama_collection," : "'' AS nama_collection,";
+        $optionalFields = [
+            'fax', 'mobile', 'email', 'website', 'jenis', 'klasifikasi', 'kategori', 'jabatan',
+            'nik_paspor', 'npwp', 'brn', 'alamat', 'kota', 'zip', 'negara', 'alamat_pengiriman',
+            'kota_pengiriman', 'zip_pengiriman', 'negara_pengiriman', 'kontak_person2',
+            'kontak_person3', 'catatan', 'tidak_aktif',
+        ];
+        $optionalSelect = '';
+        foreach ($optionalFields as $field) {
+            if ($this->db->field_exists($field, 'tb_customer')) {
+                $default = $field === 'tidak_aktif' ? '0' : "''";
+                $optionalSelect .= "COALESCE(`{$field}`, {$default}) AS `{$field}`,\n";
+            } else {
+                $default = $field === 'tidak_aktif' ? '0' : "''";
+                $optionalSelect .= "{$default} AS `{$field}`,\n";
+            }
+        }
 
         // Initial load dibatasi 50 data pertama agar halaman terbuka instan dan ringan
         $data['customers'] = $this->db->query("
@@ -109,6 +125,20 @@ class Data_customers extends CI_Controller
 
         $hasCollectionCol = $this->db->field_exists('nama_collection', 'tb_customer');
         $collectionSelect = $hasCollectionCol ? "COALESCE(nama_collection, '') AS nama_collection," : "'' AS nama_collection,";
+        $optionalFields = [
+            'fax', 'mobile', 'email', 'website', 'jenis', 'klasifikasi', 'kategori', 'jabatan',
+            'nik_paspor', 'npwp', 'brn', 'alamat', 'kota', 'zip', 'negara', 'alamat_pengiriman',
+            'kota_pengiriman', 'zip_pengiriman', 'negara_pengiriman', 'kontak_person2',
+            'kontak_person3', 'catatan', 'tidak_aktif',
+        ];
+        $optionalSelect = '';
+        foreach ($optionalFields as $field) {
+            $default = $field === 'tidak_aktif' ? '0' : "''";
+            $expression = $this->db->field_exists($field, 'tb_customer')
+                ? "COALESCE(`{$field}`, {$default})"
+                : $default;
+            $optionalSelect .= "{$expression} AS `{$field}`,\n";
+        }
 
         $row = $this->db->query("
             SELECT
@@ -121,6 +151,7 @@ class Data_customers extends CI_Controller
                 COALESCE(kd_rute, '') AS kd_rute,
                 COALESCE(telp1, '') AS telp1,
                 COALESCE(telp2, '') AS telp2,
+                {$optionalSelect}
                 COALESCE(regional, '') AS regional,
                 COALESCE(jam_buka_tutup, '') AS jam_buka_tutup,
                 COALESCE(karakteristik_kios, '') AS karakteristik_kios,
@@ -156,6 +187,20 @@ class Data_customers extends CI_Controller
             'jam_buka_tutup'     => $this->input->post('jam_buka_tutup'),
             'karakteristik_kios' => $this->input->post('karakteristik_kios'),
         ];
+
+        $fieldMap = [
+            'fax', 'mobile', 'email', 'website', 'jenis', 'klasifikasi', 'kategori',
+            'jabatan', 'npwp', 'brn', 'alamat', 'kota', 'zip', 'negara',
+            'alamat_pengiriman', 'kota_pengiriman', 'zip_pengiriman', 'negara_pengiriman',
+            'kontak_person2', 'kontak_person3', 'catatan', 'tidak_aktif',
+        ];
+        foreach ($fieldMap as $field) {
+            if ($this->db->field_exists($field, 'tb_customer')) {
+                $data[$field] = $field === 'tidak_aktif'
+                    ? ($this->input->post($field) ? 1 : 0)
+                    : $this->input->post($field);
+            }
+        }
 
         if ($this->db->field_exists('nama_collection', 'tb_customer')) {
             $data['nama_collection'] = $this->input->post('nama_collection');

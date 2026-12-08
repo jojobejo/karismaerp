@@ -72,3 +72,9 @@ Dump lokal berisi banyak tabel, tetapi tidak ada koneksi database yang digunakan
 ## Normalisasi bentuk data
 
 Penghapusan kolom mati berbeda dari normalisasi relasional. Sebelum memecah tabel transaksi, evaluasi dependensi fungsional dan kebutuhan snapshot historis. Contohnya `nama_barang`, harga, pajak, dan satuan dalam detail SO/faktur lazimnya merupakan snapshot saat transaksi, sehingga duplikasi dari master barang disengaja untuk menjaga histori dan tidak otomatis perlu dinormalisasi keluar.
+
+## Sinkronisasi struktur dari dump API (2026-12-08)
+
+Atas permintaan pengguna, struktur database `kiucoid_karismaerp_local` diselaraskan secara aditif dengan `db/u676129830_apikarisma.sql`. Sebanyak 13 kolom ditambahkan kembali/ditambahkan agar sesuai definisi dump: `tbpo_barang.min_margin_percent`; delapan kolom di `tbso_sales_order_detail` (`approve_by`, `is_nego`, `kode_akun`, `no_faktur`, `produk_id`, `qty_delivered`, `qty_outstanding`, `ref_no`); `tb_loading_lk.created_role`; `tb_pricelist_barang.effective_date` dan `rasio_konversi`; serta `tb_pricelist_barang_history.ref_lpb_id`.
+
+Penambahan ini tidak menghapus atau mengubah data transaksi. Nilai sebelum penghapusan kolom detail SO tetap tersedia pada tabel arsip `z_mig_20261207_*`; nilai tersebut tidak otomatis disalin kembali ke kolom baru. Database sebelum perubahan dicadangkan ke `backups/database/kiucoid_karismaerp_local_before_sync_u676129830_apikarisma_20261208.sql`. Skrip perubahan: `db/migrations/2026_12_08_sync_schema_local_from_u676129830_apikarisma.sql`.

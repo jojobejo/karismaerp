@@ -10,7 +10,7 @@
                 <div class="row mb-1 align-items-center">
                     <div class="col-sm-6">
                         <h1 class="m-0 font-weight-bold h5 text-dark">
-                            <i class="fas fa-address-book text-primary mr-2"></i> Data Customers
+                            Data Nama &amp; Alamat
                         </h1>
                     </div>
                     <div class="col-sm-6">
@@ -26,7 +26,7 @@
         <section class="content">
             <div class="container-fluid">
                 <!-- CARD UTAMA APLIKASI (Layout Berbasis Bootstrap & Flexbox) -->
-                <div class="card card-outline card-primary cust-main-card shadow-sm mb-0">
+                <div class="card cust-main-card shadow-none mb-0">
                     <div class="card-body p-0 d-flex flex-column flex-md-row" style="height: 100%;">
 
                         <!-- ============================================== -->
@@ -70,21 +70,14 @@
                                              data-id="<?= $c->id ?>"
                                              data-label="<?= htmlspecialchars($label) ?>">
                                             <div class="card-body p-2 d-flex align-items-center">
-                                                <div class="cust-avatar bg-primary text-white rounded font-weight-bold mr-2 d-flex align-items-center justify-content-center">
-                                                    <?= htmlspecialchars($initial) ?>
+                                                <div class="cust-avatar bg-white text-secondary rounded mr-2 d-flex align-items-center justify-content-center">
+                                                    <i class="fas fa-user"></i>
                                                 </div>
                                                 <div class="cust-info flex-grow-1 overflow-hidden" style="min-width: 0;">
                                                     <div class="font-weight-bold text-truncate small text-dark cust-title">
                                                         <?= htmlspecialchars($label) ?>
                                                     </div>
-                                                    <div class="d-flex align-items-center" style="gap: 4px;">
-                                                        <?php if (!empty($c->kd_customer)): ?>
-                                                            <span class="badge badge-success px-1" style="font-size: 9px;"><?= htmlspecialchars($c->kd_customer) ?></span>
-                                                        <?php endif; ?>
-                                                        <?php if (!empty($c->kd_rute)): ?>
-                                                            <span class="badge badge-secondary px-1" style="font-size: 9px;"><?= htmlspecialchars($c->kd_rute) ?></span>
-                                                        <?php endif; ?>
-                                                    </div>
+                                                    <div class="text-primary" style="font-size: 11px;">Customer</div>
                                                     <div class="text-muted text-truncate" style="font-size: 11px;">
                                                         <i class="fas fa-phone-alt mr-1"></i><?= htmlspecialchars($phone) ?>
                                                     </div>
@@ -122,14 +115,11 @@
                             <!-- 1. Header Panel Kanan: Judul Customer & Toolbar Aksi Sisi Kanan -->
                             <div class="cust-header-bar p-3 bg-white border-bottom d-flex align-items-center justify-content-between flex-wrap" style="gap: 12px;">
                                 <div class="d-flex align-items-center" style="gap: 12px; min-width: 0;">
-                                    <div class="cust-header-icon bg-light text-primary rounded p-2 text-center" style="width: 44px; height: 44px;">
-                                        <i class="fas fa-store fa-lg mt-1" id="headerIcon"></i>
-                                    </div>
                                     <div style="min-width: 0;">
-                                        <h2 class="h6 font-weight-bold text-dark text-truncate mb-0" id="formTitle">
+                                                <h2 class="h4 font-weight-normal text-dark text-truncate mb-0" id="formTitle">
                                             Pilih Customer di Sisi Kiri
                                         </h2>
-                                        <small class="text-muted text-truncate d-block" id="headerSubtitle">
+                                                <small class="text-muted text-truncate d-block d-none" id="headerSubtitle">
                                             Klik salah satu customer dari daftar untuk melihat atau mengedit informasi lengkap.
                                         </small>
                                     </div>
@@ -137,8 +127,8 @@
 
                                 <!-- TOOLBAR AKSI DI SISI KANAN: TAMBAH, EDIT, HAPUS, IMPORT/EXPORT SALES & TC, REFRESH -->
                                 <div class="cust-actions d-flex align-items-center flex-wrap" style="gap: 6px;">
-                                    <button type="button" class="btn btn-primary btn-sm font-weight-bold" onclick="newCustomer()" title="Tambah data customer baru">
-                                        <i class="fas fa-plus mr-1"></i> Tambah
+                                    <button type="button" class="btn btn-outline-primary btn-sm" onclick="newCustomer()" title="Tambah data customer baru">
+                                        <i class="fas fa-plus mr-1"></i> Baru
                                     </button>
                                     <button type="button" id="btnEditHeader" class="btn btn-outline-primary btn-sm font-weight-bold" onclick="editCustomer()" disabled title="Edit customer yang sedang dipilih">
                                         <i class="fas fa-pencil-alt mr-1"></i> Edit
@@ -146,8 +136,8 @@
                                     <button type="button" id="btnDeleteHeader" class="btn btn-outline-danger btn-sm font-weight-bold" onclick="deleteCustomer()" disabled title="Hapus customer yang sedang dipilih">
                                         <i class="fas fa-trash-alt mr-1"></i> Hapus
                                     </button>
-                                    <button type="button" class="btn btn-outline-success btn-sm font-weight-bold" onclick="openSalesTcBulkModal()" title="Update massal data customer (Sales & TC) via Excel">
-                                        <i class="fas fa-file-excel mr-1"></i> Update Customers
+                                    <button type="button" class="btn btn-outline-success btn-sm" onclick="openSalesTcBulkModal()" title="Update massal data customer (Sales & TC) via Excel">
+                                        <i class="fas fa-file-excel mr-1"></i> Update
                                     </button>
                                     <button type="button" class="btn btn-outline-secondary btn-sm" onclick="location.reload()" title="Muat ulang halaman">
                                         <i class="fas fa-sync-alt mr-1"></i> Refresh
@@ -210,13 +200,34 @@
                                                             </div>
 
                                                             <div class="form-group row mb-2">
-                                                                <label class="col-sm-5 col-form-label col-form-label-sm">Tipe Relasi :</label>
+                                                                <label class="col-sm-5 col-form-label col-form-label-sm">Jenis :</label>
                                                                 <div class="col-sm-7">
-                                                                    <select name="tipe" id="tipe" class="form-control form-control-sm field-input" disabled>
-                                                                        <option value="Customer">Customer</option>
-                                                                        <option value="Supplier">Supplier</option>
-                                                                    </select>
+                                                                    <input type="text" name="jenis" id="jenis" class="form-control form-control-sm field-input" placeholder="Jenis customer" readonly>
                                                                 </div>
+                                                            </div>
+                                                            <div class="form-group row mb-2">
+                                                                <label class="col-sm-5 col-form-label col-form-label-sm">Klasifikasi :</label>
+                                                                <div class="col-sm-7"><input type="text" name="klasifikasi" id="klasifikasi" class="form-control form-control-sm field-input" readonly></div>
+                                                            </div>
+                                                            <div class="form-group row mb-2">
+                                                                <label class="col-sm-5 col-form-label col-form-label-sm">Kategori :</label>
+                                                                <div class="col-sm-7"><input type="text" name="kategori" id="kategori" class="form-control form-control-sm field-input" readonly></div>
+                                                            </div>
+                                                            <div class="form-group row mb-2">
+                                                                <label class="col-sm-5 col-form-label col-form-label-sm">Jabatan :</label>
+                                                                <div class="col-sm-7"><input type="text" name="jabatan" id="jabatan" class="form-control form-control-sm field-input" readonly></div>
+                                                            </div>
+                                                            <div class="form-group row mb-2">
+                                                                <label class="col-sm-5 col-form-label col-form-label-sm">NIK / Paspor :</label>
+                                                                <div class="col-sm-7"><input type="text" name="nik_paspor" id="nik_paspor" class="form-control form-control-sm field-input" readonly></div>
+                                                            </div>
+                                                            <div class="form-group row mb-2">
+                                                                <label class="col-sm-5 col-form-label col-form-label-sm">NPWP :</label>
+                                                                <div class="col-sm-7"><input type="text" name="npwp" id="npwp" class="form-control form-control-sm field-input" readonly></div>
+                                                            </div>
+                                                            <div class="form-group row mb-2">
+                                                                <label class="col-sm-5 col-form-label col-form-label-sm">BRN :</label>
+                                                                <div class="col-sm-7"><input type="text" name="brn" id="brn" class="form-control form-control-sm field-input" readonly></div>
                                                             </div>
 
                                                             <div class="form-group row mb-2">
@@ -231,6 +242,22 @@
                                                                 <div class="col-sm-7">
                                                                     <input type="text" name="telp2" id="telp2" class="form-control form-control-sm field-input" placeholder="Nomor cadangan" readonly>
                                                                 </div>
+                                                            </div>
+                                                            <div class="form-group row mb-2">
+                                                                <label class="col-sm-5 col-form-label col-form-label-sm">Fax :</label>
+                                                                <div class="col-sm-7"><input type="text" name="fax" id="fax" class="form-control form-control-sm field-input" readonly></div>
+                                                            </div>
+                                                            <div class="form-group row mb-2">
+                                                                <label class="col-sm-5 col-form-label col-form-label-sm">Mobile :</label>
+                                                                <div class="col-sm-7"><input type="text" name="mobile" id="mobile" class="form-control form-control-sm field-input" readonly></div>
+                                                            </div>
+                                                            <div class="form-group row mb-2">
+                                                                <label class="col-sm-5 col-form-label col-form-label-sm">Email :</label>
+                                                                <div class="col-sm-7"><input type="email" name="email" id="email" class="form-control form-control-sm field-input" readonly></div>
+                                                            </div>
+                                                            <div class="form-group row mb-2">
+                                                                <label class="col-sm-5 col-form-label col-form-label-sm">Situs Web :</label>
+                                                                <div class="col-sm-7"><input type="text" name="website" id="website" class="form-control form-control-sm field-input" readonly></div>
                                                             </div>
                                                         </div>
                                                     </div>
@@ -260,14 +287,14 @@
                                                             <div class="form-group row mb-2">
                                                                 <label class="col-sm-5 col-form-label col-form-label-sm">Klasifikasi (Sales) :</label>
                                                                 <div class="col-sm-7">
-                                                                    <input type="text" name="nama_sales" id="nama_sales" class="form-control form-control-sm field-input" placeholder="Nama sales" readonly>
+                                                                    <select name="nama_sales" id="nama_sales" class="form-control form-control-sm field-input" disabled><option value="">Pilih Sales</option></select>
                                                                 </div>
                                                             </div>
 
                                                             <div class="form-group row mb-2">
                                                                 <label class="col-sm-5 col-form-label col-form-label-sm">Collection :</label>
                                                                 <div class="col-sm-7">
-                                                                    <input type="text" name="nama_collection" id="nama_collection" class="form-control form-control-sm field-input" placeholder="Nama collection" readonly>
+                                                                    <select name="nama_collection" id="nama_collection" class="form-control form-control-sm field-input" disabled><option value="">Pilih Collection</option></select>
                                                                 </div>
                                                             </div>
 
@@ -313,10 +340,22 @@
                                                     </strong>
                                                 </div>
                                                 <div class="card-body p-3">
-                                                    <div class="form-group row mb-0">
-                                                        <label class="col-sm-3 col-form-label col-form-label-sm">Alamat Lengkap Kios :</label>
-                                                        <div class="col-sm-9">
-                                                            <textarea name="alamat_kios" id="alamat_kios" class="form-control field-input" rows="5" placeholder="Masukkan alamat lengkap toko, patokan jalan, atau catatan pengiriman..." readonly style="resize:none;"></textarea>
+                                                    <div class="row">
+                                                        <div class="col-lg-6">
+                                                            <h6 class="text-primary font-weight-bold">Alamat Utama</h6>
+                                                            <div class="form-group"><label>Alamat</label><textarea name="alamat_kios" id="alamat_kios" class="form-control field-input" rows="3" readonly></textarea></div>
+                                                            <div class="form-row"><div class="form-group col-md-8"><label>Kota</label><input name="kota" id="kota" class="form-control field-input" readonly></div><div class="form-group col-md-4"><label>ZIP</label><input name="zip" id="zip" class="form-control field-input" readonly></div></div>
+                                                            <div class="form-group"><label>Negara</label><input name="negara" id="negara" class="form-control field-input" readonly></div>
+                                                            <div class="form-group"><label>Alamat Pengiriman</label><textarea name="alamat_pengiriman" id="alamat_pengiriman" class="form-control field-input" rows="3" readonly></textarea></div>
+                                                            <div class="form-row"><div class="form-group col-md-8"><label>Kota Pengiriman</label><input name="kota_pengiriman" id="kota_pengiriman" class="form-control field-input" readonly></div><div class="form-group col-md-4"><label>ZIP Pengiriman</label><input name="zip_pengiriman" id="zip_pengiriman" class="form-control field-input" readonly></div></div>
+                                                            <div class="form-group"><label>Negara Pengiriman</label><input name="negara_pengiriman" id="negara_pengiriman" class="form-control field-input" readonly></div>
+                                                        </div>
+                                                        <div class="col-lg-6">
+                                                            <div class="custom-control custom-checkbox mb-3"><input type="checkbox" class="custom-control-input field-input" name="tidak_aktif" id="tidak_aktif" value="1" disabled><label class="custom-control-label" for="tidak_aktif">Tidak Aktif</label></div>
+                                                            <div class="form-group"><label>Catatan</label><textarea name="catatan" id="catatan" class="form-control field-input" rows="4" readonly></textarea></div>
+                                                            <div class="form-group"><label>Kontak Person 2</label><input name="kontak_person2" id="kontak_person2" class="form-control field-input" readonly></div>
+                                                            <div class="form-group"><label>Kontak Person 3</label><input name="kontak_person3" id="kontak_person3" class="form-control field-input" readonly></div>
+                                                            <div class="form-group"><label>Foto Customer</label><div class="border bg-light rounded d-flex align-items-center justify-content-center text-muted" style="height: 220px"><i class="fas fa-user fa-4x"></i></div><small class="text-muted">Foto belum tersedia pada struktur data customer saat ini.</small></div>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -355,16 +394,21 @@
 
 <style>
     /* Styling Ringan Berbasis Bootstrap 4 Sistem Karisma */
+    .content-wrapper { background: #f7f7f7; }
+    .content-header .container-fluid, .content > .container-fluid { max-width: none; }
     .cust-main-card {
-        height: calc(100vh - 130px);
+        height: calc(100vh - 116px);
         min-height: 560px;
+        border: 0;
+        background: transparent;
     }
 
     .cust-sidebar {
-        width: 320px;
-        min-width: 290px;
-        max-width: 360px;
+        width: 310px;
+        min-width: 280px;
+        max-width: 340px;
         height: 100%;
+        background: #f5f5f5 !important;
     }
 
     .cursor-pointer {
@@ -372,32 +416,48 @@
     }
 
     .cust-avatar {
-        width: 36px;
-        height: 36px;
-        font-size: 14px;
+        width: 80px;
+        height: 80px;
+        border: 1px solid #ced4da;
+        font-size: 32px;
         flex-shrink: 0;
     }
 
     .cust-item {
-        background-color: #ffffff;
-        border: 1px solid #dee2e6 !important;
+        background-color: #e7e7e7;
+        border: 0 !important;
         transition: background-color 0.15s ease, border-color 0.15s ease;
     }
 
     .cust-item:hover {
-        background-color: #f1f5f9;
-        border-color: #adb5bd !important;
+        background-color: #d8eaf2;
     }
 
     .cust-item.active-item {
-        background-color: #e3f2fd !important;
-        border-color: #007bff !important;
-        border-left: 4px solid #007bff !important;
+        background-color: #56a7c7 !important;
+        border: 0 !important;
     }
 
     .cust-item.active-item .cust-title {
-        color: #007bff !important;
+        color: #ffffff !important;
     }
+
+    .cust-item.active-item .text-muted,
+    .cust-item.active-item .badge { color: #fff !important; }
+    .cust-header-bar { min-height: 76px; padding: 14px 22px !important; }
+    .cust-form-body { background: #fff !important; padding: 8px 22px !important; }
+    #customerTabs { border-bottom: 0; margin-bottom: 12px !important; }
+    #customerTabs .nav-link { border: 0; border-radius: 0; color: #005b8e; padding: 7px 12px; }
+    #customerTabs .nav-link.active { color: #fff; background: #1682b4; }
+    .cust-form-body .card { border: 0 !important; box-shadow: none !important; }
+    .cust-form-body .card-header { display: none; }
+    .cust-form-body .card-body { padding: 0 !important; }
+    .cust-form-body .form-group { margin-bottom: 10px; }
+    .cust-form-body .form-control,
+    .cust-form-body .input-group-text { border-radius: 0; background-color: #e9e9e9; border-color: #e9e9e9; }
+    .cust-form-body .form-control:not([readonly]):not([disabled]) { background: #fff; border-color: #ced4da; }
+    .cust-form-body label { font-size: 13px; font-weight: 400; }
+    .cust-footer-bar { padding: 10px 22px !important; }
 
     .field-input[readonly],
     .field-input[disabled] {
@@ -424,6 +484,8 @@
             max-width: 100%;
             height: 320px;
         }
+        .cust-avatar { width: 58px; height: 58px; font-size: 24px; }
+        .cust-header-bar { align-items: flex-start !important; }
     }
 </style>
 
@@ -437,6 +499,13 @@
     let currentSearchQuery = '';
 
     $(document).ready(function() {
+        loadCustomerAssignmentOptions();
+        $('#nama_sales, #nama_collection').select2({
+            theme: 'bootstrap4',
+            width: '100%',
+            placeholder: 'Pilih atau cari...',
+            allowClear: true
+        });
 
         // ============================================================
         // Pencarian Cepat via AJAX (Debounce 250ms)
@@ -567,17 +636,14 @@
                              data-id="${c.id}"
                              data-label="${escapeHtml(label)}">
                             <div class="card-body p-2 d-flex align-items-center">
-                                <div class="cust-avatar bg-primary text-white rounded font-weight-bold mr-2 d-flex align-items-center justify-content-center">
-                                    ${escapeHtml(initial)}
+                                <div class="cust-avatar bg-white text-secondary rounded mr-2 d-flex align-items-center justify-content-center">
+                                    <i class="fas fa-user"></i>
                                 </div>
                                 <div class="cust-info flex-grow-1 overflow-hidden" style="min-width: 0;">
                                     <div class="font-weight-bold text-truncate small text-dark cust-title">
                                         ${escapeHtml(label)}
                                     </div>
-                                    <div class="d-flex align-items-center" style="gap: 4px;">
-                                        ${c.kd_customer ? `<span class="badge badge-success px-1" style="font-size: 9px;">${escapeHtml(c.kd_customer)}</span>` : ''}
-                                        ${c.kd_rute ? `<span class="badge badge-secondary px-1" style="font-size: 9px;">${escapeHtml(c.kd_rute)}</span>` : ''}
-                                    </div>
+                                    <div class="text-primary" style="font-size: 11px;">Customer</div>
                                     <div class="text-muted text-truncate" style="font-size: 11px;">
                                         <i class="fas fa-phone-alt mr-1"></i>${escapeHtml(phone)}
                                     </div>
@@ -657,9 +723,20 @@
         $('#custId').val(data.id || '');
         $('#kd_customer').val(data.kd_customer || '');
         $('#nama_kios').val(data.nama_kios || '');
-        $('#nama_sales').val(data.nama_sales || '');
-        $('#nama_collection').val(data.nama_collection || '');
+        setAssignmentValue('#nama_sales', data.nama_sales || '');
+        setAssignmentValue('#nama_collection', data.nama_collection || '');
         $('#nama_customer').val(data.nama_customer || '');
+        $('#jenis').val(data.jenis || '');
+        $('#klasifikasi').val(data.klasifikasi || '');
+        $('#kategori').val(data.kategori || '');
+        $('#jabatan').val(data.jabatan || '');
+        $('#nik_paspor').val(data.nik_paspor || '');
+        $('#npwp').val(data.npwp || '');
+        $('#brn').val(data.brn || '');
+        $('#fax').val(data.fax || '');
+        $('#mobile').val(data.mobile || '');
+        $('#email').val(data.email || '');
+        $('#website').val(data.website || '');
         $('#kd_rute').val(data.kd_rute || '');
         $('#telp1').val(data.telp1 || '');
         $('#telp2').val(data.telp2 || '');
@@ -670,14 +747,53 @@
         $('#regional').val(data.regional || '');
         $('#jam_buka_tutup').val(data.jam_buka_tutup || '');
         $('#karakteristik_kios').val(data.karakteristik_kios || '');
-        $('#alamat_kios').val(data.alamat_kios || '');
-        $('#tipe').val('Customer');
+        $('#alamat_kios').val(data.alamat_kios || data.alamat || '');
+        $('#kota').val(data.kota || '');
+        $('#zip').val(data.zip || '');
+        $('#negara').val(data.negara || '');
+        $('#alamat_pengiriman').val(data.alamat_pengiriman || '');
+        $('#kota_pengiriman').val(data.kota_pengiriman || '');
+        $('#zip_pengiriman').val(data.zip_pengiriman || '');
+        $('#negara_pengiriman').val(data.negara_pengiriman || '');
+        $('#kontak_person2').val(data.kontak_person2 || '');
+        $('#kontak_person3').val(data.kontak_person3 || '');
+        $('#catatan').val(data.catatan || '');
+        $('#tidak_aktif').prop('checked', data.tidak_aktif == 1);
+    }
+
+    function setAssignmentValue(selector, value) {
+        const select = $(selector);
+        const cleanValue = (value || '').toString();
+        if (cleanValue && select.find('option').filter(function() { return this.value === cleanValue; }).length === 0) {
+            select.append(new Option(cleanValue, cleanValue, false, false));
+        }
+        select.val(cleanValue).trigger('change');
+    }
+
+    function loadCustomerAssignmentOptions() {
+        $.getJSON("<?= base_url('data_customers/get_filter_options') ?>", function(res) {
+            if (!res || res.status !== 'success') return;
+            const salesSelect = $('#nama_sales');
+            const collectionSelect = $('#nama_collection');
+            (res.sales || []).forEach(function(value) {
+                if (salesSelect.find('option').filter(function() { return this.value === value; }).length === 0) {
+                    salesSelect.append(new Option(value, value, false, false));
+                }
+            });
+            (res.collection || []).forEach(function(value) {
+                if (collectionSelect.find('option').filter(function() { return this.value === value; }).length === 0) {
+                    collectionSelect.append(new Option(value, value, false, false));
+                }
+            });
+            salesSelect.trigger('change.select2');
+            collectionSelect.trigger('change.select2');
+        });
     }
 
     function clearForm() {
         $('#formCustomer')[0].reset();
         $('#custId').val('');
-        $('#tipe').val('Customer');
+        $('#tidak_aktif').prop('checked', false);
         $('#formTitle').text('— Tambah Customer Baru —');
         $('#headerSubtitle').html('<span class="text-success font-weight-bold">Mode Penginputan Data Baru</span>');
         $('#headerIcon').attr('class', 'fas fa-user-plus fa-lg mt-1 text-success');
@@ -690,6 +806,8 @@
         isEditing = true;
         $('.field-input').each(function() {
             if ($(this).is('select')) {
+                $(this).prop('disabled', false);
+            } else if ($(this).is(':checkbox')) {
                 $(this).prop('disabled', false);
             } else {
                 $(this).prop('readonly', false);
@@ -704,6 +822,8 @@
         isEditing = false;
         $('.field-input').each(function() {
             if ($(this).is('select')) {
+                $(this).prop('disabled', true);
+            } else if ($(this).is(':checkbox')) {
                 $(this).prop('disabled', true);
             } else {
                 $(this).prop('readonly', true);

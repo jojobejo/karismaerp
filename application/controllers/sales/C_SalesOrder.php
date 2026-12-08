@@ -7162,7 +7162,7 @@ class C_SalesOrder extends CI_Controller
                    lcs.note AS sales_confirm_note,
                    COUNT(DISTINCT a.kd_barang) AS total_barang,
                    ROUND(SUM(a.qty * m.berat)/1000000, 2) AS total_tonase_faktur,
-                   ROUND(SUM(a.qty * m.kubikasi), 2) AS total_kubikasi,
+                   ROUND(SUM(a.qty * (COALESCE(m.panjang, 0) * COALESCE(m.lebar, 0) * COALESCE(m.tinggi, 0)) / 1000000), 2) AS total_kubikasi,
                    COUNT(DISTINCT a.kd_customer) AS totalfaktur
             FROM tb_detail_do a
             JOIN tb_do b ON b.kd_do = a.kd_do

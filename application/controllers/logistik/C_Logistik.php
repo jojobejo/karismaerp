@@ -1606,7 +1606,7 @@ class C_Logistik extends CI_Controller
             COALESCE(driver.nama_driver, b.driver) AS nama_driver,
             COUNT(DISTINCT a.kd_barang) AS total_barang,
                 ROUND(SUM(a.qty * m.berat)/1000000,2) AS total_tonase_faktur,
-                ROUND(SUM(a.qty * m.kubikasi),2) AS total_kubikasi,
+                ROUND(SUM(a.qty * (COALESCE(m.panjang, 0) * COALESCE(m.lebar, 0) * COALESCE(m.tinggi, 0)) / 1000000),2) AS total_kubikasi,
             COUNT(DISTINCT a.kd_customer) AS total_customer,
             COUNT(DISTINCT a.kd_faktur) AS total_faktur,
             COUNT(DISTINCT a.kd_customer) AS totalfaktur
@@ -2181,7 +2181,7 @@ class C_Logistik extends CI_Controller
             b.tgl_pengiriman,
             COUNT(DISTINCT a.kd_barang) AS total_barang,
             ROUND(SUM(a.qty * c.berat)/1000000,2) AS total_tonase_faktur,
-            ROUND(SUM(a.qty * c.kubikasi),2) AS total_kubikasi,
+            ROUND(SUM(a.qty * (COALESCE(c.panjang, 0) * COALESCE(c.lebar, 0) * COALESCE(c.tinggi, 0)) / 1000000),2) AS total_kubikasi,
             COUNT(DISTINCT a.kd_customer) AS totalfaktur
         FROM tb_detail_do a
         LEFT JOIN tb_do b ON b.kd_do = a.kd_do
@@ -2276,7 +2276,7 @@ class C_Logistik extends CI_Controller
                 b.tgl_pengiriman,
                 COUNT(DISTINCT a.kd_barang) AS total_barang,
                 ROUND(SUM(a.qty * c.berat)/1000,2) AS total_tonase_faktur,
-                ROUND(SUM(a.qty * c.kubikasi),2) AS total_kubikasi,
+                ROUND(SUM(a.qty * (COALESCE(c.panjang, 0) * COALESCE(c.lebar, 0) * COALESCE(c.tinggi, 0)) / 1000000),2) AS total_kubikasi,
                 COUNT(DISTINCT a.kd_faktur) AS totalfaktur
             FROM
                 tb_detail_do a

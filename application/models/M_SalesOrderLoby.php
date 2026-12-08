@@ -215,13 +215,13 @@ class M_SalesOrderLoby extends CI_Model
                 break;
             }
         }
-        $kubikasi = 0;
-        foreach (['kubikasi', 'kubikasi_m3', 'volume', 'kubik', 'cbm'] as $c) {
-            if (array_key_exists($c, $row) && $row[$c] !== null && $row[$c] !== '') {
-                $kubikasi = (float)$row[$c];
-                break;
-            }
-        }
+        // Dimensi master barang disimpan dalam cm, lalu dikonversi ke meter kubik.
+        $panjang = (float)($row['panjang'] ?? 0);
+        $lebar = (float)($row['lebar'] ?? 0);
+        $tinggi = (float)($row['tinggi'] ?? 0);
+        $kubikasi = ($panjang > 0 && $lebar > 0 && $tinggi > 0)
+            ? ($panjang * $lebar * $tinggi) / 1000000
+            : 0;
         $hpp = 0;
         foreach (['hpp', 'harga_pokok', 'cost', 'cogs', 'h_pokok'] as $c) {
             if (array_key_exists($c, $row) && $row[$c] !== null && $row[$c] !== '') {

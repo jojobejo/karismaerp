@@ -75,6 +75,7 @@
                                         <th class="text-right">Total Pembayaran</th>
                                         <th class="text-right">BG Belum Cair</th>
                                         <th class="text-right">Sisa Piutang</th>
+                                        <th class="text-right">Saldo pd Faktur</th>
                                         <th class="text-center">Status Bayar</th>
                                         <th class="text-center">Overdue</th>
                                     </tr>
@@ -82,7 +83,7 @@
                                 <tbody>
                                     <?php if (empty($fakturs)): ?>
                                         <tr>
-                                            <td colspan="11" class="text-center text-muted py-4">Tidak ada faktur belum lunas.</td>
+                                            <td colspan="12" class="text-center text-muted py-4">Tidak ada faktur belum lunas.</td>
                                         </tr>
                                     <?php else: ?>
                                         <?php foreach ($fakturs as $faktur):
@@ -128,6 +129,7 @@
                                                 <td class="text-right">Rp <?= number_format((float)$faktur['total_pembayaran'], 0, ',', '.') ?></td>
                                                 <td class="text-right text-warning">Rp <?= number_format((float)($faktur['total_bg_pending'] ?? 0), 0, ',', '.') ?></td>
                                                 <td class="text-right font-weight-bold text-danger">Rp <?= number_format((float)$faktur['sisa_tagihan'], 0, ',', '.') ?></td>
+                                                <td class="text-right font-weight-bold text-primary">Rp <?= number_format(max((float)$faktur['sisa_tagihan'] - (float)($faktur['total_bg_pending'] ?? 0), 0), 0, ',', '.') ?></td>
                                                 <td class="text-center"><span class="badge badge-<?= $status_class ?>"><?= htmlspecialchars($status_label) ?></span></td>
                                                 <td class="text-center">
                                                     <?php if (!empty($faktur['tempo_lama']) && $faktur['tempo_lama'] != $faktur['jtempo']): ?>

@@ -1018,7 +1018,7 @@ class C_Logistik extends CI_Controller
             b.driver,
             COUNT(DISTINCT a.kd_barang) AS total_barang,
             ROUND(SUM(a.qty * c.berat)/1000000,3) AS total_tonase_faktur,
-            ROUND(SUM(a.qty * c.kubikasi),2) AS total_kubikasi,
+            ROUND(SUM(a.qty * (COALESCE(c.panjang, 0) * COALESCE(c.lebar, 0) * COALESCE(c.tinggi, 0)) / 1000000),2) AS total_kubikasi,
             COUNT(DISTINCT a.kd_faktur) AS totalfaktur
         FROM
             tb_detail_do a
