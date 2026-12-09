@@ -1,0 +1,941 @@
+# Hasil Perbandingan Struktur Database Online dan Lokal Aktif
+
+## Sumber perbandingan
+
+- Online: `u676129830_karismaerp (8).sql` (dump 9 Desember 2026).
+- Lokal: koneksi aktif CI3 `kiucoid_karismaerp_local`, dibaca dari MySQL lokal.
+- Perbandingan mencakup tabel dan kolom.
+
+## Ringkasan
+
+- Tabel online dalam dump: 149.
+- Tabel lokal aktif: 329.
+- Tabel lokal yang belum ada di online: 229.
+- Kolom yang perlu ditambahkan: 20.
+- Kolom dengan definisi berbeda yang tidak diubah otomatis: 685.
+
+## Tabel baru
+
+- `cctv_tracking`
+- `stockopname_master`
+- `stockopname_master_box`
+- `tb_access_log`
+- `tb_akses_level`
+- `tb_akses_menu`
+- `tb_api_clients`
+- `tb_auth`
+- `tb_auth_backup_20260610_072706`
+- `tb_barang_hpp_average`
+- `tb_checker_master`
+- `tb_checklist_kendaraan`
+- `tb_checklist_kendaraan_detail`
+- `tb_checkup_mekanik_kategori`
+- `tb_checkup_mekanik_kategori_detail`
+- `tb_checkup_mekanik_kategori_foto`
+- `tb_customer_acak`
+- `tb_dashboard_section_menus`
+- `tb_delivery_trip`
+- `tb_departemen`
+- `tb_det_tracking_driver`
+- `tb_detail_mutasi`
+- `tb_eviden_backup`
+- `tb_expedisi`
+- `tb_faktur_print_template`
+- `tb_gbrupload_cheklist`
+- `tb_ics_daily_item`
+- `tb_ics_daily_log`
+- `tb_ics_daily_session`
+- `tb_ics_daily_setting`
+- `tb_ics_daily_stock`
+- `tb_ics_opname`
+- `tb_ics_supp`
+- `tb_jobdesk`
+- `tb_karyawan_keluarmasuk`
+- `tb_kasbon`
+- `tb_kd_system_stock`
+- `tb_konsinyasi_cogs_allocation`
+- `tb_konsinyasi_faktur`
+- `tb_konsinyasi_lpb_batch_stock`
+- `tb_konsinyasi_masuk`
+- `tb_konsinyasi_masuk_detail`
+- `tb_konsinyasi_settlement`
+- `tb_log_confirm_sales`
+- `tb_log_mutasi`
+- `tb_login_log`
+- `tb_lpb`
+- `tb_lpb_batch`
+- `tb_lpb_detail`
+- `tb_lpb_invoice`
+- `tb_lpb_invoice_detail`
+- `tb_lpb_log`
+- `tb_lpb_manual_log`
+- `tb_lpb_price_adjustment`
+- `tb_lpb_price_adjustment_detail`
+- `tb_lpb_revision_request`
+- `tb_lpb_revision_request_detail`
+- `tb_lpb_revision_request_log`
+- `tb_menu`
+- `tb_mutasi`
+- `tb_op_driver`
+- `tb_op_helper`
+- `tb_op_plat`
+- `tb_order_tracking_driver`
+- `tb_pengajuan_od`
+- `tb_pengajuan_od_faktur`
+- `tb_po_pending`
+- `tb_po_received`
+- `tb_pre_po_adjustment_log`
+- `tb_pre_po_diskon_history`
+- `tb_pre_po_invoice_adjustment`
+- `tb_pricelist_barang`
+- `tb_pricelist_barang_history`
+- `tb_pricelist_change_logs`
+- `tb_pricelist_qty_headers`
+- `tb_pricelist_qty_values`
+- `tb_pricelist_sheet_items`
+- `tb_pricelist_view_config`
+- `tb_retur_approval_setting`
+- `tb_retur_pembelian`
+- `tb_retur_pembelian_detail`
+- `tb_retur_pembelian_log`
+- `tb_satuan`
+- `tb_service_truk`
+- `tb_set_tax`
+- `tb_spr_detail`
+- `tb_spr_header`
+- `tb_stock_hold`
+- `tb_tamu`
+- `tb_tamu_lby`
+- `tb_terima_paket`
+- `tb_test_market_position`
+- `tb_test_market_realisasi`
+- `tb_tim`
+- `tb_tmp_lap_distribusi`
+- `tb_tmp_mutasi`
+- `tb_tmp_po_received`
+- `tb_tmp_retur_pembelian`
+- `tb_truck`
+- `tb_truk`
+- `tb_user_dashboard_access`
+- `tb_user_facility`
+- `tberp_bundling_assembly`
+- `tberp_bundling_assembly_detail`
+- `tberp_bundling_disassembly`
+- `tberp_bundling_disassembly_detail`
+- `tberp_bundling_formula`
+- `tberp_bundling_formula_detail`
+- `tberp_bundling_request`
+- `tberp_bundling_request_detail`
+- `tberp_stock_batch`
+- `tberp_stock_ledger`
+- `tbkeu_akun`
+- `tbkeu_akun_karismaerp_ref`
+- `tbkeu_closing_balance_account`
+- `tbkeu_closing_config`
+- `tbkeu_closing_period`
+- `tbkeu_closing_validation_detail`
+- `tbkeu_closing_validation_run`
+- `tbkeu_dummy_source`
+- `tbkeu_jenis_jurnal`
+- `tbkeu_jurnal`
+- `tbkeu_jurnal_detail`
+- `tbkeu_jurnal_log`
+- `tbkeu_karismaerp_import_batch`
+- `tbkeu_karismaerp_kelompok_jurnal`
+- `tbkeu_kas_keluar`
+- `tbkeu_kas_keluar_detail`
+- `tbkeu_kas_masuk`
+- `tbkeu_kas_masuk_detail`
+- `tbkeu_kasir_pilihan`
+- `tbkeu_kasir_saldo`
+- `tbkeu_kelompok_dagang`
+- `tbkeu_klasifikasi_akun`
+- `tbkeu_mapping_akun`
+- `tbkeu_nomor_dokumen`
+- `tbkeu_pembayaran`
+- `tbkeu_pembayaran_alokasi`
+- `tbkeu_pembayaran_faktur`
+- `tbkeu_penyesuaian_barang`
+- `tbkeu_penyesuaian_barang_detail`
+- `tbkeu_periode_fiskal`
+- `tbkeu_periode_fiskal_log`
+- `tbkeu_posting_exception`
+- `tbkeu_reopen_approval_log`
+- `tbkeu_reopen_request`
+- `tbkeu_report_rule_akun`
+- `tbkeu_saldo_awal_akun`
+- `tbkeu_saldo_normal`
+- `tbkeu_sub_klasifikasi_akun`
+- `tbkeu_tipe_kontrol`
+- `tbkeu_transaksi_kasir`
+- `tblpb_faktur_pajak`
+- `tbpo_akun_tr`
+- `tbpo_barang`
+- `tbpo_barang_akun`
+- `tbpo_barang_nk`
+- `tbpo_barang_nk_lokasi`
+- `tbpo_barang_packaging`
+- `tbpo_detail_po`
+- `tbpo_detail_po_nk`
+- `tbpo_detail_req`
+- `tbpo_diskon`
+- `tbpo_diskon_merk`
+- `tbpo_file_bukti_beli`
+- `tbpo_file_nk`
+- `tbpo_formula`
+- `tbpo_formula_result`
+- `tbpo_formula_variable`
+- `tbpo_generate_kd`
+- `tbpo_generate_kd_ponk`
+- `tbpo_generateqrcode`
+- `tbpo_kat_br`
+- `tbpo_note_barang`
+- `tbpo_note_direktur`
+- `tbpo_note_pembelian`
+- `tbpo_notetemplate`
+- `tbpo_nt_tmp_pembelian`
+- `tbpo_po`
+- `tbpo_po_nk`
+- `tbpo_ratings`
+- `tbpo_realisasi_detail_po_nk`
+- `tbpo_realisasi_harganyata_log`
+- `tbpo_realisasi_po_nk`
+- `tbpo_req_masterbarang`
+- `tbpo_req_nk`
+- `tbpo_satuan`
+- `tbpo_set_note`
+- `tbpo_set_tax`
+- `tbpo_sosialisasi`
+- `tbpo_suplier`
+- `tbpo_suplier_bck`
+- `tbpo_tmp_diskon`
+- `tbpo_tmp_item`
+- `tbpo_tmp_item_nk`
+- `tbpo_tmp_note_barang`
+- `tbpo_tmp_tax`
+- `tbpo_tracking_po`
+- `tbpo_transaksi`
+- `tbpo_transaksi_tmp`
+- `tbpo_transaksi_trashbin`
+- `tbpo_user`
+- `tbq_module`
+- `tbq_nilaim`
+- `tbq_review_pic`
+- `tbq_review_q`
+- `tbrp_activity_log`
+- `tbrp_retur_penjualan_detail`
+- `tbrp_retur_penjualan_header`
+- `tbrp_spr_detail`
+- `tbrp_spr_header`
+- `tbso_activity_log`
+- `tbso_approval_harga`
+- `tbso_cancel_partial_request`
+- `tbso_cancel_so_request`
+- `tbso_faktur_detail`
+- `tbso_faktur_h_import`
+- `tbso_faktur_h_import_detail`
+- `tbso_faktur_h_import_pembayaran`
+- `tbso_faktur_jurnal`
+- `tbso_faktur_log`
+- `tbso_faktur_penjualan`
+- `tbso_faktur_z_pecah`
+- `tbso_faktur_z_pecah_detail`
+- `tbso_return_to_sales_request`
+- `tbso_sales_order`
+- `tbso_sales_order_detail`
+- `tbso_so_approval`
+- `tbso_stock_reservation`
+
+## Perbedaan definisi kolom
+
+Perbedaan ini tidak dimasukkan sebagai `MODIFY COLUMN`, karena bisa mengonversi nilai atau memotong data online.
+
+- `plafon_approvals.approver_id`: online `bigint(20) unsigned not null`; lokal `bigint unsigned not null`.
+- `plafon_approvals.id`: online `bigint(20) unsigned not null`; lokal `bigint unsigned not null auto_increment`.
+- `plafon_approvals.level`: online `int(11) not null`; lokal `int not null`.
+- `plafon_approvals.note`: online `text default null`; lokal `text collate utf8mb4_unicode_ci`.
+- `plafon_approvals.status`: online `enum('approved','rejected','revision') not null`; lokal `enum('approved','rejected','revision') collate utf8mb4_unicode_ci not null`.
+- `plafon_approvals.submission_id`: online `bigint(20) unsigned not null`; lokal `bigint unsigned not null`.
+- `plafon_approvals.target_status`: online `varchar(50) default null`; lokal `varchar(50) collate utf8mb4_unicode_ci default null`.
+- `plafon_customers.alamat`: online `text not null`; lokal `text collate utf8mb4_unicode_ci not null`.
+- `plafon_customers.id`: online `bigint(20) unsigned not null`; lokal `bigint unsigned not null auto_increment`.
+- `plafon_customers.kode_customer`: online `varchar(255) not null`; lokal `varchar(255) collate utf8mb4_unicode_ci not null`.
+- `plafon_customers.kota`: online `varchar(255) default null`; lokal `varchar(255) collate utf8mb4_unicode_ci default null`.
+- `plafon_customers.nama`: online `varchar(255) not null`; lokal `varchar(255) collate utf8mb4_unicode_ci not null`.
+- `plafon_customers.nama_kios`: online `varchar(255) not null`; lokal `varchar(255) collate utf8mb4_unicode_ci not null`.
+- `plafon_customers.nama_sales`: online `varchar(255) default null`; lokal `varchar(255) collate utf8mb4_unicode_ci default null`.
+- `plafon_customers.piutang`: online `decimal(15,2) not null default 0.00`; lokal `decimal(15,2) not null default '0.00'`.
+- `plafon_customers.plafon_aktif`: online `decimal(15,2) not null default 0.00`; lokal `decimal(15,2) not null default '0.00'`.
+- `plafon_customers.sales_id`: online `bigint(20) unsigned not null`; lokal `bigint unsigned not null`.
+- `plafon_customers.status`: online `enum('active','inactive') not null default 'active'`; lokal `enum('active','inactive') collate utf8mb4_unicode_ci not null default 'active'`.
+- `plafon_submissions.alamat`: online `text not null`; lokal `text collate utf8mb4_unicode_ci not null`.
+- `plafon_submissions.current_level`: online `int(11) default null`; lokal `int default null`.
+- `plafon_submissions.customer_id`: online `bigint(20) unsigned default null`; lokal `bigint unsigned default null`.
+- `plafon_submissions.id`: online `bigint(20) unsigned not null`; lokal `bigint unsigned not null auto_increment`.
+- `plafon_submissions.jumlah_buka_faktur`: online `bigint(11) default null`; lokal `bigint default null`.
+- `plafon_submissions.kode`: online `varchar(255) not null`; lokal `varchar(255) collate utf8mb4_unicode_ci not null`.
+- `plafon_submissions.komitmen_pembayaran`: online `text not null`; lokal `text collate utf8mb4_unicode_ci not null`.
+- `plafon_submissions.komitmen_pembayaran_history`: online `longtext default null`; lokal `longtext collate utf8mb4_unicode_ci`.
+- `plafon_submissions.lampiran_path`: online `longtext character set utf8mb4 collate utf8mb4_bin default null check (json_valid(`lampiran_path`))`; lokal `longtext character set utf8mb4 collate utf8mb4_bin`.
+- `plafon_submissions.nama`: online `varchar(255) not null`; lokal `varchar(255) collate utf8mb4_unicode_ci not null`.
+- `plafon_submissions.nama_kios`: online `varchar(255) not null`; lokal `varchar(255) collate utf8mb4_unicode_ci not null`.
+- `plafon_submissions.payment_data`: online `longtext character set utf8mb4 collate utf8mb4_bin default null check (json_valid(`payment_data`))`; lokal `longtext character set utf8mb4 collate utf8mb4_bin`.
+- `plafon_submissions.payment_type`: online `enum('od','over') default null`; lokal `enum('od','over') collate utf8mb4_unicode_ci default null`.
+- `plafon_submissions.plafon_direction`: online `enum('naik','turun') default null comment 'naik/turun'`; lokal `enum('naik','turun') collate utf8mb4_unicode_ci default null comment 'naik/turun'`.
+- `plafon_submissions.plafon_type`: online `enum('open','rubah') not null default 'open'`; lokal `enum('open','rubah') collate utf8mb4_unicode_ci not null default 'open'`.
+- `plafon_submissions.previous_submission_id`: online `bigint(20) unsigned default null comment 'id submission sebelumnya (untuk rubah plafon)'`; lokal `bigint unsigned default null comment 'id submission sebelumnya (untuk rubah plafon)'`.
+- `plafon_submissions.rejection_note`: online `text default null`; lokal `text collate utf8mb4_unicode_ci`.
+- `plafon_submissions.sales_id`: online `bigint(20) unsigned not null`; lokal `bigint unsigned not null`.
+- `plafon_submissions.status`: online `enum('pending','approved_1','approved_2','approved_3','approved_4','approved_5','approved_6','pending_viewer','rejected','revision','done') not null default 'pending'`; lokal `enum('pending','approved_1','approved_2','approved_3','approved_4','approved_5','approved_6','pending_viewer','rejected','revision','done') collate utf8mb4_unicode_ci not null default 'pending'`.
+- `plafon_submissions.target_status`: online `varchar(50) default null`; lokal `varchar(50) collate utf8mb4_unicode_ci default null`.
+- `plafon_users.email`: online `varchar(255) not null`; lokal `varchar(255) collate utf8mb4_unicode_ci not null`.
+- `plafon_users.id`: online `bigint(20) unsigned not null`; lokal `bigint unsigned not null auto_increment`.
+- `plafon_users.name`: online `varchar(255) not null`; lokal `varchar(255) collate utf8mb4_unicode_ci not null`.
+- `plafon_users.password`: online `varchar(255) not null`; lokal `varchar(255) collate utf8mb4_unicode_ci not null`.
+- `plafon_users.role`: online `enum('sales','sales_executive','approver1','approver2','approver3','approver4','approver5','approver6','viewer','piutang_manager','direktur') not null`; lokal `enum('sales','sales_executive','approver1','approver2','approver3','approver4','approver5','approver6','viewer','piutang_manager','direktur') collate utf8mb4_unicode_ci not null`.
+- `stockopname_master_item.created_at`: online `timestamp not null default current_timestamp()`; lokal `timestamp not null default current_timestamp`.
+- `stockopname_master_item.dimensi`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_master_item.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `stockopname_master_item.pending_qty`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_master_item.pending_qty_box`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_master_item.pending_qty_pcs`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_master_item.qrcode_attempt_count`: online `int(11) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_master_item.qrcode_error_message`: online `text default null`; lokal `text`.
+- `stockopname_master_item.qrcode_retry_flag`: online `tinyint(1) not null default 0`; lokal `tinyint(1) not null default '0'`.
+- `stockopname_master_item.qty`: online `int(20) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_master_item.qty_box`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_master_item.qty_pcs`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_master_item.updated_at`: online `timestamp null default null on update current_timestamp()`; lokal `timestamp null default null on update current_timestamp`.
+- `stockopname_master_manual_item.created_at`: online `timestamp not null default current_timestamp()`; lokal `timestamp not null default current_timestamp`.
+- `stockopname_master_manual_item.dimensi`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_master_manual_item.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `stockopname_master_manual_item.qty`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_master_manual_item.qty_box`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_master_manual_item.qty_pcs`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_master_manual_item.review_note`: online `text default null`; lokal `text`.
+- `stockopname_master_manual_item.source_id`: online `int(11) not null`; lokal `int not null`.
+- `stockopname_master_manual_item.tim_opname`: online `int(2) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_master_manual_item.updated_at`: online `timestamp null default null on update current_timestamp()`; lokal `timestamp null default null on update current_timestamp`.
+- `stockopname_master_manual_item.wilayah`: online `int(2) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_opname.expired_date`: online `date not null`; lokal `text not null`.
+- `stockopname_opname.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `stockopname_opname.input_at`: online `datetime not null`; lokal `text not null`.
+- `stockopname_opname.input_by`: online `varchar(100) not null`; lokal `text not null`.
+- `stockopname_opname.kode_barang`: online `varchar(50) not null`; lokal `varchar(30) not null`.
+- `stockopname_opname.qty`: online `int(12) not null default 0`; lokal `int not null`.
+- `stockopname_opname.qty_box`: online `int(12) not null default 0`; lokal `int not null`.
+- `stockopname_opname.qty_pcs`: online `int(12) not null default 0`; lokal `int not null`.
+- `stockopname_opname.wilayah`: online `int(2) not null`; lokal `int not null`.
+- `stockopname_opname_log.after_qty`: online `int(12) default null`; lokal `int default null`.
+- `stockopname_opname_log.after_qty_box`: online `int(12) default null`; lokal `int default null`.
+- `stockopname_opname_log.after_qty_pcs`: online `int(12) default null`; lokal `int default null`.
+- `stockopname_opname_log.before_qty`: online `int(12) default null`; lokal `int default null`.
+- `stockopname_opname_log.before_qty_box`: online `int(12) default null`; lokal `int default null`.
+- `stockopname_opname_log.before_qty_pcs`: online `int(12) default null`; lokal `int default null`.
+- `stockopname_opname_log.changed_fields`: online `text default null`; lokal `text`.
+- `stockopname_opname_log.description`: online `text default null`; lokal `text`.
+- `stockopname_opname_log.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `stockopname_opname_log.nama_barang`: online `text default null`; lokal `text`.
+- `stockopname_opname_log.new_data`: online `longtext default null`; lokal `longtext`.
+- `stockopname_opname_log.new_value`: online `longtext default null`; lokal `longtext`.
+- `stockopname_opname_log.old_data`: online `longtext default null`; lokal `longtext`.
+- `stockopname_opname_log.old_value`: online `longtext default null`; lokal `longtext`.
+- `stockopname_opname_log.opname_id`: online `int(11) not null`; lokal `int not null`.
+- `stockopname_opname_manual.created_at`: online `timestamp not null default current_timestamp()`; lokal `timestamp not null default current_timestamp`.
+- `stockopname_opname_manual.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `stockopname_opname_manual.manual_master_id`: online `int(11) not null`; lokal `int not null`.
+- `stockopname_opname_manual.qty`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_opname_manual.qty_box`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_opname_manual.qty_pcs`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_opname_manual.source_id`: online `int(11) not null`; lokal `int not null`.
+- `stockopname_opname_manual.tim_opname`: online `int(2) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_opname_manual.updated_at`: online `timestamp null default null on update current_timestamp()`; lokal `timestamp null default null on update current_timestamp`.
+- `stockopname_opname_manual.wilayah`: online `int(2) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_pending.created_at`: online `datetime not null default current_timestamp()`; lokal `datetime not null default current_timestamp`.
+- `stockopname_pending.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `stockopname_pending.input_at`: online `timestamp not null default current_timestamp() on update current_timestamp()`; lokal `timestamp not null default current_timestamp on update current_timestamp`.
+- `stockopname_pending.qty`: online `int(11) not null`; lokal `int not null`.
+- `stockopname_pending.qty_box`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_pending.qty_pcs`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_pending.updated_at`: online `datetime default null on update current_timestamp()`; lokal `datetime default null on update current_timestamp`.
+- `stockopname_recyclebin_input.created_at`: online `timestamp not null default current_timestamp()`; lokal `timestamp not null default current_timestamp`.
+- `stockopname_recyclebin_input.delete_reason`: online `text default null`; lokal `text`.
+- `stockopname_recyclebin_input.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `stockopname_recyclebin_input.original_source_id`: online `int(11) default null comment 'relasi source_id ke master barang'`; lokal `int default null comment 'relasi source_id ke master barang'`.
+- `stockopname_recyclebin_input.qty`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_recyclebin_input.qty_box`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_recyclebin_input.qty_pcs`: online `int(12) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_recyclebin_input.source_id`: online `int(11) not null comment 'id record stockopname_opname yang dihapus'`; lokal `int not null comment 'id record stockopname_opname yang dihapus'`.
+- `stockopname_recyclebin_input.tim_opname`: online `int(2) not null default 0`; lokal `int not null default '0'`.
+- `stockopname_recyclebin_input.wilayah`: online `int(2) not null default 0`; lokal `int not null default '0'`.
+- `tb_bobotkpi.bobothow`: online `int(11) not null`; lokal `int not null`.
+- `tb_bobotkpi.bobotwhat`: online `int(11) not null`; lokal `int not null`.
+- `tb_bobotkpi.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tb_bobotkpi.idbobotkpi`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_bongkaran.created_at`: online `datetime not null default current_timestamp()`; lokal `datetime not null default current_timestamp`.
+- `tb_bongkaran.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_bongkaran.is_archived`: online `tinyint(1) not null default 0 comment '1 = sudah diarsipkan'`; lokal `tinyint(1) not null default '0' comment '1 = sudah diarsipkan'`.
+- `tb_bongkaran.keterangan`: online `text default null comment 'deskripsi / info bongkaran'`; lokal `text comment 'deskripsi / info bongkaran'`.
+- `tb_bongkaran.updated_at`: online `datetime default null on update current_timestamp()`; lokal `datetime default null on update current_timestamp`.
+- `tb_bongkaran_checker.created_at`: online `datetime not null default current_timestamp()`; lokal `datetime not null default current_timestamp`.
+- `tb_bongkaran_checker.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_bongkaran_checker.id_bongkaran`: online `int(11) not null`; lokal `int not null`.
+- `tb_bongkaran_checker.is_paused`: online `tinyint(1) not null default 0`; lokal `tinyint(1) not null default '0'`.
+- `tb_bongkaran_checker.pernah_pause`: online `tinyint(1) not null default 0`; lokal `tinyint(1) not null default '0'`.
+- `tb_bongkaran_checker.progres`: online `int(3) not null default 0 comment 'persentase 0-100'`; lokal `int not null default '0' comment 'persentase 0-100'`.
+- `tb_bongkaran_checker.total_pause_secs`: online `int(11) not null default 0`; lokal `int not null default '0'`.
+- `tb_customer.alamat_kios`: online `text default null`; lokal `text`.
+- `tb_customer.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_customer.nama_customer`: online `text default null`; lokal `text`.
+- `tb_customer.nama_kios`: online `text default null`; lokal `text`.
+- `tb_customer.regional`: online `text default null`; lokal `text`.
+- `tb_customer.telp1`: online `text default null`; lokal `text`.
+- `tb_customer.telp2`: online `text default null`; lokal `text`.
+- `tb_detail_do.dt_status`: online `int(2) not null`; lokal `int not null`.
+- `tb_detail_do.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_detail_do.id_pre_do`: online `int(5) not null`; lokal `int not null`.
+- `tb_detail_do.jtempo`: online `int(11) not null`; lokal `int not null`.
+- `tb_detail_do.norut`: online `int(2) not null`; lokal `int not null`.
+- `tb_detail_do.qty`: online `int(11) not null`; lokal `int not null`.
+- `tb_detail_do.status`: online `int(2) not null`; lokal `int not null`.
+- `tb_detail_retur_barang.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_detail_retur_barang.qty`: online `int(12) not null`; lokal `int not null`.
+- `tb_detail_retur_barang.retur_type`: online `int(2) not null`; lokal `int not null`.
+- `tb_detail_retur_barang.status_data`: online `int(2) not null`; lokal `int not null`.
+- `tb_do.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_do.sales_confirm_note`: online `text default null`; lokal `text`.
+- `tb_do.status`: online `int(2) not null`; lokal `int not null`.
+- `tb_editlog_faktur.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_eviden.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_eviden.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tb_feedback.id_feedback`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_feedback.id_user_pemberi`: online `int(11) not null`; lokal `int not null`.
+- `tb_feedback.id_user_penerima`: online `int(11) not null`; lokal `int not null`.
+- `tb_gudang.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tb_gudang.id_gudang`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_gudang.is_active`: online `tinyint(1) default 1`; lokal `tinyint(1) default '1'`.
+- `tb_gudang_wilayah.id_gudang`: online `int(11) not null`; lokal `int not null`.
+- `tb_gudang_wilayah.id_wilayah`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_gudang_wilayah.is_active`: online `tinyint(1) default 1`; lokal `tinyint(1) default '1'`.
+- `tb_hows.edited_by`: online `int(11) default null`; lokal `int default null`.
+- `tb_hows.hasil`: online `text default null`; lokal `text`.
+- `tb_hows.id_how`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_hows.id_kpi`: online `int(11) not null`; lokal `int not null`.
+- `tb_hows.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tb_hows.is_edited`: online `tinyint(1) default 0`; lokal `tinyint(1) default '0'`.
+- `tb_hows.original_hasil`: online `text default null`; lokal `text`.
+- `tb_hows.original_p_how`: online `text default null`; lokal `text`.
+- `tb_hows.target_omset`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tb_ics.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_ics.qty`: online `int(11) not null`; lokal `int not null`.
+- `tb_ics.qty_box`: online `int(11) not null`; lokal `int not null`.
+- `tb_ics.qty_pcs`: online `int(11) not null`; lokal `int not null`.
+- `tb_ics_do.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_ics_do.qty`: online `int(11) not null`; lokal `int not null`.
+- `tb_ics_po.create_at`: online `timestamp not null default current_timestamp() on update current_timestamp()`; lokal `timestamp not null default current_timestamp on update current_timestamp`.
+- `tb_ics_po.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_ics_po.lpb_status`: online `int(2) not null`; lokal `int not null`.
+- `tb_ics_po.qty`: online `int(11) not null`; lokal `int not null`.
+- `tb_indikator_hows.created_at`: online `timestamp null default current_timestamp()`; lokal `timestamp null default current_timestamp`.
+- `tb_indikator_hows.edited_by`: online `int(11) default null`; lokal `int default null`.
+- `tb_indikator_hows.id_how`: online `int(11) not null`; lokal `int not null`.
+- `tb_indikator_hows.id_indikator`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_indikator_hows.is_edited`: online `tinyint(1) default 0`; lokal `tinyint(1) default '0'`.
+- `tb_indikator_hows.original_keterangan`: online `text default null`; lokal `text`.
+- `tb_indikator_hows.urutan`: online `int(11) default 1`; lokal `int default '1'`.
+- `tb_indikator_whats.created_at`: online `timestamp null default current_timestamp()`; lokal `timestamp null default current_timestamp`.
+- `tb_indikator_whats.edited_by`: online `int(11) default null`; lokal `int default null`.
+- `tb_indikator_whats.id_indikator`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_indikator_whats.id_what`: online `int(11) not null`; lokal `int not null`.
+- `tb_indikator_whats.is_edited`: online `tinyint(1) default 0`; lokal `tinyint(1) default '0'`.
+- `tb_indikator_whats.original_keterangan`: online `text default null`; lokal `text`.
+- `tb_indikator_whats.urutan`: online `int(11) default 1`; lokal `int default '1'`.
+- `tb_issue.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_issue.status`: online `int(2) not null`; lokal `int not null`.
+- `tb_karyawan.akses_lv`: online `int(2) default null`; lokal `int default null`.
+- `tb_karyawan.akses_lv_id`: online `int(11) default null`; lokal `int default null`.
+- `tb_karyawan.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tb_karyawan.departemen_id`: online `int(11) default null`; lokal `int default null`.
+- `tb_karyawan.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_karyawan.jobdesk`: online `text default null`; lokal `text`.
+- `tb_karyawan.jobdesk_id`: online `int(11) default null`; lokal `int default null`.
+- `tb_karyawan.nm_karyawan`: online `text default null`; lokal `text`.
+- `tb_karyawan.status`: online `tinyint(1) not null default 1`; lokal `tinyint(1) not null default '1'`.
+- `tb_karyawan.tim`: online `int(11) not null`; lokal `int not null`.
+- `tb_karyawan.tim_id`: online `int(11) default null`; lokal `int default null`.
+- `tb_karyawan.updated_at`: online `datetime default current_timestamp() on update current_timestamp()`; lokal `datetime default current_timestamp on update current_timestamp`.
+- `tb_karyawan.wilayah`: online `int(11) not null`; lokal `int not null`.
+- `tb_kpi.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_kpi.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tb_kpi_history.bobot_how`: online `decimal(5,2) default 0.00`; lokal `decimal(5,2) default '0.00'`.
+- `tb_kpi_history.bobot_what`: online `decimal(5,2) default 0.00`; lokal `decimal(5,2) default '0.00'`.
+- `tb_kpi_history.created_at`: online `timestamp null default current_timestamp()`; lokal `timestamp null default current_timestamp`.
+- `tb_kpi_history.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_kpi_history.id_kpi`: online `int(11) default null`; lokal `int default null`.
+- `tb_kpi_history.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tb_kpi_history.is_summary`: online `tinyint(1) default 0`; lokal `tinyint(1) default '0'`.
+- `tb_kpi_history.nilai_how`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tb_kpi_history.nilai_what`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tb_kpi_history.poin_how`: online `text default null`; lokal `text`.
+- `tb_kpi_history.poin_what`: online `text default null`; lokal `text`.
+- `tb_kpi_history.total_how`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tb_kpi_history.total_how_raw`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tb_kpi_history.total_kpi_real`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tb_kpi_history.total_kpi_target`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tb_kpi_history.total_what`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tb_kpi_history.total_what_raw`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tb_kpi_lock_settings.created_at`: online `timestamp null default current_timestamp()`; lokal `timestamp null default current_timestamp`.
+- `tb_kpi_lock_settings.created_by`: online `int(11) not null`; lokal `int not null`.
+- `tb_kpi_lock_settings.id_lock`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_kpi_lock_settings.is_recurring`: online `tinyint(1) default 0`; lokal `tinyint(1) default '0'`.
+- `tb_kpi_lock_settings.keterangan`: online `text default null`; lokal `text`.
+- `tb_kpi_lock_settings.recurring_day_end`: online `int(11) default null`; lokal `int default null`.
+- `tb_kpi_lock_settings.recurring_day_start`: online `int(11) default null`; lokal `int default null`.
+- `tb_kpi_lock_settings.updated_at`: online `timestamp null default current_timestamp() on update current_timestamp()`; lokal `timestamp null default current_timestamp on update current_timestamp`.
+- `tb_kpi_reset_log.bulan`: online `tinyint(2) not null comment '1-12'`; lokal `tinyint not null comment '1-12'`.
+- `tb_kpi_reset_log.catatan`: online `text default null comment 'alasan/catatan reset'`; lokal `text comment 'alasan/catatan reset'`.
+- `tb_kpi_reset_log.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tb_kpi_reset_log.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_kpi_reset_log.jumlah_tereset`: online `int(11) default 0 comment 'jumlah row yang direset'`; lokal `int default '0' comment 'jumlah row yang direset'`.
+- `tb_kpi_reset_log.reset_by`: online `int(11) not null comment 'id_user admin hrd yang melakukan reset'`; lokal `int not null comment 'id_user admin hrd yang melakukan reset'`.
+- `tb_kpi_reset_log.tahun`: online `smallint(4) not null`; lokal `smallint not null`.
+- `tb_kpi_verified.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_kpi_verified.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tb_kpi_verified.keterangan`: online `text default null`; lokal `text`.
+- `tb_kpi_verified.verified_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tb_kpi_verified.verified_by`: online `int(11) not null`; lokal `int not null`.
+- `tb_lap_distribusi.create_at`: online `timestamp not null default current_timestamp() on update current_timestamp()`; lokal `timestamp not null default current_timestamp on update current_timestamp`.
+- `tb_lap_distribusi.id`: online `int(255) not null`; lokal `int not null auto_increment`.
+- `tb_loading_kk.created_at`: online `datetime not null default current_timestamp()`; lokal `datetime not null default current_timestamp`.
+- `tb_loading_kk.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_loading_kk.is_archived`: online `tinyint(1) not null default 0`; lokal `tinyint(1) not null default '0'`.
+- `tb_loading_kk.is_paused`: online `tinyint(1) not null default 0`; lokal `tinyint(1) not null default '0'`.
+- `tb_loading_kk.is_paused_siapkan`: online `tinyint(1) default 0`; lokal `tinyint(1) default '0'`.
+- `tb_loading_kk.pernah_pause`: online `tinyint(1) not null default 0`; lokal `tinyint(1) not null default '0'`.
+- `tb_loading_kk.pernah_pause_siapkan`: online `tinyint(1) default 0`; lokal `tinyint(1) default '0'`.
+- `tb_loading_kk.progres`: online `int(3) not null default 0`; lokal `int not null default '0'`.
+- `tb_loading_kk.progres_siapkan`: online `int(11) default 0`; lokal `int default '0'`.
+- `tb_loading_kk.tgl`: online `date not null default curdate()`; lokal `date not null default (curdate())`.
+- `tb_loading_kk.total_pause_secs`: online `int(11) not null default 0`; lokal `int not null default '0'`.
+- `tb_loading_kk.total_pause_secs_siapkan`: online `int(11) default 0`; lokal `int default '0'`.
+- `tb_loading_kk.updated_at`: online `datetime default null on update current_timestamp()`; lokal `datetime default null on update current_timestamp`.
+- `tb_loading_lk.created_at`: online `datetime not null default current_timestamp()`; lokal `datetime not null default current_timestamp`.
+- `tb_loading_lk.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_loading_lk.is_archived`: online `tinyint(1) not null default 0`; lokal `tinyint(1) not null default '0'`.
+- `tb_loading_lk.is_paused`: online `tinyint(1) not null default 0`; lokal `tinyint(1) not null default '0'`.
+- `tb_loading_lk.is_paused_siapkan`: online `tinyint(1) default 0`; lokal `tinyint(1) default '0'`.
+- `tb_loading_lk.pernah_pause`: online `tinyint(1) not null default 0`; lokal `tinyint(1) not null default '0'`.
+- `tb_loading_lk.pernah_pause_siapkan`: online `tinyint(1) default 0`; lokal `tinyint(1) default '0'`.
+- `tb_loading_lk.progres`: online `int(3) not null default 0`; lokal `int not null default '0'`.
+- `tb_loading_lk.progres_siapkan`: online `int(11) default 0`; lokal `int default '0'`.
+- `tb_loading_lk.tgl`: online `date not null default curdate()`; lokal `date not null default (curdate())`.
+- `tb_loading_lk.total_pause_secs`: online `int(11) not null default 0`; lokal `int not null default '0'`.
+- `tb_loading_lk.total_pause_secs_siapkan`: online `int(11) default 0`; lokal `int default '0'`.
+- `tb_loading_lk.updated_at`: online `datetime default null on update current_timestamp()`; lokal `datetime default null on update current_timestamp`.
+- `tb_log_do.create_at`: online `timestamp not null default current_timestamp() on update current_timestamp()`; lokal `timestamp not null default current_timestamp on update current_timestamp`.
+- `tb_log_do.id_log`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_log_ics.create_at`: online `timestamp not null default current_timestamp() on update current_timestamp()`; lokal `timestamp not null default current_timestamp on update current_timestamp`.
+- `tb_log_ics.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_log_ics.qty`: online `int(11) not null`; lokal `int not null`.
+- `tb_log_ics.qty_box`: online `int(11) not null`; lokal `int not null`.
+- `tb_log_ics.qty_pcs`: online `int(11) not null`; lokal `int not null`.
+- `tb_notifikasi.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_notifikasi.is_read`: online `tinyint(1) default 0`; lokal `tinyint(1) default '0'`.
+- `tb_penilaian_karakter_assignment.bulan`: online `varchar(7) not null default '2026-07'`; lokal `varchar(7) character set utf8mb4 collate utf8mb4_general_ci not null default '2026-07'`.
+- `tb_penilaian_karakter_assignment.created_at`: online `timestamp null default current_timestamp()`; lokal `timestamp null default current_timestamp`.
+- `tb_penilaian_karakter_assignment.id_assignment`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_penilaian_karakter_assignment.id_atasan`: online `int(11) not null`; lokal `int not null`.
+- `tb_penilaian_karakter_assignment.id_penilai`: online `int(11) not null`; lokal `int not null`.
+- `tb_penilaian_karakter_assignment.id_user_dinilai`: online `int(11) not null`; lokal `int not null`.
+- `tb_penilaian_karakter_assignment.status`: online `enum('aktif','nonaktif') not null default 'aktif'`; lokal `enum('aktif','nonaktif') character set utf8mb4 collate utf8mb4_general_ci not null default 'aktif'`.
+- `tb_penilaian_karakter_assignment.tipe_penilai`: online `enum('tetap','sementara') not null default 'sementara'`; lokal `enum('tetap','sementara') character set utf8mb4 collate utf8mb4_general_ci not null default 'sementara'`.
+- `tb_penilaian_karakter_assignment.updated_at`: online `timestamp null default current_timestamp() on update current_timestamp()`; lokal `timestamp null default current_timestamp on update current_timestamp`.
+- `tb_penilaian_karakter_response.bulan`: online `varchar(7) not null`; lokal `varchar(7) character set utf8mb4 collate utf8mb4_general_ci not null`.
+- `tb_penilaian_karakter_response.created_at`: online `timestamp null default current_timestamp()`; lokal `timestamp null default current_timestamp`.
+- `tb_penilaian_karakter_response.id_assignment`: online `int(11) not null`; lokal `int not null`.
+- `tb_penilaian_karakter_response.id_response`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_penilaian_karakter_response.q10_fakta`: online `text default null`; lokal `text character set utf8mb4 collate utf8mb4_general_ci`.
+- `tb_penilaian_karakter_response.q10_jawaban`: online `enum('ya','tidak') default null`; lokal `enum('ya','tidak') character set utf8mb4 collate utf8mb4_general_ci default null`.
+- `tb_penilaian_karakter_response.q11_fakta`: online `text default null`; lokal `text character set utf8mb4 collate utf8mb4_general_ci`.
+- `tb_penilaian_karakter_response.q11_jawaban`: online `enum('ya','tidak') default null`; lokal `enum('ya','tidak') character set utf8mb4 collate utf8mb4_general_ci default null`.
+- `tb_penilaian_karakter_response.q1_fakta`: online `text default null`; lokal `text character set utf8mb4 collate utf8mb4_general_ci`.
+- `tb_penilaian_karakter_response.q1_jawaban`: online `enum('ya','tidak') default null`; lokal `enum('ya','tidak') character set utf8mb4 collate utf8mb4_general_ci default null`.
+- `tb_penilaian_karakter_response.q2_fakta`: online `text default null`; lokal `text character set utf8mb4 collate utf8mb4_general_ci`.
+- `tb_penilaian_karakter_response.q2_jawaban`: online `enum('ya','tidak') default null`; lokal `enum('ya','tidak') character set utf8mb4 collate utf8mb4_general_ci default null`.
+- `tb_penilaian_karakter_response.q3_fakta`: online `text default null`; lokal `text character set utf8mb4 collate utf8mb4_general_ci`.
+- `tb_penilaian_karakter_response.q3_jawaban`: online `enum('ya','tidak') default null`; lokal `enum('ya','tidak') character set utf8mb4 collate utf8mb4_general_ci default null`.
+- `tb_penilaian_karakter_response.q4_fakta`: online `text default null`; lokal `text character set utf8mb4 collate utf8mb4_general_ci`.
+- `tb_penilaian_karakter_response.q4_jawaban`: online `enum('ya','tidak') default null`; lokal `enum('ya','tidak') character set utf8mb4 collate utf8mb4_general_ci default null`.
+- `tb_penilaian_karakter_response.q5_fakta`: online `text default null`; lokal `text character set utf8mb4 collate utf8mb4_general_ci`.
+- `tb_penilaian_karakter_response.q5_jawaban`: online `enum('ya','tidak') default null`; lokal `enum('ya','tidak') character set utf8mb4 collate utf8mb4_general_ci default null`.
+- `tb_penilaian_karakter_response.q6_fakta`: online `text default null`; lokal `text character set utf8mb4 collate utf8mb4_general_ci`.
+- `tb_penilaian_karakter_response.q6_jawaban`: online `enum('ya','tidak') default null`; lokal `enum('ya','tidak') character set utf8mb4 collate utf8mb4_general_ci default null`.
+- `tb_penilaian_karakter_response.q7_fakta`: online `text default null`; lokal `text character set utf8mb4 collate utf8mb4_general_ci`.
+- `tb_penilaian_karakter_response.q7_jawaban`: online `enum('ya','tidak') default null`; lokal `enum('ya','tidak') character set utf8mb4 collate utf8mb4_general_ci default null`.
+- `tb_penilaian_karakter_response.q8_fakta`: online `text default null`; lokal `text character set utf8mb4 collate utf8mb4_general_ci`.
+- `tb_penilaian_karakter_response.q8_jawaban`: online `enum('ya','tidak') default null`; lokal `enum('ya','tidak') character set utf8mb4 collate utf8mb4_general_ci default null`.
+- `tb_penilaian_karakter_response.q9_fakta`: online `text default null`; lokal `text character set utf8mb4 collate utf8mb4_general_ci`.
+- `tb_penilaian_karakter_response.q9_jawaban`: online `enum('ya','tidak') default null`; lokal `enum('ya','tidak') character set utf8mb4 collate utf8mb4_general_ci default null`.
+- `tb_penilaian_karakter_response.updated_at`: online `timestamp null default current_timestamp() on update current_timestamp()`; lokal `timestamp null default current_timestamp on update current_timestamp`.
+- `tb_penilaian_karakter_tetap.created_at`: online `timestamp null default current_timestamp()`; lokal `timestamp null default current_timestamp`.
+- `tb_penilaian_karakter_tetap.id_atasan`: online `int(11) not null`; lokal `int not null`.
+- `tb_penilaian_karakter_tetap.id_penilai`: online `int(11) not null`; lokal `int not null`.
+- `tb_penilaian_karakter_tetap.id_tetap`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_penilaian_karakter_tetap.id_user_dinilai`: online `int(11) not null`; lokal `int not null`.
+- `tb_penilaian_karakter_tetap.updated_at`: online `timestamp null default current_timestamp() on update current_timestamp()`; lokal `timestamp null default current_timestamp on update current_timestamp`.
+- `tb_req_opname.create_at`: online `timestamp not null default current_timestamp() on update current_timestamp()`; lokal `timestamp not null default current_timestamp on update current_timestamp`.
+- `tb_req_opname.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_req_opname.qty`: online `int(11) not null`; lokal `int not null`.
+- `tb_req_opname.qty_box`: online `int(11) not null`; lokal `int not null`.
+- `tb_req_opname.qty_pcs`: online `int(11) not null`; lokal `int not null`.
+- `tb_req_opname.status`: online `int(2) not null`; lokal `int not null`.
+- `tb_req_opname.tim`: online `int(11) not null`; lokal `int not null`.
+- `tb_req_opname.wilayah`: online `int(11) not null`; lokal `int not null`.
+- `tb_retur_barang.create_at`: online `timestamp not null default current_timestamp() on update current_timestamp()`; lokal `timestamp not null default current_timestamp on update current_timestamp`.
+- `tb_retur_barang.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_retur_barang.status`: online `int(2) not null`; lokal `int not null`.
+- `tb_retur_barang.type_retur`: online `int(2) not null`; lokal `int not null`.
+- `tb_rutecs.id_rute`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_saldo_awal.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_saldo_awal.koordinat_id`: online `int(11) not null`; lokal `int not null`.
+- `tb_saldo_awal.wilayah_id`: online `int(11) not null`; lokal `int not null`.
+- `tb_ss.edited_by`: online `int(11) default null`; lokal `int default null`.
+- `tb_ss.id_poinss`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_ss.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tb_ss.is_edited`: online `tinyint(1) not null default 0`; lokal `tinyint(1) not null default '0'`.
+- `tb_ss_history.created_at`: online `timestamp null default current_timestamp()`; lokal `timestamp null default current_timestamp`.
+- `tb_ss_history.deskripsi`: online `text default null`; lokal `text`.
+- `tb_ss_history.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_ss_history.id_ss`: online `int(11) not null`; lokal `int not null`.
+- `tb_ss_history.id_sspoin`: online `int(11) not null`; lokal `int not null`.
+- `tb_ss_history.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tb_ss_history.nilaiss`: online `decimal(10,2) not null default 0.00`; lokal `decimal(10,2) not null default '0.00'`.
+- `tb_ss_history.poinss`: online `text default null`; lokal `text`.
+- `tb_ss_history.updated_at`: online `timestamp null default current_timestamp() on update current_timestamp()`; lokal `timestamp null default current_timestamp on update current_timestamp`.
+- `tb_ss_simulasi.created_at`: online `timestamp null default current_timestamp()`; lokal `timestamp null default current_timestamp`.
+- `tb_ss_simulasi.deskripsi`: online `text default null`; lokal `text`.
+- `tb_ss_simulasi.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_ss_simulasi.id_ss`: online `int(11) not null`; lokal `int not null`.
+- `tb_ss_simulasi.id_sspoin`: online `int(11) not null`; lokal `int not null`.
+- `tb_ss_simulasi.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tb_ss_simulasi.nilaiss`: online `decimal(10,2) not null default 0.00`; lokal `decimal(10,2) not null default '0.00'`.
+- `tb_ss_simulasi.updated_at`: online `timestamp null default current_timestamp() on update current_timestamp()`; lokal `timestamp null default current_timestamp on update current_timestamp`.
+- `tb_ss_verified.id_ss_verified`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_ss_verified.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tb_ss_verified.keterangan`: online `text default null`; lokal `text`.
+- `tb_ss_verified.verified_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tb_ss_verified.verified_by`: online `int(11) not null`; lokal `int not null`.
+- `tb_sspoin.edited_by`: online `int(11) default null`; lokal `int default null`.
+- `tb_sspoin.id_ss`: online `int(11) not null`; lokal `int not null`.
+- `tb_sspoin.id_sspoin`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_sspoin.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tb_sspoin.is_edited`: online `tinyint(1) not null default 0`; lokal `tinyint(1) not null default '0'`.
+- `tb_sspoin.nilaiss`: online `double not null default 0`; lokal `double not null default '0'`.
+- `tb_sspoin.original_deskripsi`: online `text default null`; lokal `text`.
+- `tb_sspoin.original_nilai1`: online `text default null`; lokal `text`.
+- `tb_sspoin.original_nilai2`: online `text default null`; lokal `text`.
+- `tb_sspoin.original_nilai3`: online `text default null`; lokal `text`.
+- `tb_sspoin.original_nilai4`: online `text default null`; lokal `text`.
+- `tb_sspoin.original_poinss`: online `text default null`; lokal `text`.
+- `tb_stock_status.create_at`: online `timestamp not null default current_timestamp()`; lokal `timestamp not null default current_timestamp`.
+- `tb_stock_status.gudangid`: online `int(2) not null`; lokal `int not null`.
+- `tb_stock_status.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_suplier.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_surat_peringatan.alasan_2`: online `text default null`; lokal `text`.
+- `tb_surat_peringatan.aturan_dilanggar`: online `text default null`; lokal `text`.
+- `tb_surat_peringatan.created_at`: online `timestamp null default current_timestamp()`; lokal `timestamp null default current_timestamp`.
+- `tb_surat_peringatan.created_by`: online `int(11) not null`; lokal `int not null`.
+- `tb_surat_peringatan.id_sp`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_surat_peringatan.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tb_surat_peringatan.jabatan_penandatangan`: online `varchar(255) default null`; lokal `varchar(150) default null`.
+- `tb_surat_peringatan.keterangan`: online `text default null`; lokal `text`.
+- `tb_surat_peringatan.penandatangan`: online `varchar(255) default null`; lokal `varchar(150) default null`.
+- `tb_surat_peringatan.tembusan`: online `text default null`; lokal `varchar(255) default null`.
+- `tb_surat_peringatan.updated_at`: online `timestamp null default current_timestamp() on update current_timestamp()`; lokal `timestamp null default current_timestamp on update current_timestamp`.
+- `tb_tmp_detaildo.barang_sts`: online `int(2) not null`; lokal `int not null`.
+- `tb_tmp_detaildo.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_tmp_detaildo.id_pre_do`: online `int(5) not null`; lokal `int not null`.
+- `tb_tmp_detaildo.jtempo`: online `int(11) not null`; lokal `int not null`.
+- `tb_tmp_detaildo.qty`: online `int(11) not null`; lokal `int not null`.
+- `tb_user.akses_lv`: online `int(2) not null`; lokal `int not null`.
+- `tb_user.create_at`: online `timestamp not null default current_timestamp() on update current_timestamp()`; lokal `timestamp not null default current_timestamp on update current_timestamp`.
+- `tb_user.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_user_level_mapping.created_at`: online `timestamp null default current_timestamp()`; lokal `timestamp null default current_timestamp`.
+- `tb_user_level_mapping.id_mapping`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_user_level_mapping.level`: online `int(11) not null comment '1=karyawan, 2=koordinator, 3=manager, 4=kadep'`; lokal `int not null comment '1=karyawan, 2=koordinator, 3=manager, 4=kadep'`.
+- `tb_users.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tb_users.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_users.jobdesk_hrd`: online `varchar(100) not null default 'inputer_laporan'`; lokal `varchar(100) default null`.
+- `tb_users.level`: online `int(11) not null default 1`; lokal `int not null default '1'`.
+- `tb_users.status`: online `tinyint(1) not null default 1`; lokal `tinyint(1) not null default '1'`.
+- `tb_users.updated_at`: online `datetime default current_timestamp() on update current_timestamp()`; lokal `datetime default current_timestamp on update current_timestamp`.
+- `tb_whats.edited_by`: online `int(11) default null`; lokal `int default null`.
+- `tb_whats.hasil`: online `text default null`; lokal `text`.
+- `tb_whats.id_kpi`: online `int(11) not null`; lokal `int not null`.
+- `tb_whats.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tb_whats.id_what`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tb_whats.is_edited`: online `tinyint(1) default 0`; lokal `tinyint(1) default '0'`.
+- `tb_whats.original_hasil`: online `text default null`; lokal `text`.
+- `tb_whats.original_p_what`: online `text default null`; lokal `text`.
+- `tb_whats.target_omset`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tb_wilayah.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tb_wilayah.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbar_archive.approved_by`: online `int(11) default null`; lokal `int default null`.
+- `tbar_archive.id_archive`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbar_archive.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tbar_archive.nilai_akhir`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tbar_archive.nilai_asli`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tbar_archive.reviewed_by`: online `int(11) default null`; lokal `int default null`.
+- `tbar_archive.sp_id`: online `int(11) default null`; lokal `int default null`.
+- `tbar_archive.sp_pengurangan`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tbar_archive.status`: online `tinyint(1) default 1`; lokal `tinyint(1) default '1'`.
+- `tbar_bobotkpi.bobothow`: online `int(11) not null`; lokal `int not null`.
+- `tbar_bobotkpi.bobotwhat`: online `int(11) not null`; lokal `int not null`.
+- `tbar_bobotkpi.id_arcv`: online `int(11) not null`; lokal `int not null`.
+- `tbar_bobotkpi.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tbar_bobotkpi.idbobotkpi`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbar_hows.edited_by`: online `int(11) default null`; lokal `int default null`.
+- `tbar_hows.id_how`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbar_hows.id_kpi`: online `int(11) not null`; lokal `int not null`.
+- `tbar_hows.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tbar_hows.is_edited`: online `tinyint(1) default 0`; lokal `tinyint(1) default '0'`.
+- `tbar_hows.target_omset`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbar_indikator_hows.created_at`: online `timestamp null default current_timestamp()`; lokal `timestamp null default current_timestamp`.
+- `tbar_indikator_hows.edited_by`: online `int(11) default null`; lokal `int default null`.
+- `tbar_indikator_hows.id_how`: online `int(11) not null`; lokal `int not null`.
+- `tbar_indikator_hows.id_indikator`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbar_indikator_hows.is_edited`: online `tinyint(1) default 0`; lokal `tinyint(1) default '0'`.
+- `tbar_indikator_hows.urutan`: online `int(11) default 1`; lokal `int default '1'`.
+- `tbar_indikator_whats.created_at`: online `timestamp null default current_timestamp()`; lokal `timestamp null default current_timestamp`.
+- `tbar_indikator_whats.edited_by`: online `int(11) default null`; lokal `int default null`.
+- `tbar_indikator_whats.id_indikator`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbar_indikator_whats.id_what`: online `int(11) not null`; lokal `int not null`.
+- `tbar_indikator_whats.is_edited`: online `tinyint(1) default 0`; lokal `tinyint(1) default '0'`.
+- `tbar_indikator_whats.urutan`: online `int(11) default 1`; lokal `int default '1'`.
+- `tbar_kpi.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbar_kpi.id_arcv`: online `int(11) not null`; lokal `int not null`.
+- `tbar_kpi.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tbar_sp_archive.id_archive`: online `int(11) not null`; lokal `int not null`.
+- `tbar_sp_archive.id_sp_archive`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbar_sp_archive.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tbar_sp_archive.keterangan`: online `text default null`; lokal `text`.
+- `tbar_ss.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbar_ss.id_poinss_ref`: online `int(11) default null comment 'id referensi dari tb_ss.id_poinss'`; lokal `int default null`.
+- `tbar_ss.id_ss_archive`: online `int(11) not null comment 'relasi ke tbar_ss_archive.id_ss_archive'`; lokal `int not null`.
+- `tbar_ss.id_user`: online `int(11) not null comment 'id karyawan'`; lokal `int not null`.
+- `tbar_ss.poin_ss`: online `varchar(255) not null comment 'nama kategori ss'`; lokal `varchar(255) not null`.
+- `tbar_ss.tipe_ss`: online `enum('umum','teknis') not null default 'umum' comment 'tipe kategori'`; lokal `enum('umum','teknis') not null default 'umum'`.
+- `tbar_ss_archive.bulan`: online `varchar(10) not null comment 'periode arsip format mm/yyyy, contoh: 08/2026'`; lokal `varchar(10) not null`.
+- `tbar_ss_archive.id_ss_archive`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbar_ss_archive.id_user`: online `int(11) not null comment 'id karyawan yang dinilai (tb_users.id)'`; lokal `int not null`.
+- `tbar_ss_archive.keterangan`: online `text default null comment 'catatan / komentar verifikasi'`; lokal `text`.
+- `tbar_ss_archive.rata_rata_teknis`: online `decimal(5,2) default 0.00 comment 'rata-rata kategori teknis'`; lokal `decimal(5,2) default '0.00'`.
+- `tbar_ss_archive.rata_rata_total`: online `decimal(5,2) default 0.00 comment 'rata-rata keseluruhan'`; lokal `decimal(5,2) default '0.00'`.
+- `tbar_ss_archive.rata_rata_umum`: online `decimal(5,2) default 0.00 comment 'rata-rata kategori umum'`; lokal `decimal(5,2) default '0.00'`.
+- `tbar_ss_archive.status`: online `tinyint(1) default 1 comment '1 = terverifikasi, 0 = belum terverifikasi'`; lokal `tinyint(1) default '1'`.
+- `tbar_ss_archive.verified_at`: online `datetime default current_timestamp() comment 'waktu verifikasi'`; lokal `datetime default current_timestamp`.
+- `tbar_ss_archive.verified_by`: online `int(11) default null comment 'id atasan yang memverifikasi (tb_users.id)'`; lokal `int default null`.
+- `tbar_sspoin.deskripsi`: online `text default null comment 'deskripsi / catatan penilaian'`; lokal `text`.
+- `tbar_sspoin.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbar_sspoin.id_sspoin_ref`: online `int(11) default null comment 'id referensi dari tb_sspoin.id_sspoin'`; lokal `int default null`.
+- `tbar_sspoin.id_tbar_ss`: online `int(11) not null comment 'relasi ke tbar_ss.id'`; lokal `int not null`.
+- `tbar_sspoin.id_user`: online `int(11) not null comment 'id karyawan'`; lokal `int not null`.
+- `tbar_sspoin.nilai1`: online `text default null comment 'deskripsi rubrik level 1'`; lokal `text`.
+- `tbar_sspoin.nilai2`: online `text default null comment 'deskripsi rubrik level 2'`; lokal `text`.
+- `tbar_sspoin.nilai3`: online `text default null comment 'deskripsi rubrik level 3'`; lokal `text`.
+- `tbar_sspoin.nilai4`: online `text default null comment 'deskripsi rubrik level 4'`; lokal `text`.
+- `tbar_sspoin.nilaiss`: online `decimal(5,2) not null default 0.00 comment 'nilai yang diperoleh (skala 1-4)'`; lokal `decimal(5,2) not null default '0.00'`.
+- `tbar_sspoin.poinss`: online `text not null comment 'pernyataan / indikator ss'`; lokal `text not null`.
+- `tbar_whats.edited_by`: online `int(11) default null`; lokal `int default null`.
+- `tbar_whats.id_kpi`: online `int(11) not null`; lokal `int not null`.
+- `tbar_whats.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tbar_whats.id_what`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbar_whats.is_edited`: online `tinyint(1) default 0`; lokal `tinyint(1) default '0'`.
+- `tbar_whats.target_omset`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbhrd_environment_issues.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tbhrd_environment_issues.created_by`: online `int(11) default null`; lokal `int default null`.
+- `tbhrd_environment_issues.description`: online `text default null`; lokal `text`.
+- `tbhrd_environment_issues.id`: online `bigint(20) not null`; lokal `bigint not null auto_increment`.
+- `tbhrd_environment_issues.location_id`: online `int(11) not null`; lokal `int not null`.
+- `tbhrd_environment_issues.rating_id`: online `int(11) not null`; lokal `int not null`.
+- `tbhrd_environment_issues.star_rating`: online `tinyint(1) not null default 0`; lokal `tinyint(1) not null default '0'`.
+- `tbhrd_environment_issues.status_id`: online `int(11) default 1`; lokal `int default '1'`.
+- `tbhrd_issue_evidences.id`: online `bigint(20) not null`; lokal `bigint not null auto_increment`.
+- `tbhrd_issue_evidences.issue_id`: online `bigint(20) default null`; lokal `bigint default null`.
+- `tbhrd_issue_evidences.uploaded_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tbhrd_issue_logs.changed_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tbhrd_issue_logs.changed_by`: online `int(11) default null`; lokal `int default null`.
+- `tbhrd_issue_logs.id`: online `bigint(20) not null`; lokal `bigint not null auto_increment`.
+- `tbhrd_issue_logs.issue_id`: online `bigint(20) default null`; lokal `bigint default null`.
+- `tbhrd_issue_logs.note`: online `text default null`; lokal `text`.
+- `tbhrd_issue_logs.status_id`: online `int(11) default null`; lokal `int default null`.
+- `tbhrd_issue_rating.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbhrd_issue_rating.score`: online `int(11) default null`; lokal `int default null`.
+- `tbhrd_issue_status.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbhrd_lokasi.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tbhrd_lokasi.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbhrd_lokasi.is_active`: online `tinyint(4) default 1`; lokal `tinyint default '1'`.
+- `tbhrd_nilai_lingkungan.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tbhrd_nilai_lingkungan.created_by`: online `int(11) default null`; lokal `int default null`.
+- `tbhrd_nilai_lingkungan.description`: online `text default null`; lokal `text`.
+- `tbhrd_nilai_lingkungan.id`: online `bigint(20) not null`; lokal `bigint not null auto_increment`.
+- `tbhrd_nilai_lingkungan.location_id`: online `int(11) not null`; lokal `int not null`.
+- `tbhrd_nilai_lingkungan.rating_id`: online `int(11) not null`; lokal `int not null`.
+- `tbhrd_nilai_lingkungan.star_rating`: online `tinyint(1) not null default 0`; lokal `tinyint(1) not null default '0'`.
+- `tbhrd_nilai_lingkungan.status_id`: online `int(11) default 1`; lokal `int default '1'`.
+- `tbkmt_dca.bulan`: online `tinyint(2) not null`; lokal `tinyint not null`.
+- `tbkmt_dca.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tbkmt_dca.created_by`: online `int(11) default null`; lokal `int default null`.
+- `tbkmt_dca.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbkmt_dca.id_wilayah`: online `int(11) not null`; lokal `int not null`.
+- `tbkmt_dca.real_biaya`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_dca.refund`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_dca.status_verifikasi`: online `tinyint(1) not null default 0`; lokal `tinyint(1) not null default '0' comment '0=belum diverifikasi, 1=sudah diverifikasi'`.
+- `tbkmt_dca.tahun`: online `year(4) not null`; lokal `year not null`.
+- `tbkmt_dca.total_biaya`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_dca.um`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_dca.verified_at`: online `datetime default null`; lokal `datetime default null comment 'waktu verifikasi dilakukan'`.
+- `tbkmt_dca.verified_by`: online `int(11) default null`; lokal `int default null comment 'id_user yang melakukan verifikasi (level 2 / adm keu)'`.
+- `tbkmt_dca.verified_notes`: online `varchar(255) default null`; lokal `varchar(255) default null comment 'catatan dari adm keu saat verifikasi'`.
+- `tbkmt_dca_detail.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbkmt_dca_detail.id_dca`: online `int(11) not null`; lokal `int not null`.
+- `tbkmt_dca_detail.id_kegiatan`: online `int(11) default null`; lokal `int default null`.
+- `tbkmt_dca_detail.jml_peserta`: online `int(11) default 0`; lokal `int default '0'`.
+- `tbkmt_dca_detail.qty_bisi`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tbkmt_dca_detail.qty_q235`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tbkmt_dca_detail.real_biaya`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_dca_detail.refund`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_dca_detail.total_biaya`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_dca_detail.um`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_dca_kegiatan.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tbkmt_dca_kegiatan.created_by`: online `int(11) default null`; lokal `int default null`.
+- `tbkmt_dca_kegiatan.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbkmt_dca_kegiatan.is_custom`: online `tinyint(1) default 0 comment '0=master bawaan, 1=tambahan user'`; lokal `tinyint(1) default '0' comment '0=master bawaan, 1=tambahan user'`.
+- `tbkmt_dca_verifikasi_log.created_at`: online `datetime not null default current_timestamp()`; lokal `datetime not null default current_timestamp`.
+- `tbkmt_dca_verifikasi_log.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbkmt_dca_verifikasi_log.id_dca`: online `int(11) not null`; lokal `int not null`.
+- `tbkmt_dca_verifikasi_log.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tbkmt_gaji.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tbkmt_gaji.created_by`: online `int(11) default null`; lokal `int default null`.
+- `tbkmt_gaji.gaji_agu`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_gaji.gaji_apr`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_gaji.gaji_des`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_gaji.gaji_feb`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_gaji.gaji_jan`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_gaji.gaji_jul`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_gaji.gaji_jun`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_gaji.gaji_mar`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_gaji.gaji_mei`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_gaji.gaji_nov`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_gaji.gaji_okt`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_gaji.gaji_sep`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_gaji.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbkmt_gaji.id_wilayah`: online `int(11) not null`; lokal `int not null`.
+- `tbkmt_gaji.tahun`: online `year(4) not null`; lokal `year not null`.
+- `tbkmt_omset.alamat`: online `text default null`; lokal `text`.
+- `tbkmt_omset.box`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tbkmt_omset.bulan`: online `tinyint(2) not null`; lokal `tinyint not null`.
+- `tbkmt_omset.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tbkmt_omset.created_by`: online `int(11) default null`; lokal `int default null`.
+- `tbkmt_omset.harga_inc_ppn`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_omset.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbkmt_omset.id_wilayah`: online `int(11) not null`; lokal `int not null`.
+- `tbkmt_omset.keterangan`: online `text default null`; lokal `text`.
+- `tbkmt_omset.ltr_kg`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tbkmt_omset.penj_dpp_neto`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_omset.penj_inc_ppn_neto`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_omset.point`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tbkmt_omset.quantity`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tbkmt_omset.tahun`: online `year(4) not null`; lokal `year not null`.
+- `tbkmt_operasional.atk`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.bulan`: online `tinyint(2) not null`; lokal `tinyint not null`.
+- `tbkmt_operasional.communication`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tbkmt_operasional.created_by`: online `int(11) default null`; lokal `int default null`.
+- `tbkmt_operasional.entertainment`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.gasoline`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.hotel`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbkmt_operasional.id_wilayah`: online `int(11) not null`; lokal `int not null`.
+- `tbkmt_operasional.indekost`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.lain_lain`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.per_diem`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.pos_paket`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.refund`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.retribusi_toll_parkir`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.sewa_kendaraan`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.sparepart_service`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.status_verifikasi`: online `tinyint(1) not null default 0 comment '0=belum, 1=sudah diverifikasi'`; lokal `tinyint(1) not null default '0'`.
+- `tbkmt_operasional.tahun`: online `year(4) not null`; lokal `year not null`.
+- `tbkmt_operasional.tambah_angin`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.tambal_ban`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.total_biaya`: online `decimal(15,2) generated always as (ifnull(`hotel`,0) + ifnull(`per_diem`,0) + ifnull(`entertainment`,0) + ifnull(`communication`,0) + ifnull(`atk`,0) + ifnull(`gasoline`,0) + ifnull(`sparepart_service`,0) + ifnull(`retribusi_toll_parkir`,0) + ifnull(`transportasi`,0) + ifnull(`pos_paket`,0) + ifnull(`tambah_angin`,0) + ifnull(`tambal_ban`,0) + ifnull(`indekost`,0) + ifnull(`sewa_kendaraan`,0) + ifnull(`lain_lain`,0)) stored`; lokal `decimal(15,2) generated always as (((((((((((((((ifnull(`hotel`,0) + ifnull(`per_diem`,0)) + ifnull(`entertainment`,0)) + ifnull(`communication`,0)) + ifnull(`atk`,0)) + ifnull(`gasoline`,0)) + ifnull(`sparepart_service`,0)) + ifnull(`retribusi_toll_parkir`,0)) + ifnull(`transportasi`,0)) + ifnull(`pos_paket`,0)) + ifnull(`tambah_angin`,0)) + ifnull(`tambal_ban`,0)) + ifnull(`indekost`,0)) + ifnull(`sewa_kendaraan`,0)) + ifnull(`lain_lain`,0))) stored`.
+- `tbkmt_operasional.transportasi`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.um`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_operasional.verified_by`: online `int(11) default null`; lokal `int default null`.
+- `tbkmt_operasional_verifikasi_log.created_at`: online `datetime not null default current_timestamp()`; lokal `datetime not null default current_timestamp`.
+- `tbkmt_operasional_verifikasi_log.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbkmt_operasional_verifikasi_log.id_operasional`: online `int(11) not null`; lokal `int not null`.
+- `tbkmt_operasional_verifikasi_log.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tbkmt_others.bulan`: online `tinyint(2) not null`; lokal `tinyint not null`.
+- `tbkmt_others.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tbkmt_others.created_by`: online `int(11) default null`; lokal `int default null`.
+- `tbkmt_others.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbkmt_others.id_wilayah`: online `int(11) not null`; lokal `int not null`.
+- `tbkmt_others.tahun`: online `year(4) not null`; lokal `year not null`.
+- `tbkmt_others.total_biaya`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_promo_material.bulan`: online `tinyint(2) not null`; lokal `tinyint not null`.
+- `tbkmt_promo_material.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tbkmt_promo_material.created_by`: online `int(11) default null`; lokal `int default null`.
+- `tbkmt_promo_material.harga_satuan`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_promo_material.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbkmt_promo_material.id_wilayah`: online `int(11) not null`; lokal `int not null`.
+- `tbkmt_promo_material.keterangan`: online `text default null`; lokal `text`.
+- `tbkmt_promo_material.peralatan`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_promo_material.promo_material`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_promo_material.qty`: online `int(11) default 1`; lokal `int default '1'`.
+- `tbkmt_promo_material.tahun`: online `year(4) not null`; lokal `year not null`.
+- `tbkmt_promo_material.total_biaya`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_retur.alamat`: online `text default null`; lokal `text`.
+- `tbkmt_retur.bulan`: online `tinyint(2) not null`; lokal `tinyint not null`.
+- `tbkmt_retur.created_at`: online `datetime default current_timestamp()`; lokal `datetime default current_timestamp`.
+- `tbkmt_retur.created_by`: online `int(11) default null`; lokal `int default null`.
+- `tbkmt_retur.harga_dpp`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_retur.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbkmt_retur.id_omset`: online `int(11) default null`; lokal `int default null`.
+- `tbkmt_retur.id_wilayah`: online `int(11) not null`; lokal `int not null`.
+- `tbkmt_retur.keterangan`: online `text default null`; lokal `text`.
+- `tbkmt_retur.keterangan_detail`: online `text default null`; lokal `text`.
+- `tbkmt_retur.kurangi_target`: online `tinyint(1) default 0 comment '1=kurangi target abm, 0=tidak'`; lokal `tinyint(1) default '0' comment '1=kurangi target abm, 0=tidak'`.
+- `tbkmt_retur.nilai_retur`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbkmt_retur.point`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tbkmt_retur.quantity`: online `decimal(10,2) default 0.00`; lokal `decimal(10,2) default '0.00'`.
+- `tbkmt_retur.tahun`: online `year(4) not null`; lokal `year not null`.
+- `tbkmt_wilayah.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbsim_bobotkpi.bobothow`: online `int(11) not null`; lokal `int not null`.
+- `tbsim_bobotkpi.bobotwhat`: online `int(11) not null`; lokal `int not null`.
+- `tbsim_bobotkpi.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tbsim_bobotkpi.idbobotkpi`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbsim_hows.id_how`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbsim_hows.id_kpi`: online `int(11) not null`; lokal `int not null`.
+- `tbsim_hows.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tbsim_hows.target_omset`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `tbsim_indikator_hows.created_at`: online `timestamp null default current_timestamp()`; lokal `timestamp null default current_timestamp`.
+- `tbsim_indikator_hows.id_how`: online `int(11) not null`; lokal `int not null`.
+- `tbsim_indikator_hows.id_indikator`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbsim_indikator_hows.urutan`: online `int(11) default 1`; lokal `int default '1'`.
+- `tbsim_indikator_whats.created_at`: online `timestamp null default current_timestamp()`; lokal `timestamp null default current_timestamp`.
+- `tbsim_indikator_whats.id_indikator`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbsim_indikator_whats.id_what`: online `int(11) not null`; lokal `int not null`.
+- `tbsim_indikator_whats.urutan`: online `int(11) default 1`; lokal `int default '1'`.
+- `tbsim_kpi.id`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbsim_kpi.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tbsim_whats.id_kpi`: online `int(11) not null`; lokal `int not null`.
+- `tbsim_whats.id_user`: online `int(11) not null`; lokal `int not null`.
+- `tbsim_whats.id_what`: online `int(11) not null`; lokal `int not null auto_increment`.
+- `tbsim_whats.target_omset`: online `decimal(15,2) default 0.00`; lokal `decimal(15,2) default '0.00'`.
+- `users.id`: online `bigint(20) unsigned not null`; lokal `bigint unsigned not null auto_increment`.
+
+## Batasan
+
+Migrasi tidak menghapus tabel atau kolom, tidak mengubah isi data, tidak menyalin data, dan tidak menambahkan indeks atau foreign key. Objek yang hanya ada di online tetap dipertahankan.

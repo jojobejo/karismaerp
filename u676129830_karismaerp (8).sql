@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1:3306
--- Waktu pembuatan: 08 Des 2026 pada 08.39
+-- Waktu pembuatan: 09 Des 2026 pada 03.19
 -- Versi server: 12.3.4-MariaDB-log
 -- Versi PHP: 7.2.34
 
@@ -20,25 +20,6 @@ SET time_zone = "+00:00";
 --
 -- Database: `u676129830_karismaerp`
 --
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `cctv_tracking`
---
-
-CREATE TABLE `cctv_tracking` (
-  `id` int(11) UNSIGNED NOT NULL,
-  `tgl` date NOT NULL,
-  `lokasi` varchar(100) NOT NULL,
-  `nama_kamera` varchar(100) NOT NULL,
-  `ip_kamera` varchar(45) NOT NULL,
-  `status` enum('Online','Offline') NOT NULL DEFAULT 'Offline',
-  `status_rekaman` enum('Terekam','Tidak') NOT NULL DEFAULT 'Tidak',
-  `keterangan` text DEFAULT NULL,
-  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
-  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -1138,43 +1119,6 @@ CREATE TABLE `tbar_whats` (
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `tberp_stock_batch`
---
-
-CREATE TABLE `tberp_stock_batch` (
-  `id` bigint(20) NOT NULL,
-  `kd_barang` varchar(50) DEFAULT NULL,
-  `gudang_id` varchar(30) DEFAULT NULL,
-  `no_lot` varchar(50) DEFAULT NULL,
-  `expired_date` date DEFAULT NULL,
-  `qty_on_hand` decimal(15,3) DEFAULT 0.000,
-  `qty_reserved` decimal(15,3) DEFAULT 0.000,
-  `created_at` datetime DEFAULT current_timestamp(),
-  `update_at` datetime DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tberp_stock_ledger`
---
-
-CREATE TABLE `tberp_stock_ledger` (
-  `id` bigint(20) NOT NULL,
-  `kd_barang` varchar(50) DEFAULT NULL,
-  `gudang_id` varchar(30) DEFAULT NULL,
-  `no_lot` varchar(50) DEFAULT NULL,
-  `expired_date` date DEFAULT NULL,
-  `qty` decimal(15,3) DEFAULT NULL,
-  `tipe` enum('SALDO_AWAL','IN','RESERVE','RELEASE','OUT','RBELI','RJUAL','MUTASI','ADJIN','ADJOUT') DEFAULT NULL,
-  `ref_no` varchar(50) DEFAULT NULL,
-  `ref_type` varchar(30) DEFAULT NULL,
-  `created_at` datetime DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
 -- Struktur dari tabel `tbhrd_environment_issues`
 --
 
@@ -1689,144 +1633,6 @@ CREATE TABLE `tbsim_whats` (
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `tbso_activity_log`
---
-
-CREATE TABLE `tbso_activity_log` (
-  `id` int(11) NOT NULL,
-  `no_so` varchar(50) DEFAULT NULL,
-  `no_faktur` varchar(30) DEFAULT NULL,
-  `aksi` varchar(50) NOT NULL,
-  `keterangan` text DEFAULT NULL,
-  `detail_produk` text DEFAULT NULL,
-  `dilakukan_oleh` varchar(100) DEFAULT NULL,
-  `ip_address` varchar(45) DEFAULT NULL,
-  `created_at` datetime NOT NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tbso_sales_order`
---
-
-CREATE TABLE `tbso_sales_order` (
-  `id_so` int(11) NOT NULL,
-  `no_so` varchar(30) DEFAULT NULL,
-  `no_faktur` varchar(30) DEFAULT NULL,
-  `tanggal_transaksi` date NOT NULL,
-  `kd_customer` varchar(50) DEFAULT NULL,
-  `customer_name` varchar(150) NOT NULL,
-  `gudang_id` varchar(30) NOT NULL,
-  `jumlah_item` int(11) NOT NULL DEFAULT 0,
-  `total_tonase` decimal(15,3) NOT NULL DEFAULT 0.000,
-  `total_kubikasi` decimal(15,5) NOT NULL DEFAULT 0.00000,
-  `batas_tonase` decimal(15,3) DEFAULT NULL,
-  `batas_kubikasi` decimal(15,5) DEFAULT NULL,
-  `status` varchar(30) NOT NULL DEFAULT 'draft',
-  `catatan` text DEFAULT NULL,
-  `create_by` varchar(50) NOT NULL,
-  `create_at` datetime NOT NULL DEFAULT current_timestamp(),
-  `update_by` varchar(50) DEFAULT NULL,
-  `update_at` datetime DEFAULT NULL ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tbso_sales_order_detail`
---
-
-CREATE TABLE `tbso_sales_order_detail` (
-  `id` int(11) NOT NULL,
-  `no_so` varchar(30) NOT NULL,
-  `ref_no` varchar(50) DEFAULT NULL,
-  `no_faktur` varchar(30) DEFAULT NULL,
-  `produk_id` varchar(50) NOT NULL,
-  `kd_barang` varchar(50) NOT NULL,
-  `nama_barang` varchar(200) NOT NULL,
-  `qty` decimal(15,3) NOT NULL,
-  `qty_box` decimal(15,3) NOT NULL DEFAULT 0.000,
-  `qty_satuan` decimal(15,3) NOT NULL DEFAULT 0.000,
-  `isi_per_box` int(11) NOT NULL DEFAULT 1,
-  `satuan` varchar(20) NOT NULL,
-  `expired_date` date NOT NULL,
-  `no_lot` varchar(50) DEFAULT NULL,
-  `pajak` decimal(5,2) NOT NULL DEFAULT 0.00,
-  `disc` decimal(5,2) NOT NULL DEFAULT 0.00,
-  `subtotal_before_disc` decimal(15,2) NOT NULL DEFAULT 0.00,
-  `subtotal_after_disc` decimal(15,2) NOT NULL DEFAULT 0.00,
-  `hrg_satuan` decimal(18,2) NOT NULL,
-  `hrg_pokok` decimal(18,2) NOT NULL DEFAULT 0.00,
-  `total_harga` decimal(18,2) NOT NULL,
-  `berat_gram` decimal(12,4) NOT NULL DEFAULT 0.0000,
-  `kubikasi_m3` decimal(12,6) NOT NULL DEFAULT 0.000000,
-  `kode_akun` varchar(20) DEFAULT NULL,
-  `approve_by` varchar(255) DEFAULT NULL,
-  `create_at` datetime NOT NULL DEFAULT current_timestamp(),
-  `create_by` varchar(50) NOT NULL,
-  `qty_delivered` decimal(15,3) DEFAULT 0.000
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tbso_stock_reservation`
---
-
-CREATE TABLE `tbso_stock_reservation` (
-  `id` int(11) NOT NULL,
-  `no_so` varchar(30) NOT NULL,
-  `no_faktur` varchar(30) DEFAULT NULL,
-  `id_so_detail` int(11) NOT NULL,
-  `kd_barang` varchar(50) NOT NULL,
-  `exp_date` varchar(15) NOT NULL,
-  `no_lot` varchar(50) DEFAULT NULL,
-  `gudang_id` varchar(30) NOT NULL,
-  `qty_reserved` decimal(15,3) NOT NULL,
-  `status` enum('active','released') NOT NULL DEFAULT 'active',
-  `create_at` datetime NOT NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_akses_level`
---
-
-CREATE TABLE `tb_akses_level` (
-  `id` int(11) NOT NULL,
-  `nama_level` varchar(100) NOT NULL,
-  `kode_level` varchar(50) NOT NULL,
-  `deskripsi` text DEFAULT NULL,
-  `status` tinyint(1) NOT NULL DEFAULT 1,
-  `is_active` tinyint(1) DEFAULT 1,
-  `created_at` datetime DEFAULT current_timestamp(),
-  `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_akses_menu`
---
-
-CREATE TABLE `tb_akses_menu` (
-  `id` bigint(20) NOT NULL,
-  `akses_lv_id` int(11) DEFAULT NULL,
-  `id_menu` int(11) NOT NULL DEFAULT 0,
-  `menu_id` int(11) DEFAULT NULL,
-  `can_view` tinyint(1) DEFAULT 0,
-  `can_add` tinyint(1) DEFAULT 0,
-  `can_edit` tinyint(1) DEFAULT 0,
-  `can_delete` tinyint(1) DEFAULT 0,
-  `can_approve` tinyint(1) DEFAULT 0,
-  `can_print` tinyint(1) DEFAULT 0
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
 -- Struktur dari tabel `tb_auth_backup_20260611_054049`
 --
 
@@ -1947,46 +1753,6 @@ CREATE TABLE `tb_customer_list_undian` (
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `tb_dailystock`
---
-
-CREATE TABLE `tb_dailystock` (
-  `id` int(11) NOT NULL,
-  `kd_suplier` varchar(25) NOT NULL,
-  `kd_barang` varchar(25) NOT NULL,
-  `gudang` text NOT NULL,
-  `qty` int(11) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_dailystock_global`
---
-
-CREATE TABLE `tb_dailystock_global` (
-  `id` int(11) NOT NULL,
-  `kd_suplier` varchar(25) NOT NULL,
-  `kd_barang` varchar(25) NOT NULL,
-  `gudang` text NOT NULL,
-  `qty` int(11) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_departemen`
---
-
-CREATE TABLE `tb_departemen` (
-  `id` int(11) NOT NULL,
-  `nama_departemen` varchar(100) NOT NULL,
-  `created_at` datetime DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
 -- Struktur dari tabel `tb_detail_do`
 --
 
@@ -2012,29 +1778,6 @@ CREATE TABLE `tb_detail_do` (
   `status` int(2) NOT NULL,
   `input_at` text NOT NULL,
   `create_at` datetime NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_detail_mutasi`
---
-
-CREATE TABLE `tb_detail_mutasi` (
-  `id` int(11) NOT NULL,
-  `noreff` varchar(255) NOT NULL,
-  `tgl_transaksi` text NOT NULL,
-  `gdg_asal` int(11) NOT NULL,
-  `gdg_mutasi` int(11) NOT NULL,
-  `kode_barang` varchar(255) NOT NULL,
-  `kode_barang_zahir` varchar(50) NOT NULL,
-  `nama_barang` text NOT NULL,
-  `exp_date` text NOT NULL,
-  `qty` int(11) NOT NULL,
-  `satuan` int(11) NOT NULL,
-  `input_by` text NOT NULL,
-  `create_at` text NOT NULL,
-  `last_action` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
 -- --------------------------------------------------------
@@ -2218,27 +1961,6 @@ CREATE TABLE `tb_ics_do` (
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `tb_ics_opname`
---
-
-CREATE TABLE `tb_ics_opname` (
-  `id` int(11) NOT NULL,
-  `kd_system` varchar(25) NOT NULL,
-  `nama_barang` text NOT NULL,
-  `exp_date` text NOT NULL,
-  `qty` int(11) NOT NULL,
-  `qty_box` int(11) NOT NULL,
-  `qty_pcs` int(11) NOT NULL,
-  `inputer` text NOT NULL,
-  `tim` text NOT NULL,
-  `wilayah` text NOT NULL,
-  `input_at` text NOT NULL,
-  `create_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
 -- Struktur dari tabel `tb_ics_po`
 --
 
@@ -2254,20 +1976,6 @@ CREATE TABLE `tb_ics_po` (
   `input_at` text NOT NULL,
   `lpb_status` int(2) NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_ics_supp`
---
-
-CREATE TABLE `tb_ics_supp` (
-  `id` int(11) NOT NULL,
-  `nama_barang` text NOT NULL,
-  `qty` int(11) NOT NULL,
-  `no_lot` text NOT NULL,
-  `exp_date` text NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
 -- --------------------------------------------------------
@@ -2342,22 +2050,6 @@ CREATE TABLE `tb_issue` (
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `tb_jobdesk`
---
-
-CREATE TABLE `tb_jobdesk` (
-  `id` int(11) NOT NULL,
-  `nama_jobdesk` varchar(100) NOT NULL,
-  `deskripsi` text DEFAULT NULL,
-  `status` tinyint(1) NOT NULL DEFAULT 1,
-  `is_active` tinyint(1) DEFAULT 1,
-  `created_at` datetime DEFAULT current_timestamp(),
-  `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
 -- Struktur dari tabel `tb_karyawan`
 --
 
@@ -2383,18 +2075,6 @@ CREATE TABLE `tb_karyawan` (
   `created_at` datetime DEFAULT current_timestamp(),
   `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `akses_lv` int(2) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_kd_system_stock`
---
-
-CREATE TABLE `tb_kd_system_stock` (
-  `id` int(11) NOT NULL,
-  `kd_system` varchar(25) NOT NULL,
-  `nama_barang` text NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
 -- --------------------------------------------------------
@@ -2629,21 +2309,6 @@ CREATE TABLE `tb_loading_lk` (
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `tb_log_confirm_sales`
---
-
-CREATE TABLE `tb_log_confirm_sales` (
-  `id` int(11) NOT NULL,
-  `kd_do` varchar(25) NOT NULL,
-  `action` enum('siap','belum_siap') NOT NULL,
-  `note` text DEFAULT NULL,
-  `confirm_by` varchar(100) DEFAULT NULL,
-  `confirm_at` datetime NOT NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
 -- Struktur dari tabel `tb_log_do`
 --
 
@@ -2676,85 +2341,6 @@ CREATE TABLE `tb_log_ics` (
   `tgl_input` text NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_log_mutasi`
---
-
-CREATE TABLE `tb_log_mutasi` (
-  `id` bigint(20) NOT NULL,
-  `noreff` varchar(50) DEFAULT NULL,
-  `aksi` varchar(50) DEFAULT NULL,
-  `keterangan` text DEFAULT NULL,
-  `user` varchar(100) DEFAULT NULL,
-  `created_at` datetime DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_lpb`
---
-
-CREATE TABLE `tb_lpb` (
-  `id_lpb` int(11) NOT NULL,
-  `kd_po` varchar(100) DEFAULT NULL,
-  `nosj` text NOT NULL,
-  `tgl_sj` date NOT NULL,
-  `no_po` varchar(100) DEFAULT NULL,
-  `no_invoice` varchar(50) DEFAULT NULL,
-  `gudang_id` int(11) DEFAULT NULL,
-  `keterangan` text DEFAULT NULL,
-  `input_at` datetime DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_lpb_batch`
---
-
-CREATE TABLE `tb_lpb_batch` (
-  `id_batch` int(11) NOT NULL,
-  `id_detail_lpb` int(11) DEFAULT NULL,
-  `no_lot` varchar(50) DEFAULT NULL,
-  `expired_date` date DEFAULT NULL,
-  `qty` decimal(18,2) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_lpb_detail`
---
-
-CREATE TABLE `tb_lpb_detail` (
-  `id_detail_lpb` int(11) NOT NULL,
-  `id_lpb` int(11) DEFAULT NULL,
-  `kd_barang` varchar(100) DEFAULT NULL,
-  `qty_diterima` decimal(18,2) DEFAULT NULL,
-  `no_lot` varchar(50) DEFAULT NULL,
-  `expired_date` date DEFAULT NULL,
-  `input_at` datetime DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_lpb_log`
---
-
-CREATE TABLE `tb_lpb_log` (
-  `id_log` int(11) NOT NULL,
-  `kd_po` varchar(50) NOT NULL,
-  `no_invoice` varchar(100) DEFAULT NULL,
-  `action_type` enum('CREATE_INVOICE','UPDATE_INVOICE') NOT NULL,
-  `keterangan` text DEFAULT NULL,
-  `dilakukan_oleh` varchar(100) NOT NULL,
-  `dilakukan_pada` datetime DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
 
@@ -2821,40 +2407,6 @@ CREATE TABLE `tb_mbarang` (
   `nm_barang` varchar(255) NOT NULL,
   `dimensi` int(11) NOT NULL,
   `status` int(3) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_menu`
---
-
-CREATE TABLE `tb_menu` (
-  `id` int(11) NOT NULL,
-  `nama_menu` varchar(100) DEFAULT NULL,
-  `url_menu` varchar(255) DEFAULT NULL,
-  `icon_menu` varchar(100) DEFAULT NULL,
-  `urutan` int(11) DEFAULT 0,
-  `is_active` tinyint(1) DEFAULT 1
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_mutasi`
---
-
-CREATE TABLE `tb_mutasi` (
-  `id` int(11) NOT NULL,
-  `noreff` varchar(255) NOT NULL,
-  `tgl_transaksi` text NOT NULL,
-  `gudang_asal` int(11) NOT NULL,
-  `gudang_mutasi` int(11) NOT NULL,
-  `keterangan` text NOT NULL,
-  `inputer` varchar(255) NOT NULL,
-  `status` enum('POSTED','UNPOST','ROLLBACK','HOLD') NOT NULL,
-  `input_at` text NOT NULL,
-  `last_action` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
 -- --------------------------------------------------------
@@ -2959,32 +2511,6 @@ CREATE TABLE `tb_penilaian_karakter_tetap` (
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `tb_pnd_do`
---
-
-CREATE TABLE `tb_pnd_do` (
-  `id` int(11) NOT NULL,
-  `id_pre_do` int(5) NOT NULL,
-  `kd_do` varchar(25) NOT NULL,
-  `kd_faktur` varchar(25) NOT NULL,
-  `tgl_transaksi` text NOT NULL,
-  `kd_rute` text NOT NULL,
-  `kd_customer` varchar(25) NOT NULL,
-  `kd_barang` varchar(25) NOT NULL,
-  `nm_barang` text NOT NULL,
-  `qty` int(11) NOT NULL,
-  `satuan` text NOT NULL,
-  `no_lot` text NOT NULL,
-  `tgl_exp` text NOT NULL,
-  `nominal_p` double NOT NULL,
-  `jtempo` int(11) NOT NULL,
-  `barang_sts` int(2) NOT NULL,
-  `create_at` datetime NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
 -- Struktur dari tabel `tb_portal_app_directory`
 --
 
@@ -3043,41 +2569,6 @@ CREATE TABLE `tb_portal_sso_code` (
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `tb_po_pending`
---
-
-CREATE TABLE `tb_po_pending` (
-  `id` int(11) NOT NULL,
-  `nopo` text NOT NULL,
-  `tanggal` text NOT NULL,
-  `kd_sup` varchar(25) NOT NULL,
-  `kd_barang` varchar(25) NOT NULL,
-  `qty_order` int(12) NOT NULL,
-  `qty_order_success` int(12) NOT NULL,
-  `qty_kurang` int(12) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_po_received`
---
-
-CREATE TABLE `tb_po_received` (
-  `id_detail_lpb` int(11) NOT NULL,
-  `no_po` varchar(100) NOT NULL,
-  `kd_po` varchar(100) DEFAULT NULL,
-  `kd_barang` varchar(35) NOT NULL,
-  `qty_diterima` int(11) NOT NULL DEFAULT 0,
-  `satuan` varchar(50) DEFAULT NULL,
-  `no_lot` varchar(100) DEFAULT NULL,
-  `exp_date` date DEFAULT NULL,
-  `create_at` datetime NOT NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
 -- Struktur dari tabel `tb_pre_do`
 --
 
@@ -3102,113 +2593,6 @@ CREATE TABLE `tb_pre_do` (
   `barang_sts` int(2) NOT NULL,
   `delivery_at` date NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_pre_po`
---
-
-CREATE TABLE `tb_pre_po` (
-  `id_pre_po` int(11) NOT NULL,
-  `no_po` text NOT NULL,
-  `kd_po` varchar(50) NOT NULL,
-  `tgl_transaksi` text NOT NULL,
-  `kd_suplier` varchar(35) NOT NULL,
-  `kd_barang` varchar(35) NOT NULL,
-  `satuan` text NOT NULL,
-  `qty` int(11) NOT NULL,
-  `hrg_satuan` int(15) NOT NULL,
-  `harga_total` int(15) NOT NULL,
-  `status` int(2) NOT NULL,
-  `create_at` datetime NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_pre_po_adjustment_log`
---
-
-CREATE TABLE `tb_pre_po_adjustment_log` (
-  `id_log` int(11) NOT NULL,
-  `kd_po` varchar(50) NOT NULL,
-  `kd_barang` varchar(35) NOT NULL,
-  `harga_satuan_lama` decimal(15,2) NOT NULL,
-  `harga_satuan_baru` decimal(15,2) NOT NULL,
-  `harga_total_lama` decimal(15,2) NOT NULL,
-  `harga_total_baru` decimal(15,2) NOT NULL,
-  `alasan` text DEFAULT NULL,
-  `dilakukan_oleh` varchar(100) NOT NULL,
-  `dilakukan_pada` datetime DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_pre_po_diskon_history`
---
-
-CREATE TABLE `tb_pre_po_diskon_history` (
-  `id` int(11) NOT NULL,
-  `kd_po` varchar(255) NOT NULL,
-  `id_diskon_source` int(11) DEFAULT NULL,
-  `kd_suplier` varchar(35) DEFAULT NULL,
-  `no_po` varchar(255) DEFAULT NULL,
-  `tgl_transaksi` varchar(25) DEFAULT NULL,
-  `nama_suplier` varchar(255) DEFAULT NULL,
-  `keterangan` varchar(255) DEFAULT NULL,
-  `nominal` double NOT NULL DEFAULT 0,
-  `source_payload` text DEFAULT NULL,
-  `synced_at` datetime NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_pre_po_invoice_adjustment`
---
-
-CREATE TABLE `tb_pre_po_invoice_adjustment` (
-  `id` int(11) NOT NULL,
-  `no_po` varchar(255) DEFAULT NULL,
-  `kd_po` varchar(255) NOT NULL,
-  `tgl_transaksi` varchar(25) DEFAULT NULL,
-  `kd_suplier` varchar(35) DEFAULT NULL,
-  `kd_barang` varchar(35) NOT NULL,
-  `satuan` varchar(50) DEFAULT NULL,
-  `qty` double NOT NULL DEFAULT 0,
-  `harga_satuan` double NOT NULL DEFAULT 0,
-  `harga` double NOT NULL DEFAULT 0,
-  `harga_diskon` double NOT NULL DEFAULT 0,
-  `total_harga` double NOT NULL DEFAULT 0,
-  `total_harga_diskon` double NOT NULL DEFAULT 0,
-  `tax_percent` double NOT NULL DEFAULT 0,
-  `tax` double NOT NULL DEFAULT 0,
-  `tax_diskon` double NOT NULL DEFAULT 0,
-  `grand_total` double NOT NULL DEFAULT 0,
-  `grand_total_diskon` double NOT NULL DEFAULT 0,
-  `source_payload` text DEFAULT NULL,
-  `synced_at` datetime NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_qty_lot`
---
-
-CREATE TABLE `tb_qty_lot` (
-  `id` int(11) NOT NULL,
-  `kd_barang` varchar(25) NOT NULL,
-  `nm_barang` varchar(255) NOT NULL,
-  `gudang` text NOT NULL,
-  `qty` int(11) NOT NULL,
-  `unit` text NOT NULL,
-  `no_lot` text NOT NULL,
-  `exp_date` text NOT NULL,
-  `suplier` varchar(25) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
 -- --------------------------------------------------------
@@ -3281,28 +2665,6 @@ CREATE TABLE `tb_saldo_awal` (
   `exp_date` text NOT NULL,
   `noreff` varchar(50) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_satuan`
---
-
-CREATE TABLE `tb_satuan` (
-  `id_satuan` int(5) NOT NULL,
-  `nm_satuan` text NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_set_tax`
---
-
-CREATE TABLE `tb_set_tax` (
-  `id_tax` int(5) NOT NULL,
-  `nm_tax` int(5) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
 
@@ -3439,29 +2801,6 @@ CREATE TABLE `tb_ss_verified` (
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `tb_stock_hold`
---
-
-CREATE TABLE `tb_stock_hold` (
-  `id` bigint(20) NOT NULL,
-  `noref` varchar(50) DEFAULT NULL,
-  `kode_barang` varchar(50) DEFAULT NULL,
-  `nama_barang` varchar(150) DEFAULT NULL,
-  `gudang_asal` int(11) DEFAULT NULL,
-  `gudang_tujuan` int(11) DEFAULT NULL,
-  `exp_date` text DEFAULT NULL,
-  `qty` int(11) DEFAULT NULL,
-  `satuan` int(2) NOT NULL,
-  `sumber` enum('MUTASI','SO','ORDER') DEFAULT NULL,
-  `status` enum('HOLD','RELEASE','CANCEL') DEFAULT 'HOLD',
-  `input_by` varchar(20) DEFAULT NULL,
-  `created_at` datetime DEFAULT NULL,
-  `released_at` datetime DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
 -- Struktur dari tabel `tb_stock_status`
 --
 
@@ -3522,18 +2861,6 @@ CREATE TABLE `tb_surat_peringatan` (
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `tb_tim`
---
-
-CREATE TABLE `tb_tim` (
-  `id` int(11) NOT NULL,
-  `nama_tim` varchar(100) NOT NULL,
-  `created_at` datetime DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
 -- Struktur dari tabel `tb_tmp_detaildo`
 --
 
@@ -3571,40 +2898,6 @@ CREATE TABLE `tb_tmp_do` (
   `input_at` datetime NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_tmp_mutasi`
---
-
-CREATE TABLE `tb_tmp_mutasi` (
-  `id` int(11) NOT NULL,
-  `nama_barang` text NOT NULL,
-  `exp_date` text NOT NULL,
-  `qty` int(11) NOT NULL,
-  `satuan_id` int(11) NOT NULL,
-  `user_inputer` varchar(25) NOT NULL,
-  `created_at` datetime DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `tb_tmp_po_received`
---
-
-CREATE TABLE `tb_tmp_po_received` (
-  `id_tmp_recieved` int(11) NOT NULL,
-  `kd_po` varchar(100) NOT NULL,
-  `kd_suplier` varchar(100) NOT NULL,
-  `kd_barang` varchar(100) NOT NULL,
-  `qty_diterima` decimal(18,2) NOT NULL DEFAULT 0.00,
-  `satuan` varchar(100) NOT NULL,
-  `no_lot` varchar(100) DEFAULT NULL,
-  `expired_date` date DEFAULT NULL,
-  `crete_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
 
@@ -3712,26 +3005,6 @@ CREATE TABLE `tb_wilayah` (
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `trashbin_do`
---
-
-CREATE TABLE `trashbin_do` (
-  `id` int(11) NOT NULL,
-  `tgl_inputer` text NOT NULL,
-  `kd_faktur` varchar(25) NOT NULL,
-  `kd_customer` varchar(25) NOT NULL,
-  `kd_barang` varchar(25) NOT NULL,
-  `qty` int(11) NOT NULL,
-  `satuan` text NOT NULL,
-  `no_lot` text NOT NULL,
-  `tgl_exp` text NOT NULL,
-  `upload_sts` text NOT NULL,
-  `create_at` datetime NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
-
--- --------------------------------------------------------
-
---
 -- Struktur dari tabel `users`
 --
 
@@ -3748,15 +3021,6 @@ CREATE TABLE `users` (
 --
 -- Indexes for dumped tables
 --
-
---
--- Indeks untuk tabel `cctv_tracking`
---
-ALTER TABLE `cctv_tracking`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `idx_tgl` (`tgl`),
-  ADD KEY `idx_lokasi` (`lokasi`),
-  ADD KEY `idx_status` (`status`);
 
 --
 -- Indeks untuk tabel `hrdga_checklist_kendaraan`
@@ -4157,20 +3421,6 @@ ALTER TABLE `tbar_whats`
   ADD KEY `wdbi_id_user_id_kpi_total_947d2744da97` (`id_user`,`id_kpi`,`total`);
 
 --
--- Indeks untuk tabel `tberp_stock_batch`
---
-ALTER TABLE `tberp_stock_batch`
-  ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `uniq_batch` (`kd_barang`,`gudang_id`,`no_lot`,`expired_date`),
-  ADD UNIQUE KEY `uniq_batch_1` (`kd_barang`,`gudang_id`,`no_lot`,`expired_date`);
-
---
--- Indeks untuk tabel `tberp_stock_ledger`
---
-ALTER TABLE `tberp_stock_ledger`
-  ADD PRIMARY KEY (`id`);
-
---
 -- Indeks untuk tabel `tbhrd_environment_issues`
 --
 ALTER TABLE `tbhrd_environment_issues`
@@ -4345,51 +3595,6 @@ ALTER TABLE `tbsim_whats`
   ADD KEY `wdbi_id_user_id_kpi_total_947d2744da97` (`id_user`,`id_kpi`,`total`);
 
 --
--- Indeks untuk tabel `tbso_activity_log`
---
-ALTER TABLE `tbso_activity_log`
-  ADD PRIMARY KEY (`id`);
-
---
--- Indeks untuk tabel `tbso_sales_order`
---
-ALTER TABLE `tbso_sales_order`
-  ADD PRIMARY KEY (`id_so`),
-  ADD KEY `idx_so_status` (`status`),
-  ADD KEY `idx_so_tanggal` (`tanggal_transaksi`),
-  ADD KEY `idx_so_no_so` (`no_so`);
-
---
--- Indeks untuk tabel `tbso_sales_order_detail`
---
-ALTER TABLE `tbso_sales_order_detail`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `idx_sod_idso` (`no_so`),
-  ADD KEY `idx_sod_barang` (`kd_barang`);
-
---
--- Indeks untuk tabel `tbso_stock_reservation`
---
-ALTER TABLE `tbso_stock_reservation`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `idx_res_so` (`no_so`),
-  ADD KEY `idx_res_barang` (`kd_barang`,`exp_date`,`gudang_id`);
-
---
--- Indeks untuk tabel `tb_akses_level`
---
-ALTER TABLE `tb_akses_level`
-  ADD PRIMARY KEY (`id`);
-
---
--- Indeks untuk tabel `tb_akses_menu`
---
-ALTER TABLE `tb_akses_menu`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `akses_lv_id` (`akses_lv_id`),
-  ADD KEY `menu_id` (`menu_id`);
-
---
 -- Indeks untuk tabel `tb_barangv2`
 --
 ALTER TABLE `tb_barangv2`
@@ -4437,26 +3642,6 @@ ALTER TABLE `tb_customer_list_undian`
   ADD PRIMARY KEY (`id`);
 
 --
--- Indeks untuk tabel `tb_dailystock`
---
-ALTER TABLE `tb_dailystock`
-  ADD PRIMARY KEY (`id`);
-
---
--- Indeks untuk tabel `tb_dailystock_global`
---
-ALTER TABLE `tb_dailystock_global`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `fk_suplier` (`kd_suplier`),
-  ADD KEY `fk_barang` (`kd_barang`) USING BTREE;
-
---
--- Indeks untuk tabel `tb_departemen`
---
-ALTER TABLE `tb_departemen`
-  ADD PRIMARY KEY (`id`);
-
---
 -- Indeks untuk tabel `tb_detail_do`
 --
 ALTER TABLE `tb_detail_do`
@@ -4466,14 +3651,6 @@ ALTER TABLE `tb_detail_do`
   ADD KEY `kd_barang` (`kd_barang`),
   ADD KEY `fk_do` (`kd_do`),
   ADD KEY `idx_detail_faktur` (`kd_faktur`);
-
---
--- Indeks untuk tabel `tb_detail_mutasi`
---
-ALTER TABLE `tb_detail_mutasi`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `idx_mutasi_out` (`gdg_asal`,`kode_barang`,`exp_date`(30)),
-  ADD KEY `idx_mutasi_in` (`gdg_mutasi`,`kode_barang`,`exp_date`(30),`kode_barang_zahir`) USING BTREE;
 
 --
 -- Indeks untuk tabel `tb_detail_retur_barang`
@@ -4547,15 +3724,6 @@ ALTER TABLE `tb_ics_do`
   ADD KEY `fk_exp_date_do` (`exp_date`(255));
 
 --
--- Indeks untuk tabel `tb_ics_opname`
---
-ALTER TABLE `tb_ics_opname`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `fk_expired_date` (`exp_date`(255)),
-  ADD KEY `fk_nmbarang` (`nama_barang`(255)) USING BTREE,
-  ADD KEY `fk_kdsystem` (`kd_system`) USING BTREE;
-
---
 -- Indeks untuk tabel `tb_ics_po`
 --
 ALTER TABLE `tb_ics_po`
@@ -4563,12 +3731,6 @@ ALTER TABLE `tb_ics_po`
   ADD KEY `fk_nama_barang_po` (`nama_barang`(255)),
   ADD KEY `fk_exp_date` (`exp_date`(255)),
   ADD KEY `fk_kd_lpb` (`kd_faktur_lpb`);
-
---
--- Indeks untuk tabel `tb_ics_supp`
---
-ALTER TABLE `tb_ics_supp`
-  ADD PRIMARY KEY (`id`);
 
 --
 -- Indeks untuk tabel `tb_indikator_hows`
@@ -4598,24 +3760,11 @@ ALTER TABLE `tb_issue`
   ADD PRIMARY KEY (`id`);
 
 --
--- Indeks untuk tabel `tb_jobdesk`
---
-ALTER TABLE `tb_jobdesk`
-  ADD PRIMARY KEY (`id`);
-
---
 -- Indeks untuk tabel `tb_karyawan`
 --
 ALTER TABLE `tb_karyawan`
   ADD PRIMARY KEY (`id`),
   ADD KEY `fk_nik` (`nik`);
-
---
--- Indeks untuk tabel `tb_kd_system_stock`
---
-ALTER TABLE `tb_kd_system_stock`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `fk_kdsystem` (`kd_system`);
 
 --
 -- Indeks untuk tabel `tb_kpi`
@@ -4695,36 +3844,6 @@ ALTER TABLE `tb_log_ics`
   ADD KEY `fk_kdbarang` (`nama_barang`(768));
 
 --
--- Indeks untuk tabel `tb_log_mutasi`
---
-ALTER TABLE `tb_log_mutasi`
-  ADD PRIMARY KEY (`id`);
-
---
--- Indeks untuk tabel `tb_lpb`
---
-ALTER TABLE `tb_lpb`
-  ADD PRIMARY KEY (`id_lpb`);
-
---
--- Indeks untuk tabel `tb_lpb_batch`
---
-ALTER TABLE `tb_lpb_batch`
-  ADD PRIMARY KEY (`id_batch`);
-
---
--- Indeks untuk tabel `tb_lpb_detail`
---
-ALTER TABLE `tb_lpb_detail`
-  ADD PRIMARY KEY (`id_detail_lpb`);
-
---
--- Indeks untuk tabel `tb_lpb_log`
---
-ALTER TABLE `tb_lpb_log`
-  ADD PRIMARY KEY (`id_log`);
-
---
 -- Indeks untuk tabel `tb_master_barang`
 --
 ALTER TABLE `tb_master_barang`
@@ -4755,18 +3874,6 @@ ALTER TABLE `tb_mbarang`
   ADD PRIMARY KEY (`id`),
   ADD KEY `fk_nmbarang` (`nm_barang`),
   ADD KEY `fk_kdbarang` (`kd_barang`);
-
---
--- Indeks untuk tabel `tb_menu`
---
-ALTER TABLE `tb_menu`
-  ADD PRIMARY KEY (`id`);
-
---
--- Indeks untuk tabel `tb_mutasi`
---
-ALTER TABLE `tb_mutasi`
-  ADD PRIMARY KEY (`id`);
 
 --
 -- Indeks untuk tabel `tb_notifikasi`
@@ -4808,16 +3915,6 @@ ALTER TABLE `tb_penilaian_karakter_tetap`
   ADD KEY `idx_penilai_tetap_penilai` (`id_penilai`,`status`);
 
 --
--- Indeks untuk tabel `tb_pnd_do`
---
-ALTER TABLE `tb_pnd_do`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `fk_customer` (`kd_customer`),
-  ADD KEY `fk_faktur` (`kd_faktur`),
-  ADD KEY `kd_barang` (`kd_barang`),
-  ADD KEY `fk_do` (`kd_do`);
-
---
 -- Indeks untuk tabel `tb_portal_app_directory`
 --
 ALTER TABLE `tb_portal_app_directory`
@@ -4842,22 +3939,6 @@ ALTER TABLE `tb_portal_sso_code`
   ADD KEY `idx_portal_sso_code_app` (`app_code`,`used_at`,`expires_at`);
 
 --
--- Indeks untuk tabel `tb_po_pending`
---
-ALTER TABLE `tb_po_pending`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `fk_sup` (`kd_sup`),
-  ADD KEY `fk_barang` (`kd_barang`);
-
---
--- Indeks untuk tabel `tb_po_received`
---
-ALTER TABLE `tb_po_received`
-  ADD PRIMARY KEY (`id_detail_lpb`),
-  ADD KEY `idx_no_po` (`no_po`),
-  ADD KEY `idx_kd_barang` (`kd_barang`);
-
---
 -- Indeks untuk tabel `tb_pre_do`
 --
 ALTER TABLE `tb_pre_do`
@@ -4874,45 +3955,6 @@ ALTER TABLE `tb_pre_do`
   ADD KEY `idx_pre_do_barang` (`kd_barang`),
   ADD KEY `idx_pre_do_customer` (`kd_customer`),
   ADD KEY `idx_pre_do_rute` (`kd_rute`(768));
-
---
--- Indeks untuk tabel `tb_pre_po`
---
-ALTER TABLE `tb_pre_po`
-  ADD PRIMARY KEY (`id_pre_po`);
-
---
--- Indeks untuk tabel `tb_pre_po_adjustment_log`
---
-ALTER TABLE `tb_pre_po_adjustment_log`
-  ADD PRIMARY KEY (`id_log`);
-
---
--- Indeks untuk tabel `tb_pre_po_diskon_history`
---
-ALTER TABLE `tb_pre_po_diskon_history`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `idx_kd_po` (`kd_po`),
-  ADD KEY `idx_id_diskon_source` (`id_diskon_source`);
-
---
--- Indeks untuk tabel `tb_pre_po_invoice_adjustment`
---
-ALTER TABLE `tb_pre_po_invoice_adjustment`
-  ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `uniq_kd_po_barang` (`kd_po`,`kd_barang`),
-  ADD KEY `idx_kd_po` (`kd_po`);
-
---
--- Indeks untuk tabel `tb_qty_lot`
---
-ALTER TABLE `tb_qty_lot`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `fk_barang` (`kd_barang`),
-  ADD KEY `fk_nmbarang` (`nm_barang`),
-  ADD KEY `fk_lot` (`no_lot`(768)),
-  ADD KEY `fk_expdate` (`exp_date`(768)),
-  ADD KEY `fk_suplier` (`suplier`);
 
 --
 -- Indeks untuk tabel `tb_req_opname`
@@ -4939,18 +3981,6 @@ ALTER TABLE `tb_rutecs`
 ALTER TABLE `tb_saldo_awal`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_saldo_awal_barang` (`wilayah_id`,`kode_barang_system`,`exp_date`(30));
-
---
--- Indeks untuk tabel `tb_satuan`
---
-ALTER TABLE `tb_satuan`
-  ADD PRIMARY KEY (`id_satuan`);
-
---
--- Indeks untuk tabel `tb_set_tax`
---
-ALTER TABLE `tb_set_tax`
-  ADD PRIMARY KEY (`id_tax`);
 
 --
 -- Indeks untuk tabel `tb_sop`
@@ -5006,12 +4036,6 @@ ALTER TABLE `tb_ss_verified`
   ADD UNIQUE KEY `unique_ss_user_bulan` (`id_user`,`bulan`);
 
 --
--- Indeks untuk tabel `tb_stock_hold`
---
-ALTER TABLE `tb_stock_hold`
-  ADD PRIMARY KEY (`id`);
-
---
 -- Indeks untuk tabel `tb_stock_status`
 --
 ALTER TABLE `tb_stock_status`
@@ -5033,12 +4057,6 @@ ALTER TABLE `tb_surat_peringatan`
   ADD KEY `status` (`status`);
 
 --
--- Indeks untuk tabel `tb_tim`
---
-ALTER TABLE `tb_tim`
-  ADD PRIMARY KEY (`id`);
-
---
 -- Indeks untuk tabel `tb_tmp_detaildo`
 --
 ALTER TABLE `tb_tmp_detaildo`
@@ -5054,14 +4072,6 @@ ALTER TABLE `tb_tmp_detaildo`
 ALTER TABLE `tb_tmp_do`
   ADD PRIMARY KEY (`id`),
   ADD KEY `fk_faktur` (`kd_faktur`);
-
---
--- Indeks untuk tabel `tb_tmp_mutasi`
---
-ALTER TABLE `tb_tmp_mutasi`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `idx_user` (`user_inputer`),
-  ADD KEY `idx_barang_exp` (`nama_barang`(255),`exp_date`(255)) USING BTREE;
 
 --
 -- Indeks untuk tabel `tb_user`
@@ -5099,15 +4109,6 @@ ALTER TABLE `tb_wilayah`
   ADD PRIMARY KEY (`id`);
 
 --
--- Indeks untuk tabel `trashbin_do`
---
-ALTER TABLE `trashbin_do`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `fk_customer` (`kd_customer`),
-  ADD KEY `fk_faktur` (`kd_faktur`),
-  ADD KEY `kd_barang` (`kd_barang`);
-
---
 -- Indeks untuk tabel `users`
 --
 ALTER TABLE `users`
@@ -5117,12 +4118,6 @@ ALTER TABLE `users`
 --
 -- AUTO_INCREMENT untuk tabel yang dibuang
 --
-
---
--- AUTO_INCREMENT untuk tabel `cctv_tracking`
---
-ALTER TABLE `cctv_tracking`
-  MODIFY `id` int(11) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT untuk tabel `hrdga_checklist_kendaraan`
@@ -5437,18 +4432,6 @@ ALTER TABLE `tbar_whats`
   MODIFY `id_what` int(11) NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT untuk tabel `tberp_stock_batch`
---
-ALTER TABLE `tberp_stock_batch`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tberp_stock_ledger`
---
-ALTER TABLE `tberp_stock_ledger`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
-
---
 -- AUTO_INCREMENT untuk tabel `tbhrd_environment_issues`
 --
 ALTER TABLE `tbhrd_environment_issues`
@@ -5599,42 +4582,6 @@ ALTER TABLE `tbsim_whats`
   MODIFY `id_what` int(11) NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT untuk tabel `tbso_activity_log`
---
-ALTER TABLE `tbso_activity_log`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tbso_sales_order`
---
-ALTER TABLE `tbso_sales_order`
-  MODIFY `id_so` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tbso_sales_order_detail`
---
-ALTER TABLE `tbso_sales_order_detail`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tbso_stock_reservation`
---
-ALTER TABLE `tbso_stock_reservation`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_akses_level`
---
-ALTER TABLE `tb_akses_level`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_akses_menu`
---
-ALTER TABLE `tb_akses_menu`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
-
---
 -- AUTO_INCREMENT untuk tabel `tb_barangv2`
 --
 ALTER TABLE `tb_barangv2`
@@ -5671,33 +4618,9 @@ ALTER TABLE `tb_customer_list_undian`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT untuk tabel `tb_dailystock`
---
-ALTER TABLE `tb_dailystock`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_dailystock_global`
---
-ALTER TABLE `tb_dailystock_global`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_departemen`
---
-ALTER TABLE `tb_departemen`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
 -- AUTO_INCREMENT untuk tabel `tb_detail_do`
 --
 ALTER TABLE `tb_detail_do`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_detail_mutasi`
---
-ALTER TABLE `tb_detail_mutasi`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
@@ -5761,21 +4684,9 @@ ALTER TABLE `tb_ics_do`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT untuk tabel `tb_ics_opname`
---
-ALTER TABLE `tb_ics_opname`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
 -- AUTO_INCREMENT untuk tabel `tb_ics_po`
 --
 ALTER TABLE `tb_ics_po`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_ics_supp`
---
-ALTER TABLE `tb_ics_supp`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
@@ -5803,21 +4714,9 @@ ALTER TABLE `tb_issue`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT untuk tabel `tb_jobdesk`
---
-ALTER TABLE `tb_jobdesk`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
 -- AUTO_INCREMENT untuk tabel `tb_karyawan`
 --
 ALTER TABLE `tb_karyawan`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_kd_system_stock`
---
-ALTER TABLE `tb_kd_system_stock`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
@@ -5881,36 +4780,6 @@ ALTER TABLE `tb_log_ics`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT untuk tabel `tb_log_mutasi`
---
-ALTER TABLE `tb_log_mutasi`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_lpb`
---
-ALTER TABLE `tb_lpb`
-  MODIFY `id_lpb` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_lpb_batch`
---
-ALTER TABLE `tb_lpb_batch`
-  MODIFY `id_batch` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_lpb_detail`
---
-ALTER TABLE `tb_lpb_detail`
-  MODIFY `id_detail_lpb` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_lpb_log`
---
-ALTER TABLE `tb_lpb_log`
-  MODIFY `id_log` int(11) NOT NULL AUTO_INCREMENT;
-
---
 -- AUTO_INCREMENT untuk tabel `tb_master_barang`
 --
 ALTER TABLE `tb_master_barang`
@@ -5926,18 +4795,6 @@ ALTER TABLE `tb_master_barang_all`
 -- AUTO_INCREMENT untuk tabel `tb_mbarang`
 --
 ALTER TABLE `tb_mbarang`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_menu`
---
-ALTER TABLE `tb_menu`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_mutasi`
---
-ALTER TABLE `tb_mutasi`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
@@ -5971,63 +4828,15 @@ ALTER TABLE `tb_penilaian_karakter_tetap`
   MODIFY `id_tetap` int(11) NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT untuk tabel `tb_pnd_do`
---
-ALTER TABLE `tb_pnd_do`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
 -- AUTO_INCREMENT untuk tabel `tb_portal_sso_code`
 --
 ALTER TABLE `tb_portal_sso_code`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT untuk tabel `tb_po_pending`
---
-ALTER TABLE `tb_po_pending`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_po_received`
---
-ALTER TABLE `tb_po_received`
-  MODIFY `id_detail_lpb` int(11) NOT NULL AUTO_INCREMENT;
-
---
 -- AUTO_INCREMENT untuk tabel `tb_pre_do`
 --
 ALTER TABLE `tb_pre_do`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_pre_po`
---
-ALTER TABLE `tb_pre_po`
-  MODIFY `id_pre_po` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_pre_po_adjustment_log`
---
-ALTER TABLE `tb_pre_po_adjustment_log`
-  MODIFY `id_log` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_pre_po_diskon_history`
---
-ALTER TABLE `tb_pre_po_diskon_history`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_pre_po_invoice_adjustment`
---
-ALTER TABLE `tb_pre_po_invoice_adjustment`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_qty_lot`
---
-ALTER TABLE `tb_qty_lot`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
@@ -6053,18 +4862,6 @@ ALTER TABLE `tb_rutecs`
 --
 ALTER TABLE `tb_saldo_awal`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_satuan`
---
-ALTER TABLE `tb_satuan`
-  MODIFY `id_satuan` int(5) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_set_tax`
---
-ALTER TABLE `tb_set_tax`
-  MODIFY `id_tax` int(5) NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT untuk tabel `tb_sop`
@@ -6109,12 +4906,6 @@ ALTER TABLE `tb_ss_verified`
   MODIFY `id_ss_verified` int(11) NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT untuk tabel `tb_stock_hold`
---
-ALTER TABLE `tb_stock_hold`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
-
---
 -- AUTO_INCREMENT untuk tabel `tb_stock_status`
 --
 ALTER TABLE `tb_stock_status`
@@ -6133,12 +4924,6 @@ ALTER TABLE `tb_surat_peringatan`
   MODIFY `id_sp` int(11) NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT untuk tabel `tb_tim`
---
-ALTER TABLE `tb_tim`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
 -- AUTO_INCREMENT untuk tabel `tb_tmp_detaildo`
 --
 ALTER TABLE `tb_tmp_detaildo`
@@ -6148,12 +4933,6 @@ ALTER TABLE `tb_tmp_detaildo`
 -- AUTO_INCREMENT untuk tabel `tb_tmp_do`
 --
 ALTER TABLE `tb_tmp_do`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `tb_tmp_mutasi`
---
-ALTER TABLE `tb_tmp_mutasi`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
@@ -6184,12 +4963,6 @@ ALTER TABLE `tb_whats`
 -- AUTO_INCREMENT untuk tabel `tb_wilayah`
 --
 ALTER TABLE `tb_wilayah`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT untuk tabel `trashbin_do`
---
-ALTER TABLE `trashbin_do`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
