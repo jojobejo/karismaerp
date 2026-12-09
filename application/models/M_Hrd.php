@@ -389,14 +389,20 @@ class M_Hrd extends CI_Model
             ->row();
     }
 
+    private function assessment_reporter_name_sql()
+    {
+        return "CASE WHEN tu.id IS NOT NULL THEN COALESCE(NULLIF(TRIM(tu.nama_lngkp), ''), '-') WHEN k.id IS NOT NULL THEN COALESCE(NULLIF(TRIM(k.nm_karyawan), ''), '-') ELSE COALESCE(NULLIF(TRIM(u.nama_lengkap), ''), '-') END";
+    }
+
     public function get_assessment_list($filters = array())
     {
         $this->db->select('n.*, n.created_by AS created_by_id, l.name AS location_name, r.name AS rating_name, r.score, s.name AS status_name')
-            ->select("COALESCE(NULLIF(k.nm_karyawan, ''), NULLIF(k.username, ''), NULLIF(u.username, ''), CONCAT('User #', n.created_by)) AS created_by", false)
+            ->select($this->assessment_reporter_name_sql() . ' AS created_by', false)
             ->from('tbhrd_nilai_lingkungan n')
             ->join('tbhrd_lokasi l', 'n.location_id = l.id', 'left')
             ->join('tbhrd_issue_rating r', 'n.rating_id = r.id', 'left')
             ->join('tbhrd_issue_status s', 'n.status_id = s.id', 'left')
+            ->join('tb_users tu', 'n.created_by = tu.id', 'left')
             ->join('tb_karyawan k', 'n.created_by = k.id', 'left')
             ->join('tb_user u', 'n.created_by = u.id', 'left');
 
@@ -408,11 +414,12 @@ class M_Hrd extends CI_Model
     public function get_assessment_by_id($id)
     {
         return $this->db->select('n.*, n.created_by AS created_by_id, l.name AS location_name, r.name AS rating_name, r.score, s.name AS status_name')
-            ->select("COALESCE(NULLIF(k.nm_karyawan, ''), NULLIF(k.username, ''), NULLIF(u.username, ''), CONCAT('User #', n.created_by)) AS created_by_name", false)
+            ->select($this->assessment_reporter_name_sql() . ' AS created_by_name', false)
             ->from('tbhrd_nilai_lingkungan n')
             ->join('tbhrd_lokasi l', 'n.location_id = l.id', 'left')
             ->join('tbhrd_issue_rating r', 'n.rating_id = r.id', 'left')
             ->join('tbhrd_issue_status s', 'n.status_id = s.id', 'left')
+            ->join('tb_users tu', 'n.created_by = tu.id', 'left')
             ->join('tb_karyawan k', 'n.created_by = k.id', 'left')
             ->join('tb_user u', 'n.created_by = u.id', 'left')
             ->where('n.id', $id)
