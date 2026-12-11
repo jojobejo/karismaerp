@@ -5261,7 +5261,11 @@ FROM (
                 END AS status_barang
 
             FROM tbpo_detail_po a
-            LEFT JOIN tbpo_barang b 
+            LEFT JOIN (
+                SELECT kode_barang, MAX(NULLIF(nama_barang, '')) AS nama_barang
+                FROM tbpo_barang
+                GROUP BY kode_barang
+            ) b
                 ON b.kode_barang = a.kd_barang
             LEFT JOIN {$this->po_barang_conversion_join('pb')}
                 ON pb.kode_barang = a.kd_barang
@@ -7227,7 +7231,11 @@ FROM (
                 ON pp.kd_po = t.kd_po
                 AND pp.kd_barang = t.kd_barang
                 AND pp.kd_suplier = t.kd_suplier
-            LEFT JOIN tbpo_barang mb
+            LEFT JOIN (
+                SELECT kode_barang, MAX(NULLIF(nama_barang, '')) AS nama_barang
+                FROM tbpo_barang
+                GROUP BY kode_barang
+            ) mb
                 ON mb.kode_barang = t.kd_barang
             LEFT JOIN {$this->po_barang_conversion_join('pb')}
                 ON pb.kode_barang = t.kd_barang
@@ -7266,7 +7274,11 @@ FROM (
                 ON pp.kd_po = t.kd_po
                 AND pp.kd_barang = t.kd_barang
                 AND pp.kd_suplier = t.kd_suplier
-            LEFT JOIN tbpo_barang mb
+            LEFT JOIN (
+                SELECT kode_barang, MAX(NULLIF(nama_barang, '')) AS nama_barang
+                FROM tbpo_barang
+                GROUP BY kode_barang
+            ) mb
                 ON mb.kode_barang = t.kd_barang
             LEFT JOIN {$this->po_barang_conversion_join('pb')}
                 ON pb.kode_barang = t.kd_barang
