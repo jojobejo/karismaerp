@@ -3961,6 +3961,37 @@ class M_SalesOrder extends CI_Model
             $this->db->or_where('fp.tanggal_faktur <=', $filter['date2']);
             $this->db->group_end();
         }
+        if (!empty($filter['bulan']) && in_array((string)$filter['bulan'], ['10', '11'], true)) {
+            $bulanPelunasan = (int)$filter['bulan'];
+            $kondisiPelunasan = "MONTH(p.tanggal_bayar) = {$bulanPelunasan}";
+            if ($this->db->table_exists('tbkeu_jurnal')) {
+                $kondisiJurnal = "EXISTS (
+                    SELECT 1
+                    FROM tbkeu_jurnal jp
+                    WHERE jp.source_module = 'KEUANGAN'
+                      AND jp.status = 'POSTED'
+                      AND jp.source_type = 'PEMBAYARAN_FAKTUR_PECAH'
+                      AND CAST(jp.source_id AS UNSIGNED) = p.id_pecah
+                      AND MONTH(jp.tanggal_transaksi) = {$bulanPelunasan}
+                )";
+                if ($this->db->table_exists('tbkeu_pembayaran_faktur')) {
+                    $kondisiJurnal = "({$kondisiJurnal} OR EXISTS (
+                        SELECT 1
+                        FROM tbkeu_jurnal jp
+                        INNER JOIN tbkeu_pembayaran_faktur pfb ON pfb.id_pembayaran = CAST(jp.source_id AS UNSIGNED)
+                        WHERE jp.source_module = 'KEUANGAN'
+                          AND jp.status = 'POSTED'
+                          AND jp.source_type = 'PEMBAYARAN_FAKTUR'
+                          AND jp.source_no = p.no_faktur
+                          AND MONTH(jp.tanggal_transaksi) = {$bulanPelunasan}
+                          AND pfb.id_faktur = p.parent_id_faktur
+                          AND COALESCE(pfb.status, 'POSTED') = 'POSTED'
+                    ))";
+                }
+                $kondisiPelunasan = $kondisiJurnal;
+            }
+            $this->db->where($kondisiPelunasan, null, false);
+        }
         if (!empty($filter['status_bayar']) && $filter['status_bayar'] !== 'all') {
             if ($filter['status_bayar'] === 'lunas') {
                 $this->db->where('p.status_bayar', 'lunas');

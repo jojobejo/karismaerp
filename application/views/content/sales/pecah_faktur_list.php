@@ -213,6 +213,7 @@
                 <?php
                     $hasActiveFilter = !empty($filter['date1'])
                         || !empty($filter['date2'])
+                        || (($active_tab ?? '') === 'hasil_pecah' && !empty($filter['bulan']))
                         || (!empty($filter['status_pecah']) && $filter['status_pecah'] !== 'all');
                 ?>
                 <div class="card card-outline card-secondary shadow-sm mb-2 <?= $hasActiveFilter ? '' : 'collapsed-card' ?>">
@@ -243,6 +244,16 @@
                                     <input type="date" name="date2" class="form-control form-control-sm"
                                            value="<?= htmlspecialchars($filter['date2'] ?? '') ?>">
                                 </div>
+                                <?php if (($active_tab ?? '') === 'hasil_pecah'): ?>
+                                <div class="col-md-3 col-sm-6 mb-2">
+                                    <label class="small font-weight-bold mb-1">Bulan Pelunasan</label>
+                                    <select name="bulan" class="form-control form-control-sm">
+                                        <option value="">Semua Bulan</option>
+                                        <option value="10" <?= ($filter['bulan'] ?? '') === '10' ? 'selected' : '' ?>>Oktober</option>
+                                        <option value="11" <?= ($filter['bulan'] ?? '') === '11' ? 'selected' : '' ?>>November</option>
+                                    </select>
+                                </div>
+                                <?php endif; ?>
                                 <div class="col-md-3 col-sm-6 mb-2">
                                     <label class="small font-weight-bold mb-1">Status Pemecahan</label>
                                     <select name="status_pecah" class="form-control form-control-sm">
@@ -271,6 +282,7 @@
                     $baseQueryParams = array_filter([
                         'date1'         => $filter['date1'] ?? '',
                         'date2'         => $filter['date2'] ?? '',
+                        'bulan'         => $filter['bulan'] ?? '',
                         'status_faktur' => ($filter['status_faktur'] ?? 'all') !== 'all' ? $filter['status_faktur'] : '',
                         'search'        => $filter['search'] ?? '',
                     ]);
@@ -447,7 +459,7 @@
                                             <tr>
                                                 <th width="40" class="text-center">No</th>
                                                 <th>No. Faktur Z</th>
-                                                <th>Tanggal</th>
+                                                <th>Tanggal Faktur</th>
                                                 <th>No. SO</th>
                                                 <th>Kios / Customer</th>
                                                 <th class="text-center">Total Item</th>
@@ -651,7 +663,7 @@
                                                 <th width="40" class="text-center">No</th>
                                                 <th>No. Faktur Pecahan</th>
                                                 <th>Faktur Induk Z</th>
-                                                <th>Tanggal</th>
+                                                <th>Tanggal Faktur</th>
                                                 <th>Customer Penerima</th>
                                                 <th class="text-center">Total Item</th>
                                                 <th class="text-right">Total Nilai</th>
@@ -1036,7 +1048,7 @@
                     </div>
                     <div class="modal-footer bg-light d-flex justify-content-between">
                         <div>
-                            <a href="<?= base_url('sales_order/template_import_pelunasan_faktur_z_pecah?mode=unpaid') ?>" class="btn btn-outline-success btn-sm font-weight-bold shadow-sm">
+                            <a href="<?= base_url('sales_order/template_import_pelunasan_faktur_z_pecah?' . http_build_query(array_filter(['mode' => 'unpaid', 'bulan' => $filter['bulan'] ?? '']))) ?>" class="btn btn-outline-success btn-sm font-weight-bold shadow-sm">
                                 <i class="fas fa-download mr-1"></i> Unduh Template Faktur Z Belum Lunas (.xlsx)
                             </a>
                         </div>
@@ -1964,6 +1976,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 'type': 'hidden',
                 'name': 'id_pecah_list',
                 'value': ids.join(',')
+            }));
+            form.append($('<input>', {
+                'type': 'hidden',
+                'name': 'bulan',
+                'value': '<?= htmlspecialchars($filter['bulan'] ?? '', ENT_QUOTES, "UTF-8") ?>'
             }));
 
             $('body').append(form);

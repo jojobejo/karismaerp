@@ -533,9 +533,22 @@
                         alert(title + '\n\n' + plainMsg);
                     }
                 },
-                error: function() {
+                error: function(xhr) {
                     $btn.prop('disabled', false).html(originalHtml);
-                    notify('error', 'Import Master Barang Gagal', 'Terjadi kesalahan saat mengunggah atau memproses file Master Barang.');
+                    let message = 'Terjadi kesalahan saat mengunggah atau memproses file Master Barang.';
+                    if (xhr.responseJSON && (xhr.responseJSON.message || xhr.responseJSON.html_message)) {
+                        message = xhr.responseJSON.message || xhr.responseJSON.html_message;
+                    } else if (xhr.responseText) {
+                        try {
+                            const response = JSON.parse(xhr.responseText);
+                            message = response.message || response.html_message || message;
+                        } catch (e) {
+                            if (xhr.status) {
+                                message += ' (HTTP ' + xhr.status + ').';
+                            }
+                        }
+                    }
+                    notify('error', 'Import Master Barang Gagal', message);
                 }
             });
         });

@@ -24,8 +24,10 @@ Berdasarkan pengecekan pada halaman `sales_order/pecah_faktur?tab=hasil_pecah` k
    - Menghapus kolom duplikat `No. Bukti` kedua pada Sheet 1 agar seragam dengan format Report Jurnal Keuangan.
 2. **Isolasi Query Jurnal pada `export_faktur_h_lunas()` (Modul Faktur H Import)**:
    - Membatasi pengambilan jurnal ekstra hanya yang memiliki `source_id IN ($importIds)` dan `idempotency_key LIKE 'PAYMENT_FH_IMPORT_%'`.
-3. **Reset Riwayat Bayar Lama Saat `import_pelunasan_faktur_z_pecah()`**:
-   - Sebelum memproses baris pembayaran Faktur Z dari file Excel Import Pelunasan, sistem otomatis membersihkan jurnal pelunasan lama pada child Faktur H milik Faktur Z tersebut agar file Excel Import Pelunasan menjadi satu-satunya sumber kebenaran (*single source of truth*) dan tidak terjadi tumpang tindih dengan pembayaran uji coba sebelumnya.
+3. **Pelunasan Bertahap Saat `import_pelunasan_faktur_z_pecah()`**:
+   - Impor pembayaran berikutnya mempertahankan total pembayaran dan jurnal yang sudah tercatat pada Faktur H.
+   - Nilai pembayaran baru dialokasikan terhadap sisa tagihan, lalu dijumlahkan ke `total_bayar`. Jika seluruh tagihan terpenuhi, status berubah menjadi `lunas` dan `sisa_tagihan` menjadi nol.
+   - Perilaku lama yang menghapus seluruh pembayaran dan jurnal sebelum setiap impor telah dihapus karena menyebabkan pembayaran awal hilang saat cicilan berikutnya diimpor.
 4. **Pembersihan Jurnal Saat Unpost / Reset Faktur Pecahan H**:
    - Menambahkan pemanggilan `_deleteJurnalPelunasanFakturHPecah()` pada `hapus_faktur_pecah()`, `unpost_faktur_pecah_batch()`, dan `reset_pecah_faktur_induk()` agar tidak pernah menyisakan jurnal pelunasan yatim ketika faktur pecahan dibatalkan atau di-reset.
 
@@ -68,3 +70,13 @@ Berdasarkan pengecekan pada halaman `sales_order/pecah_faktur?tab=hasil_pecah` k
    - Ditemukan bahwa pada saat pemecahan tanpa potongan sebelumnya (`2026-11-23`), harga rincian barang pada `H26000648`–`H26000651` sudah tersimpan 100% utuh (`@ Rp 72.000`, total `Rp 86.400.000`), namun kolom header `skema_potongan` masih berisi nilai default `20` (dan ikut terbawa ke kolom `skema_potongan` pada template Excel pelunasan), sehingga saat diimpor ulang sistem tetap membagi `0.8` dan membuat potongan 20%.
    - Kini pada `proses_split_faktur_batch()`, `template_import_pelunasan_faktur_z_pecah()`, `import_pelunasan_faktur_z_pecah()`, serta `M_Journal`, sistem otomatis memeriksa rasio total nilai Faktur Pecahan H terhadap Faktur Z Induk. Bila rasionya `>= 98%` (100% utuh tanpa potongan), sistem otomatis mengunci `skema_potongan = 0` sehingga tidak pernah membentuk selisih `110-10 Q Kas` maupun `Jurnal (A) Kas Masuk`, meskipun kolom `skema_potongan` di template Excel masih tertulis `20`.
    - Data dan jurnal `H26000648`, `H26000649`, `H26000650`, dan `H26000651` di database telah dibersihkan dari potongan 20% dan Jurnal A, menyisakan murni Jurnal Acak (Q) sebesar nilai penuh (`Rp 24.984.000` x 3 dan `Rp 11.448.000` x 1).
+
+---
+
+## 5. Perbaikan HTTP 500 Saat Unpost Pelunasan Faktur H
+
+1. **Penyebab**:
+   - Saat proses unpost membuat catatan pengguna, Query Builder yang dipakai untuk membaca `tb_karyawan` dapat membawa kondisi `id_pecah` dari proses sebelumnya. Akibatnya query ke `tb_karyawan` gagal karena kolom tersebut tidak ada.
+2. **Perbaikan**:
+   - Lookup pengguna memakai query SQL berparameter yang terisolasi dari kondisi Query Builder bersama.
+   - Saat unpost satuan maupun batch, `sisa_tagihan` diisi kembali dari jumlah `total_harga` detail Faktur H, sementara `total_bayar` direset ke nol dan jurnal pelunasan terkait dihapus.

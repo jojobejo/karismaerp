@@ -42,6 +42,7 @@ class C_SalesOrder extends CI_Controller
                 'cetak_faktur_pecah',
                 'cetak_semua_faktur_pecah',
                 'cetak_faktur',
+                'hapus_faktur_z',
                 'hapus_faktur_pecah',
                 'unpost_faktur_pecah_batch',
                 'ubah_customer_faktur_z',
@@ -148,9 +149,20 @@ class C_SalesOrder extends CI_Controller
             return ['nm_karyawan' => $nama, 'wilayah' => $wil, 'username' => $usn ?? $nama];
         }
 
+        // Gunakan query terpisah agar kondisi Query Builder dari proses lain tidak ikut terbawa.
         $row = null;
-        if (!empty($id))  $row = $this->db->get_where('tb_karyawan', ['id'       => $id])->row_array();
-        if (!$row && !empty($usn)) $row = $this->db->get_where('tb_karyawan', ['username' => $usn])->row_array();
+        if (!empty($id)) {
+            $query = $this->db->query('SELECT * FROM `tb_karyawan` WHERE `id` = ? LIMIT 1', [$id]);
+            if ($query !== false) {
+                $row = $query->row_array();
+            }
+        }
+        if (!$row && !empty($usn)) {
+            $query = $this->db->query('SELECT * FROM `tb_karyawan` WHERE `username` = ? LIMIT 1', [$usn]);
+            if ($query !== false) {
+                $row = $query->row_array();
+            }
+        }
 
         if ($row) {
             return [
@@ -2371,7 +2383,11 @@ class C_SalesOrder extends CI_Controller
             'status_pecah'  => $this->input->post('status_pecah') ?: $this->input->get('status_pecah', true) ?: 'all',
             'status_faktur' => $this->input->post('status_faktur') ?: $this->input->get('status_faktur', true) ?: 'all',
             'search'        => $this->input->post('search') ?: $this->input->get('search', true),
+            'bulan'         => $this->input->get('bulan', true),
         ];
+        if (!in_array($filter['bulan'], ['10', '11'], true)) {
+            $filter['bulan'] = '';
+        }
 
         if ($this->_isRestrictedSalesUser()) {
             $filter['create_by'] = $this->_getUsername();
@@ -2389,6 +2405,7 @@ class C_SalesOrder extends CI_Controller
 
         if ($active_tab === 'hasil_pecah') {
             $fakturs_h = $this->M_SalesOrder->get_all_faktur_pecah_h($filter);
+            $stat['turunan'] = count($fakturs_h);
         } else {
             $query_filter = $filter;
             $query_filter['status_pecah'] = $active_tab;
@@ -4099,6 +4116,10 @@ class C_SalesOrder extends CI_Controller
 
     public function split_faktur_batch()
     {
+        // Halaman batch dapat merender banyak item untuk setiap slot faktur.
+        // Beri ruang memori lebih besar agar respons tidak gagal pada batas PHP bawaan 128 MB.
+        @ini_set('memory_limit', '512M');
+
         if (!$this->session->userdata('logged_in')) {
             redirect('Auth');
             return;
@@ -4556,6 +4577,10 @@ class C_SalesOrder extends CI_Controller
 
     public function simpan_split_faktur_batch()
     {
+        // Pemrosesan batch membuat beberapa faktur dan jurnal dalam satu permintaan.
+        // Samakan batas memori dengan halaman batch agar proses tidak berhenti di tengah.
+        @ini_set('memory_limit', '512M');
+
         if (!$this->session->userdata('logged_in')) {
             redirect('Auth');
             return;
@@ -4977,6 +5002,65 @@ class C_SalesOrder extends CI_Controller
         }
 
         redirect('sales_order/pecah_faktur#content-faktur-h');
+    }
+
+    /** Menghapus Faktur Z induk yang belum pernah dipecah. */
+    public function hapus_faktur_z($id_faktur = null)
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $kd_customer = trim((string)$this->input->post('kd_customer', true));
+        if ($this->input->method(true) !== 'POST' || !ctype_digit((string)$id_faktur) || (int)$id_faktur <= 0) {
+            $this->session->set_flashdata('error', 'Permintaan penghapusan Faktur Z tidak valid.');
+            redirect('sales_order/pecah_faktur');
+            return;
+        }
+
+        $faktur = $this->M_SalesOrder->get_faktur((int)$id_faktur);
+        if (!$faktur) {
+            $this->session->set_flashdata('error', 'Faktur Z tidak ditemukan.');
+            redirect('sales_order/pecah_faktur');
+            return;
+        }
+
+        $so = $this->M_SalesOrder->get_so($faktur['id_so']);
+        $is_faktur_z = !empty($so['is_faktur_z']) || stripos((string)$faktur['no_faktur'], 'Z') === 0;
+        $has_children = $this->db->where('parent_id_faktur', (int)$id_faktur)
+            ->count_all_results('tbso_faktur_z_pecah') > 0;
+        if (!$is_faktur_z || !empty($faktur['parent_id_faktur']) || !empty($faktur['is_split_parent']) || $has_children) {
+            $this->session->set_flashdata('error', 'Hanya Faktur Z induk yang belum dipecah yang dapat dihapus.');
+            redirect('sales_order/pecah_faktur_kios/' . rawurlencode($kd_customer ?: ($faktur['kd_customer'] ?? '')));
+            return;
+        }
+
+        if (!$this->_canAccessSo($so)) {
+            $this->_denySoAccess();
+            return;
+        }
+
+        $this->db->trans_start();
+        $this->db->delete('tbso_faktur_detail', ['id_faktur' => (int)$id_faktur]);
+        $this->db->delete('tbso_faktur_penjualan', ['id_faktur' => (int)$id_faktur]);
+        if (strtoupper((string)($faktur['so_source'] ?? '')) === 'EXTERNAL_Z'
+            && strtoupper((string)($so['so_source'] ?? '')) === 'EXTERNAL_Z') {
+            $this->db->delete('tbso_sales_order_detail', ['id_so' => (int)$faktur['id_so']]);
+            $this->db->delete('tbso_sales_order', ['id_so' => (int)$faktur['id_so']]);
+        }
+        $this->db->trans_complete();
+
+        if ($this->db->trans_status() === false) {
+            $this->session->set_flashdata('error', 'Faktur Z gagal dihapus. Periksa relasi data terkait terlebih dahulu.');
+        } else {
+            $this->session->set_flashdata('success', 'Faktur Z <strong>' . htmlspecialchars($faktur['no_faktur']) . '</strong> berhasil dihapus.');
+        }
+
+        $redirect_customer = $kd_customer ?: ($faktur['kd_customer'] ?? '');
+        redirect($redirect_customer !== ''
+            ? 'sales_order/pecah_faktur_kios/' . rawurlencode($redirect_customer)
+            : 'sales_order/pecah_faktur');
     }
 
     /**
@@ -10487,6 +10571,10 @@ class C_SalesOrder extends CI_Controller
         $this->M_SalesOrder->ensure_faktur_z_pecah_tables();
 
         $mode          = strtolower(trim((string)($this->input->get('mode', true) ?: 'unpaid')));
+        $bulan         = $this->input->get('bulan', true);
+        if (!in_array((string)$bulan, ['10', '11'], true)) {
+            $bulan = '';
+        }
         $defaultMetode = trim((string)($this->input->get('metode', true) ?: 'Q Mandiri'));
         $defaultSkema  = (int)($this->input->get('skema', true) !== null && $this->input->get('skema', true) !== '' ? $this->input->get('skema', true) : 20);
         $defaultSkema  = ($defaultSkema === 40) ? 40 : (($defaultSkema === 0) ? 0 : 20);
@@ -10533,7 +10621,11 @@ class C_SalesOrder extends CI_Controller
             ->join('tbso_faktur_penjualan fp', 'fp.id_faktur = p.parent_id_faktur', 'left')
             ->join('(SELECT id_pecah, COALESCE(SUM(total_harga), 0) AS grand_total FROM tbso_faktur_z_pecah_detail GROUP BY id_pecah) d', 'd.id_pecah = p.id_pecah', 'left')
             ->join('(SELECT id_faktur, COALESCE(SUM(total_harga), 0) AS total_faktur_z FROM tbso_faktur_detail GROUP BY id_faktur) fz_tot', 'fz_tot.id_faktur = p.parent_id_faktur', 'left')
-            ->where('p.status !=', 'cancelled')
+            ->where('p.status !=', 'cancelled');
+        if ($bulan !== '') {
+            $this->db->where('MONTH(COALESCE(fp.tanggal_faktur, p.tanggal_faktur)) =', (int)$bulan, false);
+        }
+        $childRows = $this->db
             ->order_by('p.no_faktur', 'ASC')
             ->order_by('p.id_pecah', 'ASC')
             ->get()->result_array();
@@ -10827,7 +10919,7 @@ class C_SalesOrder extends CI_Controller
                 // Deteksi otomatis skema tanpa potongan (0%) bila total nilai seluruh Faktur Pecahan H sama dengan 100% Faktur Z Induk
                 // (mencegah potongan ganda 20% saat kolom skema_potongan di template/database lama masih berisi angka default 20)
                 $detectedRatioSkema = null;
-                $existingChildrenForReset = $this->db->select('p.*, COALESCE(d.grand_total, 0) AS grand_total', false)
+                $existingChildrenForSkema = $this->db->select('p.*, COALESCE(d.grand_total, 0) AS grand_total', false)
                     ->from('tbso_faktur_z_pecah p')
                     ->join('(SELECT id_pecah, COALESCE(SUM(total_harga), 0) AS grand_total FROM tbso_faktur_z_pecah_detail GROUP BY id_pecah) d', 'd.id_pecah = p.id_pecah', 'left')
                     ->group_start()
@@ -10837,9 +10929,9 @@ class C_SalesOrder extends CI_Controller
                     ->where('p.status !=', 'cancelled')
                     ->get()->result_array();
 
-                if (!empty($existingChildrenForReset) && $totalNilaiZAsli > 0) {
+                if (!empty($existingChildrenForSkema) && $totalNilaiZAsli > 0) {
                     $sumAllChildH = 0.0;
-                    foreach ($existingChildrenForReset as $chkChild) {
+                    foreach ($existingChildrenForSkema as $chkChild) {
                         $sumAllChildH += (float)($chkChild['grand_total'] ?? 0);
                     }
                     if ($sumAllChildH > 0) {
@@ -10853,26 +10945,8 @@ class C_SalesOrder extends CI_Controller
                     }
                 }
 
-                if (!empty($existingChildrenForReset)) {
-                    foreach ($existingChildrenForReset as $oldChild) {
-                        $this->_deleteJurnalPelunasanFakturHPecah($oldChild);
-                        $this->db->where('id_pecah', (int)$oldChild['id_pecah'])->update('tbso_faktur_z_pecah', [
-                            'status_bayar'      => 'belum_lunas',
-                            'total_bayar'       => 0,
-                            'sisa_tagihan'      => 0,
-                            'tanggal_bayar'     => null,
-                            'metode_pembayaran' => null,
-                            'nominal_bruto'     => 0,
-                            'nominal_potongan'  => 0,
-                            'id_jurnal_q'       => null,
-                            'nomor_jurnal_q'    => null,
-                            'id_jurnal_a'       => null,
-                            'nomor_jurnal_a'    => null,
-                        ]);
-                    }
-                }
-
-                // Proses setiap metode pembayaran secara berurutan (agar pembayaran ke-2 dan seterusnya otomatis melanjutkan sisa tagihan)
+                // Pertahankan pembayaran dan jurnal sebelumnya agar impor baru melanjutkan sisa tagihan.
+                // Proses setiap metode pembayaran secara berurutan supaya setiap termin ditambahkan ke saldo terdahulu.
                 foreach ($paymentSplits as $splitItem) {
                     $metode         = $splitItem['metode'];
                     $jmlBayar       = $splitItem['jumlah'];
@@ -11470,6 +11544,11 @@ class C_SalesOrder extends CI_Controller
             return;
         }
 
+        $grandTotal = (float)($this->db->query(
+            'SELECT COALESCE(SUM(`total_harga`), 0) AS `total` FROM `tbso_faktur_z_pecah_detail` WHERE `id_pecah` = ?',
+            [(int)$id_pecah]
+        )->row()->total ?? 0);
+
         $this->load->model('M_Journal');
         $this->db->trans_start();
 
@@ -11478,7 +11557,7 @@ class C_SalesOrder extends CI_Controller
         $this->db->where('id_pecah', (int)$id_pecah)->update('tbso_faktur_z_pecah', [
             'status_bayar'      => 'belum_lunas',
             'total_bayar'       => 0,
-            'sisa_tagihan'      => 0,
+            'sisa_tagihan'      => $grandTotal,
             'tanggal_bayar'     => null,
             'metode_pembayaran' => null,
             'nominal_bruto'     => 0,
@@ -11539,6 +11618,11 @@ class C_SalesOrder extends CI_Controller
         $username = $this->_getUsername();
 
         foreach ($fakturs as $f) {
+            $grandTotal = (float)($this->db->query(
+                'SELECT COALESCE(SUM(`total_harga`), 0) AS `total` FROM `tbso_faktur_z_pecah_detail` WHERE `id_pecah` = ?',
+                [(int)$f['id_pecah']]
+            )->row()->total ?? 0);
+
             $this->db->trans_start();
 
             $this->_deleteJurnalPelunasanFakturHPecah($f);
@@ -11546,7 +11630,7 @@ class C_SalesOrder extends CI_Controller
             $this->db->where('id_pecah', (int)$f['id_pecah'])->update('tbso_faktur_z_pecah', [
                 'status_bayar'      => 'belum_lunas',
                 'total_bayar'       => 0,
-                'sisa_tagihan'      => 0,
+                'sisa_tagihan'      => $grandTotal,
                 'tanggal_bayar'     => null,
                 'metode_pembayaran' => null,
                 'nominal_bruto'     => 0,
@@ -11822,6 +11906,7 @@ class C_SalesOrder extends CI_Controller
         $filter = [
             'date1'        => $this->input->get('date1', true),
             'date2'        => $this->input->get('date2', true),
+            'bulan'        => $this->input->get('bulan', true),
             'search'       => $this->input->get('search', true),
             'status_bayar' => 'terbayar',
         ];
@@ -11845,6 +11930,33 @@ class C_SalesOrder extends CI_Controller
         $this->db->join('tbso_faktur_z_pecah_detail pd', 'pd.id_pecah = p.id_pecah', 'left');
         $this->db->where_in('p.status_bayar', ['lunas', 'sebagian']);
         $this->db->where('p.total_bayar >', 0);
+        if (in_array((string)$filter['bulan'], ['10', '11'], true)) {
+            $bulanPelunasan = (int)$filter['bulan'];
+            $kondisiPelunasan = "EXISTS (
+                SELECT 1
+                FROM tbkeu_jurnal jp
+                WHERE jp.source_module = 'KEUANGAN'
+                  AND jp.status = 'POSTED'
+                  AND MONTH(jp.tanggal_transaksi) = {$bulanPelunasan}
+                  AND jp.source_type = 'PEMBAYARAN_FAKTUR_PECAH'
+                  AND CAST(jp.source_id AS UNSIGNED) = p.id_pecah
+            )";
+            if ($this->db->table_exists('tbkeu_pembayaran_faktur')) {
+                $kondisiPelunasan = "({$kondisiPelunasan} OR EXISTS (
+                    SELECT 1
+                    FROM tbkeu_jurnal jp
+                    INNER JOIN tbkeu_pembayaran_faktur pfb ON pfb.id_pembayaran = CAST(jp.source_id AS UNSIGNED)
+                    WHERE jp.source_module = 'KEUANGAN'
+                      AND jp.status = 'POSTED'
+                      AND jp.source_type = 'PEMBAYARAN_FAKTUR'
+                      AND jp.source_no = p.no_faktur
+                      AND MONTH(jp.tanggal_transaksi) = {$bulanPelunasan}
+                      AND pfb.id_faktur = p.parent_id_faktur
+                      AND COALESCE(pfb.status, 'POSTED') = 'POSTED'
+                ))";
+            }
+            $this->db->where($kondisiPelunasan, null, false);
+        }
 
         if (!empty($ids)) {
             $this->db->where_in('p.id_pecah', $ids);
@@ -12006,6 +12118,9 @@ class C_SalesOrder extends CI_Controller
             $this->db->join('tbkeu_jurnal_detail d', 'd.id_jurnal = j.id_jurnal', 'inner');
             $this->db->join('tbkeu_akun a', 'a.id_akun = d.id_akun', 'left');
             $this->db->where_in('j.id_jurnal', $jurnalIds);
+            if (in_array((string)$filter['bulan'], ['10', '11'], true)) {
+                $this->db->where('MONTH(j.tanggal_transaksi) =', (int)$filter['bulan'], false);
+            }
             $this->db->order_by('j.tanggal_transaksi', 'ASC');
             $this->db->order_by('j.id_jurnal', 'ASC');
             $this->db->order_by('d.nomor_baris', 'ASC');
@@ -12019,9 +12134,11 @@ class C_SalesOrder extends CI_Controller
         $sheet->setTitle('Report Jurnal');
 
         $sheet->setCellValue('A1', 'KARISMA ERP - REPORT JURNAL TRANSAKSI');
-        $periodeStr = (!empty($filter['date1']) || !empty($filter['date2']))
+        $periodeStr = in_array((string)$filter['bulan'], ['10', '11'], true)
+            ? 'Periode pelunasan: Bulan ' . ((int)$filter['bulan'] === 10 ? 'Oktober' : 'November')
+            : ((!empty($filter['date1']) || !empty($filter['date2']))
             ? 'Periode: ' . (!empty($filter['date1']) ? date('d/m/Y', strtotime($filter['date1'])) : 'Awal') . ' s/d ' . (!empty($filter['date2']) ? date('d/m/Y', strtotime($filter['date2'])) : 'Akhir')
-            : 'Periode: Pembayaran Faktur Pecahan H (' . date('d/m/Y') . ')';
+            : 'Periode: Pembayaran Faktur Pecahan H (' . date('d/m/Y') . ')');
         $sheet->setCellValue('A2', $periodeStr);
         $sheet->mergeCells('A1:L1');
         $sheet->mergeCells('A2:L2');
