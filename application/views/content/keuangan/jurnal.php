@@ -199,6 +199,14 @@ $reopenRows = isset($reopen_rows) ? $reopen_rows : [];
                                             <tr><td colspan="4" class="text-center text-muted">Periode fiskal belum tersedia.</td></tr>
                                         <?php endif; ?>
                                         <?php foreach ($fiscalPeriods as $period) : ?>
+                                                <?php
+                                                    $periodeMulai = new DateTime($period->tanggal_mulai);
+                                                    $periodeSelesai = new DateTime($period->tanggal_selesai);
+                                                    $rentangBulanPenuh = $periodeMulai->format('d') === '01'
+                                                        && $periodeSelesai->format('Y-m-d') === $periodeSelesai->format('Y-m-t');
+                                                    $satuBulan = $rentangBulanPenuh
+                                                        && $periodeMulai->format('Y-m') === $periodeSelesai->format('Y-m');
+                                                ?>
                                             <tr>
                                                 <td>
                                                     <strong><?= html_escape($period->kode_periode) ?></strong><br>
@@ -208,8 +216,10 @@ $reopenRows = isset($reopen_rows) ? $reopen_rows : [];
                                                 <td><span class="badge <?= $period->status === 'OPEN' ? 'badge-success' : 'badge-secondary' ?>"><?= html_escape($period->status) ?></span></td>
                                                 <td class="fiscal-action-cell">
                                                     <?php if ($closingSchemaReady && $period->status === 'OPEN') : ?>
-                                                        <button type="button" class="btn btn-xs btn-outline-warning btn-closing-request" data-id="<?= (int)$period->id_periode ?>" data-type="MONTH_END">Tutup Bulan</button>
-                                                        <?php if (date('m', strtotime($period->tanggal_selesai)) === '12') : ?>
+                                                        <?php if ($rentangBulanPenuh) : ?>
+                                                            <button type="button" class="btn btn-xs btn-outline-warning btn-closing-request" data-id="<?= (int)$period->id_periode ?>" data-type="MONTH_END"><?= $satuBulan ? 'Tutup Bulan' : 'Tutup Rentang' ?></button>
+                                                        <?php endif; ?>
+                                                        <?php if ($period->tanggal_selesai === date('Y-12-31', strtotime($period->tanggal_selesai))) : ?>
                                                             <button type="button" class="btn btn-xs btn-outline-danger btn-closing-request" data-id="<?= (int)$period->id_periode ?>" data-type="YEAR_END">Tutup Tahun</button>
                                                         <?php endif; ?>
                                                     <?php elseif ($closingSchemaReady && $period->status === 'CLOSED') : ?>
@@ -230,7 +240,14 @@ $reopenRows = isset($reopen_rows) ? $reopen_rows : [];
                                         <div class="d-flex justify-content-between align-items-center border-bottom py-2">
                                             <small>
                                                 <strong><?= html_escape($closing->kode_periode) ?></strong>
-                                                <?= html_escape($closing->closing_type) ?> v<?= (int)$closing->closing_version ?><br>
+                                                <?php
+                                                    $closingStart = new DateTime($closing->tanggal_mulai);
+                                                    $closingEnd = new DateTime($closing->tanggal_selesai);
+                                                    $closingLabel = $closing->closing_type === 'YEAR_END'
+                                                        ? 'Tutup Tahun'
+                                                        : ($closingStart->format('Y-m') === $closingEnd->format('Y-m') ? 'Tutup Bulan' : 'Tutup Rentang');
+                                                ?>
+                                                <?= html_escape($closingLabel) ?> v<?= (int)$closing->closing_version ?><br>
                                                 <span class="text-muted"><?= html_escape($closing->status) ?></span>
                                             </small>
                                             <?php if ($closing->status === 'READY_TO_APPROVE') : ?>

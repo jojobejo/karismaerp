@@ -25,9 +25,7 @@ Route `master_barang` dan alias `purchase/listBarang` sekarang memakai sumber da
   - `kd_suplier`
   - `stock_minimum`
   - `produk_fokus`
-  - `panjang`
-  - `lebar`
-  - `tinggi`
+  - `kubikasi`
   - `berat`
   - `isi`
   - `kemasan`

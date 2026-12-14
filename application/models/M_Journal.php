@@ -9,6 +9,39 @@ class M_Journal extends CI_Model
         $this->load->database();
     }
 
+    /** Memastikan tanggal jurnal berada pada periode fiskal yang sedang terbuka. */
+    public function periode_fiskal_terbuka($tanggal)
+    {
+        $tanggal = trim((string)$tanggal);
+        if ($tanggal === '' || !$this->db->table_exists('tbkeu_periode_fiskal')) {
+            return false;
+        }
+        $periode = $this->db
+            ->where('tanggal_mulai <=', $tanggal)
+            ->where('tanggal_selesai >=', $tanggal)
+            ->where('status', 'OPEN')
+            ->where('is_active', 1)
+            ->get('tbkeu_periode_fiskal')->row();
+        if (!$periode) return false;
+        if ($this->db->table_exists('tbkeu_reopen_request')) {
+            $reopen = $this->db->where('id_periode', (int)$periode->id_periode)
+                ->where('status', 'APPROVED')->order_by('id_reopen', 'DESC')
+                ->get('tbkeu_reopen_request')->row();
+            if ($reopen && !empty($reopen->reopen_until) && strtotime($reopen->reopen_until) < time()) return false;
+        }
+        return $periode;
+    }
+
+    /** Menyisipkan jurnal legacy dengan id periode yang tervalidasi. */
+    public function insert_jurnal_periode(array $data)
+    {
+        $periode = $this->periode_fiskal_terbuka($data['tanggal_transaksi'] ?? '');
+        if (!$periode) return false;
+        $data['id_periode'] = (int)$periode->id_periode;
+        if (!$this->db->insert('tbkeu_jurnal', $data)) return false;
+        return (int)$this->db->insert_id();
+    }
+
     /**
      * Generate Nomor Referensi Jurnal
      */
@@ -61,6 +94,7 @@ class M_Journal extends CI_Model
         $total_piutang = $jumlah + $diskon;
         $no_faktur = $data_pembayaran['no_faktur'] ?? '';
         $tanggal = $data_pembayaran['tanggal_pembayaran'] ?? date('Y-m-d');
+        if (!$this->periode_fiskal_terbuka($tanggal)) return false;
         $nomor_jurnal = $this->generate_no_jurnal($metode);
 
         $userId = (int)($this->session->userdata('id_karyawan') 
@@ -116,8 +150,8 @@ class M_Journal extends CI_Model
             'posted_at' => date('Y-m-d H:i:s')
         ];
         
-        $this->db->insert('tbkeu_jurnal', $jurnal_data);
-        $id_jurnal = $this->db->insert_id();
+        $id_jurnal = $this->insert_jurnal_periode($jurnal_data);
+        if (!$id_jurnal) return false;
 
         // Cari ID Akun Debit (berdasarkan nama metode pembayaran)
         $is_retur_metode = (
@@ -249,6 +283,7 @@ class M_Journal extends CI_Model
         if ($total_nominal <= 0) {
             return false;
         }
+        if (!$this->periode_fiskal_terbuka($data_pembayaran['tanggal_pembayaran'] ?? date('Y-m-d'))) return false;
 
         $tipe_label = $is_faktur_t ? 'Test Market' : 'Konsinyasi';
         $source_type_val = $is_faktur_t ? 'FAKTUR_PENJUALAN_TEST_MARKET' : 'FAKTUR_PENJUALAN_KONSINYASI';
@@ -363,8 +398,8 @@ class M_Journal extends CI_Model
             'posted_at'         => date('Y-m-d H:i:s')
         ];
 
-        $this->db->insert('tbkeu_jurnal', $jurnal_penjualan_data);
-        $id_jurnal_sj = $this->db->insert_id();
+        $id_jurnal_sj = $this->insert_jurnal_periode($jurnal_penjualan_data);
+        if (!$id_jurnal_sj) return false;
 
         // 1. Akun Debit: Piutang Usaha
         $akun_piutang = $this->db->get_where('tbkeu_akun', ['kode_akun' => '13099'])->row_array();
@@ -527,8 +562,8 @@ class M_Journal extends CI_Model
                     'posted_by'         => $userId,
                     'posted_at'         => date('Y-m-d H:i:s')
                 ];
-                $this->db->insert('tbkeu_jurnal', $jurnal_gi_data);
-                $id_jurnal_gi = $this->db->insert_id();
+                $id_jurnal_gi = $this->insert_jurnal_periode($jurnal_gi_data);
+                if (!$id_jurnal_gi) return false;
 
                 // Baris Debit: HPP
                 $this->db->insert('tbkeu_jurnal_detail', [
@@ -1092,6 +1127,7 @@ class M_Journal extends CI_Model
 
         $no_retur = trim($retur['no_retur']);
         $tanggal = $retur['tanggal_retur'] ?: date('Y-m-d');
+        if (!$this->periode_fiskal_terbuka($tanggal)) return false;
 
         // Check if journal already exists for this return
         $existing_journal = $this->db->get_where('tbkeu_jurnal', [
@@ -1132,8 +1168,8 @@ class M_Journal extends CI_Model
                 'posted_at' => date('Y-m-d H:i:s')
             ];
 
-            $this->db->insert('tbkeu_jurnal', $jurnal_data);
-            $id_jurnal = $this->db->insert_id();
+            $id_jurnal = $this->insert_jurnal_periode($jurnal_data);
+            if (!$id_jurnal) return false;
         }
 
         // Account IDs resolver
@@ -3162,8 +3198,8 @@ class M_Journal extends CI_Model
                 'posted_by'         => $userId,
                 'posted_at'         => date('Y-m-d H:i:s')
             ];
-            $this->db->insert('tbkeu_jurnal', $jurnal_q_data);
-            $id_jurnal_q = $this->db->insert_id();
+            $id_jurnal_q = $this->insert_jurnal_periode($jurnal_q_data);
+            if (!$id_jurnal_q) return false;
 
             $line_q = 1;
             // Baris Debit: Kas / Bank yang dipilih (Q Mandiri, Q Kas Ayat Silang, dsb)
@@ -3235,8 +3271,8 @@ class M_Journal extends CI_Model
                 'posted_by'         => $userId,
                 'posted_at'         => date('Y-m-d H:i:s')
             ];
-            $this->db->insert('tbkeu_jurnal', $jurnal_a_data);
-            $id_jurnal_a = $this->db->insert_id();
+            $id_jurnal_a = $this->insert_jurnal_periode($jurnal_a_data);
+            if (!$id_jurnal_a) return false;
 
             $line_a = 1;
             // Baris Debit: A Kas (11030) sebesar Total Potongan
@@ -3324,6 +3360,8 @@ class M_Journal extends CI_Model
         if (!$faktur || strtolower((string)$faktur['status']) === 'cancelled') {
             return $res;
         }
+        $tglJurnal = $faktur['tanggal_faktur'] ?: date('Y-m-d');
+        if (!$this->periode_fiskal_terbuka($tglJurnal)) return $res;
 
         $items = $this->db->select('d.*, b.kelompok_dagang, b.kode_akun_penjualan, b.kode_akun_harga_pokok, b.kode_akun_persediaan')
             ->from('tbso_faktur_z_pecah_detail d')
@@ -3482,8 +3520,8 @@ class M_Journal extends CI_Model
             'posted_by'         => $userId,
             'posted_at'         => date('Y-m-d H:i:s'),
         ];
-        $this->db->insert('tbkeu_jurnal', $jurnal_sj_header);
-        $id_jurnal_sj = (int)$this->db->insert_id();
+        $id_jurnal_sj = $this->insert_jurnal_periode($jurnal_sj_header);
+        if (!$id_jurnal_sj) return $res;
 
         $line_sj = 1;
         // Baris 1 Debit: Piutang Usaha
@@ -3554,8 +3592,8 @@ class M_Journal extends CI_Model
                 'posted_by'         => $userId,
                 'posted_at'         => date('Y-m-d H:i:s'),
             ];
-            $this->db->insert('tbkeu_jurnal', $jurnal_hpp_header);
-            $id_jurnal_hpp = (int)$this->db->insert_id();
+            $id_jurnal_hpp = $this->insert_jurnal_periode($jurnal_hpp_header);
+            if (!$id_jurnal_hpp) return $res;
 
             $line_hpp = 1;
             // Baris Debit: HPP
@@ -3759,6 +3797,7 @@ class M_Journal extends CI_Model
         $no_faktur_h      = trim((string)($faktur['no_faktur'] ?? ''));
         $parent_no_faktur = trim((string)($paymentData['parent_no_faktur'] ?? $faktur['parent_no_faktur'] ?? ''));
         $tanggal          = !empty($paymentData['tanggal_pembayaran']) ? $paymentData['tanggal_pembayaran'] : ($faktur['tanggal_faktur'] ?? date('Y-m-d'));
+        if (!$this->periode_fiskal_terbuka($tanggal)) return $result;
         $metode           = trim((string)($paymentData['metode_pembayaran'] ?? 'Q Mandiri'));
         $skema_raw        = isset($paymentData['skema_potongan']) ? (int)$paymentData['skema_potongan'] : (int)($faktur['skema_potongan'] ?? 20);
         $skema_potongan   = ($skema_raw === 40) ? 40 : (($skema_raw === 0) ? 0 : 20);
@@ -3915,8 +3954,8 @@ class M_Journal extends CI_Model
             'posted_by'         => $userId,
             'posted_at'         => date('Y-m-d H:i:s')
         ];
-        $this->db->insert('tbkeu_jurnal', $jurnal_q_header);
-        $id_jurnal_q = (int)$this->db->insert_id();
+            $id_jurnal_q = $this->insert_jurnal_periode($jurnal_q_header);
+            if (!$id_jurnal_q) return $result;
 
         $line_q = 1;
         // Baris 1 (Debit): Kas/Bank yang dipilih (sebesar Bruto)
@@ -4004,8 +4043,8 @@ class M_Journal extends CI_Model
                 'posted_by'         => $userId,
                 'posted_at'         => date('Y-m-d H:i:s')
             ];
-            $this->db->insert('tbkeu_jurnal', $jurnal_a_header);
-            $id_jurnal_a = (int)$this->db->insert_id();
+            $id_jurnal_a = $this->insert_jurnal_periode($jurnal_a_header);
+            if (!$id_jurnal_a) return $result;
 
             $line_a = 1;
             // Baris Debit: A Kas (11030) sebesar Potongan

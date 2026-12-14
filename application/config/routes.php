@@ -582,6 +582,7 @@ $route['master_barang/logs']                        = 'keuangan/C_Keuangan/maste
 $route['master_barang/export-excel']                = 'keuangan/C_Keuangan/master_barang_export_excel';
 $route['master_barang/export-csv']                  = 'keuangan/C_Keuangan/master_barang_export_csv';
 $route['master_barang/template-csv']                = 'keuangan/C_Keuangan/master_barang_template_csv';
+$route['master_barang/template-detail-csv']         = 'keuangan/C_Keuangan/master_barang_template_detail_csv';
 $route['master_barang/import-csv']                  = 'keuangan/C_Keuangan/master_barang_import_csv';
 $route['purchase/listBarang']                       = 'keuangan/C_Keuangan/master_barang';
 $route['purchase/listBarang/list']                  = 'keuangan/C_Keuangan/master_barang_list';
@@ -592,6 +593,7 @@ $route['purchase/listBarang/delete']                = 'keuangan/C_Keuangan/maste
 $route['purchase/listBarang/export-excel']          = 'keuangan/C_Keuangan/master_barang_export_excel';
 $route['purchase/listBarang/export-csv']            = 'keuangan/C_Keuangan/master_barang_export_csv';
 $route['purchase/listBarang/template-csv']          = 'keuangan/C_Keuangan/master_barang_template_csv';
+$route['purchase/listBarang/template-detail-csv']   = 'keuangan/C_Keuangan/master_barang_template_detail_csv';
 $route['purchase/listBarang/import-csv']            = 'keuangan/C_Keuangan/master_barang_import_csv';
 
 // MASTER SUPPLIER

@@ -328,9 +328,6 @@ class M_Keuangan extends CI_Model
             " . ($this->master_barang_field_exists('kotak') ? 'COALESCE(a.kotak, 0) AS kotak,' : '0 AS kotak,') . "
             " . ($this->master_barang_field_exists('pcs') ? 'COALESCE(a.pcs, 0) AS pcs,' : '0 AS pcs,') . "
             " . ($this->master_barang_field_exists('dus') ? 'COALESCE(a.dus, 0) AS dus,' : '0 AS dus,') . "
-            " . $this->master_barang_text_select('panjang', '0') . ",
-            " . $this->master_barang_text_select('lebar', '0') . ",
-            " . $this->master_barang_text_select('tinggi', '0') . ",
             COALESCE(a.berat, 0) AS berat,
             " . ($this->master_barang_field_exists('kubikasi') ? 'COALESCE(a.kubikasi, 0) AS kubikasi,' : '0 AS kubikasi,') . "
             COALESCE(a.isi, 0) AS isi,
@@ -425,9 +422,7 @@ class M_Keuangan extends CI_Model
             'kotak',
             'pcs',
             'dus',
-            'panjang',
-            'lebar',
-            'tinggi',
+            'kubikasi',
             'produsen',
             'spesifikasi_merk',
             'golongan',
@@ -555,6 +550,47 @@ class M_Keuangan extends CI_Model
         return $this->db->get()->result();
     }
 
+    public function master_barang_detail_fields()
+    {
+        return $this->db->table_exists('tbpo_barang') ? $this->db->list_fields('tbpo_barang') : [];
+    }
+
+    public function master_barang_detail_all($search = '', $kelompokDagang = '', $limit = 0)
+    {
+        $fields = $this->master_barang_detail_fields();
+        if (empty($fields)) {
+            return [];
+        }
+
+        $this->db->from('tbpo_barang');
+        $searchFields = [
+            'kode_barang', 'nama_barang', 'kd_suplier', 'produsen', 'spesifikasi_merk',
+            'golongan', 'kelompok', 'komposisi', 'grup', 'satuan', 'merk_barang',
+            'kelompok_dagang', 'kelompok_barang', 'kategori_barang', 'bhn_aktif', 'produk_fokus',
+        ];
+        $availableSearchFields = array_values(array_intersect($searchFields, $fields));
+        if (trim((string)$search) !== '' && !empty($availableSearchFields)) {
+            $this->db->group_start();
+            foreach ($availableSearchFields as $index => $field) {
+                if ($index === 0) {
+                    $this->db->like($field, $search);
+                } else {
+                    $this->db->or_like($field, $search);
+                }
+            }
+            $this->db->group_end();
+        }
+        if (trim((string)$kelompokDagang) !== '' && in_array('kelompok_dagang', $fields, true)) {
+            $this->db->where('kelompok_dagang', trim((string)$kelompokDagang));
+        }
+
+        $this->db->order_by(in_array('kode_barang', $fields, true) ? 'kode_barang' : $fields[0], 'ASC');
+        if ((int)$limit > 0) {
+            $this->db->limit((int)$limit);
+        }
+        return $this->db->get()->result_array();
+    }
+
     public function master_barang_count_all()
     {
         return $this->db->count_all('tbpo_barang');
@@ -643,15 +679,16 @@ class M_Keuangan extends CI_Model
     public function master_barang_update_info_lain($id, $input)
     {
         $data = [
+            'kubikasi' => $input['kubikasi'],
             'berat'   => $input['berat'],
             'isi'     => $input['isi'],
             'kemasan' => $input['kemasan'],
         ];
 
-        // Sertakan kolom satuan kemasan dan dimensi hanya bila kolomnya tersedia di tabel tbpo_barang
-        foreach (['kotak', 'pcs', 'dus', 'panjang', 'lebar', 'tinggi'] as $dimField) {
-            if ($this->master_barang_field_exists($dimField) && isset($input[$dimField])) {
-                $data[$dimField] = $input[$dimField];
+        // Sertakan kolom satuan kemasan hanya bila kolomnya tersedia di tabel tbpo_barang
+        foreach (['kotak', 'pcs', 'dus'] as $field) {
+            if ($this->master_barang_field_exists($field) && isset($input[$field])) {
+                $data[$field] = $input[$field];
             }
         }
 

@@ -454,6 +454,10 @@ class M_LpbRevisionRequest extends CI_Model
         if (!in_array($request['status'], [self::STATUS_REQUESTED, self::STATUS_PROCESS], true)) {
             return $this->fail('Request revisi tidak berada pada status unpost accounting.');
         }
+        $periodState = $this->revision_period_state((int)$request['id_lpb']);
+        if (empty($periodState['open'])) {
+            return $this->fail('Periode fiskal tanggal LPB belum OPEN. Ajukan reopen periode LPB, tunggu persetujuan, lalu lanjutkan revisi.');
+        }
 
         $details = $this->db
             ->where('id_request', $idRequest)
@@ -532,6 +536,10 @@ class M_LpbRevisionRequest extends CI_Model
         if ($request['status'] !== self::STATUS_READY) {
             return $this->fail('LPB hanya dapat di-unpost setelah semua faktur penjualan request selesai di-unpost.');
         }
+        $periodState = $this->revision_period_state((int)$request['id_lpb']);
+        if (empty($periodState['open'])) {
+            return $this->fail('Periode fiskal tanggal LPB belum OPEN. Buka ulang periode sebelum meng-unpost LPB.');
+        }
 
         $before = $request['status'];
         $this->update_request_status((int) $idRequest, self::STATUS_LPB_UNPOSTED, [
@@ -553,6 +561,10 @@ class M_LpbRevisionRequest extends CI_Model
         if (!in_array($request['status'], [self::STATUS_LPB_UNPOSTED, self::STATUS_READY], true)) {
             return $this->fail('Request belum siap ditandai selesai revisi.');
         }
+        $periodState = $this->revision_period_state((int)$request['id_lpb']);
+        if (empty($periodState['closed'])) {
+            return $this->fail('Periode fiskal tanggal LPB harus ditutup kembali setelah posting revisi sebelum request dapat diselesaikan.');
+        }
 
         $before = $request['status'];
         $this->update_request_status((int) $idRequest, self::STATUS_DONE, [
@@ -573,6 +585,19 @@ class M_LpbRevisionRequest extends CI_Model
             ->row_array();
     }
 
+    public function revision_invoice_period_is_open($noFaktur)
+    {
+        $detail = $this->db->select('d.id_lpb')
+            ->from('tb_lpb_revision_request_detail d')
+            ->join('tb_lpb_revision_request r', 'r.id_request = d.id_request')
+            ->where('d.no_faktur', trim((string)$noFaktur))
+            ->where_in('r.status', [self::STATUS_REQUESTED, self::STATUS_PROCESS, self::STATUS_READY, self::STATUS_LPB_UNPOSTED])
+            ->order_by('r.id_request', 'DESC')->limit(1)->get()->row_array();
+        if (!$detail) return true;
+        $periodState = $this->revision_period_state((int)$detail['id_lpb']);
+        return !empty($periodState['open']);
+    }
+
     private function lpb_header($idLpb)
     {
         return $this->db->query("
@@ -584,6 +609,7 @@ class M_LpbRevisionRequest extends CI_Model
                 l.no_invoice,
                 l.gudang_id,
                 l.status_lpb,
+                l.tgl_sj,
                 COALESCE(NULLIF(TRIM(p.kd_suplier), ''), '') AS kd_supplier,
                 COALESCE(NULLIF(TRIM(s.nama_suplier), ''), p.kd_suplier, '-') AS nama_supplier
             FROM tb_lpb l
@@ -592,6 +618,30 @@ class M_LpbRevisionRequest extends CI_Model
             WHERE l.id_lpb = ?
             LIMIT 1
         ", [(int) $idLpb])->row_array();
+    }
+
+    private function revision_period_state($idLpb)
+    {
+        $header = $this->db->select('tgl_sj')->where('id_lpb', (int)$idLpb)->limit(1)->get('tb_lpb')->row_array();
+        if (!$header || empty($header['tgl_sj']) || $header['tgl_sj'] === '0000-00-00') {
+            return ['open' => false, 'closed' => false, 'date' => null];
+        }
+        $period = $this->db->where('tanggal_mulai <=', $header['tgl_sj'])
+            ->where('tanggal_selesai >=', $header['tgl_sj'])
+            ->where('is_active', 1)->limit(1)->get('tbkeu_periode_fiskal')->row_array();
+        $open = $period && $period['status'] === 'OPEN';
+        if ($open && $this->db->table_exists('tbkeu_reopen_request')) {
+            $reopen = $this->db->where('id_periode', (int)$period['id_periode'])
+                ->where('status', 'APPROVED')->order_by('id_reopen', 'DESC')
+                ->limit(1)->get('tbkeu_reopen_request')->row_array();
+            if ($reopen && !empty($reopen['reopen_until']) && strtotime($reopen['reopen_until']) < time()) $open = false;
+        }
+        return [
+            'open' => $open,
+            'closed' => $period && $period['status'] === 'CLOSED',
+            'date' => $header['tgl_sj'],
+            'period' => $period,
+        ];
     }
 
     private function prepare_detail_rows($idLpb, array $blockers)

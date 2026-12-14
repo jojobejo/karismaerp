@@ -618,15 +618,22 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                         </div>
                         <?php if (!$isAdmkeu) : ?>
                             <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
-                                <button type="button" class="btn btn-outline-success btn-sm" id="btnExportExcelMasterBarang" title="Export data Master Barang ke Excel">
-                                    <i class="fas fa-file-excel mr-1"></i> Export Excel
-                                </button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnExportCsvMasterBarang" title="Export data Master Barang ke CSV">
-                                    <i class="fas fa-file-csv mr-1"></i> Export CSV
-                                </button>
-                                <button type="button" class="btn btn-outline-warning btn-sm" id="btnTemplateCsvMasterBarang" title="Unduh contoh template CSV untuk update Master Barang">
-                                    <i class="fas fa-download mr-1"></i> Template CSV
-                                </button>
+                                <div class="btn-group">
+                                    <button type="button" class="btn btn-outline-success btn-sm dropdown-toggle" id="btnExportMasterBarang" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                        <i class="fas fa-file-export mr-1"></i> Export
+                                    </button>
+                                    <div class="dropdown-menu dropdown-menu-right">
+                                        <a class="dropdown-item" href="#" id="btnExportExcelMasterBarang">
+                                            <i class="fas fa-file-excel text-success mr-2"></i> Excel
+                                        </a>
+                                        <a class="dropdown-item" href="#" id="btnExportExcelDetailMasterBarang">
+                                            <i class="fas fa-table text-primary mr-2"></i> Export Detail
+                                        </a>
+                                        <a class="dropdown-item" href="#" id="btnExportCsvMasterBarang">
+                                            <i class="fas fa-file-csv text-secondary mr-2"></i> CSV
+                                        </a>
+                                    </div>
+                                </div>
                                 <?php if ($canInfoLainEdit || $canLogistikEdit) : ?>
                                     <button type="button" class="btn btn-primary btn-sm" id="btnImportCsvMasterBarang" title="Import file CSV untuk update data Master Barang">
                                         <i class="fas fa-file-upload mr-1"></i> Import CSV
@@ -886,19 +893,9 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                                                     <div class="info-lain-section-title">Kubikasi</div>
                                                     <div class="info-lain-grid">
                                                         <div class="info-lain-row">
-                                                            <label for="panjang">Panjang :</label>
-                                                            <input type="number" class="form-control" id="panjang" name="panjang" min="0" placeholder="Kosongkan dulu">
-                                                            <span class="info-lain-unit">cm</span>
-                                                        </div>
-                                                        <div class="info-lain-row">
-                                                            <label for="lebar">Lebar :</label>
-                                                            <input type="number" class="form-control" id="lebar" name="lebar" min="0" placeholder="Kosongkan dulu">
-                                                            <span class="info-lain-unit">cm</span>
-                                                        </div>
-                                                        <div class="info-lain-row">
-                                                            <label for="tinggi">Tinggi :</label>
-                                                            <input type="number" class="form-control" id="tinggi" name="tinggi" min="0" placeholder="Kosongkan dulu">
-                                                            <span class="info-lain-unit">cm</span>
+                                                            <label for="kubikasi">Kubikasi :</label>
+                                                            <input type="number" step="0.000001" class="form-control" id="kubikasi" name="kubikasi" min="0" placeholder="0,000000">
+                                                            <span class="info-lain-unit">m³</span>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1106,7 +1103,7 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                                 <small>
                                     <strong>Petunjuk:</strong>
                                     <ul class="mb-0 pl-3">
-                                        <li>Gunakan tombol <strong>Template CSV</strong> atau hasil <strong>Export CSV</strong> sebagai acuan struktur kolom.</li>
+                                        <li>Unduh <strong>Template CSV</strong> ringkas atau <strong>Template Import Detail</strong> sebelum menyiapkan data yang akan diimpor.</li>
                                         <li>Pencocokan data dilakukan berdasarkan kolom wajib <code>kode_barang</code>.</li>
                                         <li>Pembaruan hanya berlaku untuk kolom yang diizinkan sesuai hak akses akun anda.</li>
                                     </ul>
@@ -1130,6 +1127,9 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                         <div class="modal-footer justify-content-between">
                             <a href="<?= base_url('master_barang/template-csv') ?>" class="btn btn-outline-warning btn-sm">
                                 <i class="fas fa-download mr-1"></i> Unduh Template CSV
+                            </a>
+                            <a href="<?= base_url('master_barang/template-detail-csv') ?>" class="btn btn-outline-info btn-sm">
+                                <i class="fas fa-download mr-1"></i> Template Import Detail
                             </a>
                             <div>
                                 <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Tutup</button>

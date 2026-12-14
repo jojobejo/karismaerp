@@ -337,8 +337,14 @@ class Accounting_source_service
                 'posted_at' => date('Y-m-d H:i:s')
             ];
             
-            $this->CI->db->insert('tbkeu_jurnal', $jurnal_prm_data);
-            $id_jurnal_prm = $this->CI->db->insert_id();
+            $id_jurnal_prm = $this->CI->M_Journal->insert_jurnal_periode($jurnal_prm_data);
+            if (!$id_jurnal_prm) {
+                return [
+                    'success' => false,
+                    'message' => 'Periode fiskal promosi tidak ditemukan atau sudah CLOSED.',
+                    'errors' => ['PERIOD_NOT_OPEN'],
+                ];
+            }
 
             $baris = 1;
             
@@ -447,7 +453,7 @@ class Accounting_source_service
 
         $totals = $this->CI->db->query(
             "SELECT COUNT(*) AS line_count,
-                    SUM(CASE WHEN COALESCE(NULLIF(TRIM(b.kelompok_dagang), ''), NULLIF(TRIM(b.kelompok_barang), ''), '') NOT IN ('2', '3') THEN 1 ELSE 0 END) AS unsupported_count,
+                    SUM(CASE WHEN COALESCE(b.kelompok_posting, '') NOT IN ('2', '3') THEN 1 ELSE 0 END) AS unsupported_count,
                     SUM(CASE
                         WHEN COALESCE(NULLIF(d.total_harga, 0), 0) <= 0
                          AND COALESCE(
@@ -457,13 +463,13 @@ class Accounting_source_service
                          ) IS NULL
                         THEN 1 ELSE 0
                     END) AS unresolved_count,
-                    COALESCE(SUM(CASE WHEN COALESCE(NULLIF(TRIM(b.kelompok_dagang), ''), NULLIF(TRIM(b.kelompok_barang), ''), '') = '2' THEN
+                    COALESCE(SUM(CASE WHEN b.kelompok_posting = '2' THEN
                         COALESCE(
                             NULLIF(d.total_harga, 0),
                             d.qty_diterima * COALESCE(NULLIF(d.harga_satuan, 0), NULLIF(pp.harga_satuan_kecil_exclude, 0), NULLIF(pp.harga_satuan_exclude, 0), 0)
                         )
                     ELSE 0 END), 0) AS amount_bkp,
-                    COALESCE(SUM(CASE WHEN COALESCE(NULLIF(TRIM(b.kelompok_dagang), ''), NULLIF(TRIM(b.kelompok_barang), ''), '') = '2' THEN
+                    COALESCE(SUM(CASE WHEN b.kelompok_posting = '2' THEN
                         CASE
                             WHEN LOWER(COALESCE(NULLIF(TRIM(pp.keterangan_harga_ppn), ''), 'exclude')) = 'include'
                              AND COALESCE(NULLIF(pp.harga_satuan_kecil, 0), NULLIF(pp.hrg_satuan, 0)) IS NOT NULL
@@ -474,7 +480,7 @@ class Accounting_source_service
                             ) * 1.11
                         END
                     ELSE 0 END), 0) AS gross_bkp,
-                    COALESCE(SUM(CASE WHEN COALESCE(NULLIF(TRIM(b.kelompok_dagang), ''), NULLIF(TRIM(b.kelompok_barang), ''), '') = '3' THEN
+                    COALESCE(SUM(CASE WHEN b.kelompok_posting = '3' THEN
                         COALESCE(
                             NULLIF(d.total_harga, 0),
                             d.qty_diterima * COALESCE(NULLIF(d.harga_satuan, 0), NULLIF(pp.harga_satuan_kecil_exclude, 0), NULLIF(pp.harga_satuan_exclude, 0), 0)
@@ -486,7 +492,28 @@ class Accounting_source_service
                ON pp.no_po = h.no_po
               AND pp.kd_po = h.kd_po
               AND pp.kd_barang = d.kd_barang
-             LEFT JOIN tbpo_barang b ON b.kode_barang = d.kd_barang
+             LEFT JOIN (
+                SELECT kode_barang,
+                    CASE
+                        WHEN COUNT(DISTINCT NULLIF(NULLIF(UPPER(TRIM(kelompok_dagang)), 'NULL'), '')) = 1
+                         AND MAX(NULLIF(NULLIF(UPPER(TRIM(kelompok_dagang)), 'NULL'), '')) IN ('2', '3')
+                        THEN MAX(NULLIF(NULLIF(UPPER(TRIM(kelompok_dagang)), 'NULL'), ''))
+                        WHEN COUNT(DISTINCT NULLIF(NULLIF(UPPER(TRIM(kelompok_dagang)), 'NULL'), '')) = 0
+                         AND COUNT(DISTINCT CASE
+                            WHEN NULLIF(NULLIF(UPPER(TRIM(kelompok_barang)), 'NULL'), '') IN ('2', '3')
+                            THEN NULLIF(NULLIF(UPPER(TRIM(kelompok_barang)), 'NULL'), '')
+                            ELSE NULL
+                         END) = 1
+                        THEN MAX(CASE
+                            WHEN NULLIF(NULLIF(UPPER(TRIM(kelompok_barang)), 'NULL'), '') IN ('2', '3')
+                            THEN NULLIF(NULLIF(UPPER(TRIM(kelompok_barang)), 'NULL'), '')
+                            ELSE NULL
+                        END)
+                        ELSE NULL
+                    END AS kelompok_posting
+                FROM tbpo_barang
+                GROUP BY kode_barang
+             ) b ON b.kode_barang = d.kd_barang
              WHERE h.id_lpb = ?",
             [$idLpb]
         )->row();

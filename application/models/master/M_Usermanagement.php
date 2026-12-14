@@ -36,7 +36,7 @@ class M_Usermanagement extends CI_Model
             'k.level AS akses_lv',
             'k.level',
         ];
-        foreach (['tim', 'wilayah', 'wilayah_id', 'faktur_prefix', 'jobdesk_id', 'akses_lv_id', 'status', 'status_karyawan', 'foto', 'last_login', 'email', 'no_telp'] as $field) {
+        foreach (['tim', 'wilayah', 'wilayah_id', 'faktur_prefix', 'jobdesk_id', 'akses_lv_id', 'status', 'status_karyawan', 'foto', 'last_login', 'email', 'no_telp', 'user_kpi', 'user_karismaerp'] as $field) {
             if ($this->has($field)) $select[] = 'k.' . $field;
         }
         $this->db->select(implode(',', $select));
@@ -203,6 +203,8 @@ class M_Usermanagement extends CI_Model
             'akses_lv_id' => $level,
             'status' => $statusInt,
             'status_karyawan' => $statusInt === 1 ? 'AKTIF' : 'NONAKTIF',
+            'user_kpi' => isset($input['user_kpi']) ? 1 : 0,
+            'user_karismaerp' => isset($input['user_karismaerp']) ? 1 : 0,
             'faktur_prefix' => trim((string)($input['faktur_prefix'] ?? '')) ?: null,
             'updated_at' => date('Y-m-d H:i:s'),
         ];

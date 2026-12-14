@@ -28,7 +28,7 @@ class Closing_service
             return [];
         }
         return $this->CI->db
-            ->select('c.*, p.kode_periode, p.nama_periode')
+            ->select('c.*, p.kode_periode, p.nama_periode, p.tanggal_mulai, p.tanggal_selesai')
             ->from('tbkeu_closing_period c')
             ->join('tbkeu_periode_fiskal p', 'p.id_periode = c.id_periode')
             ->order_by('c.id_closing', 'DESC')
@@ -59,8 +59,8 @@ class Closing_service
         if (!$period || $period->status !== 'OPEN') {
             return $this->fail('Hanya periode OPEN yang dapat diajukan untuk tutup buku.', ['PERIOD_NOT_OPEN']);
         }
-        if ($closingType === 'YEAR_END' && date('m', strtotime($period->tanggal_selesai)) !== '12') {
-            return $this->fail('Tutup buku tahunan hanya dapat dijalankan pada periode yang berakhir di bulan Desember.', ['NOT_YEAR_END_PERIOD']);
+        if ($closingType === 'YEAR_END' && $period->tanggal_selesai !== date('Y-12-31', strtotime($period->tanggal_selesai))) {
+            return $this->fail('Tutup buku tahunan hanya dapat dijalankan pada periode yang berakhir tanggal 31 Desember.', ['NOT_YEAR_END_PERIOD']);
         }
 
         $active = $this->CI->db->where('id_periode', (int)$idPeriode)
@@ -68,6 +68,9 @@ class Closing_service
             ->where_in('status', ['DRAFT','VALIDATING','READY_TO_APPROVE','APPROVED','EXECUTING'])
             ->get('tbkeu_closing_period')->row();
         if ($active) {
+            if (in_array($active->status, ['DRAFT', 'FAILED'], true)) {
+                return $this->run_validation((int)$active->id_closing, $userId);
+            }
             return $this->fail('Masih ada proses tutup buku aktif untuk periode ini.', ['ACTIVE_CLOSING_EXISTS']);
         }
 
@@ -121,9 +124,15 @@ class Closing_service
             'status' => $passed ? 'READY_TO_APPROVE' : 'DRAFT',
             'failure_message' => $passed ? null : 'Validasi pra-closing masih memiliki pemeriksaan blocking.',
         ]);
+        $failedRules = [];
+        foreach ($rules as $rule) {
+            if ($rule['status'] === 'FAILED' && $rule['severity'] === 'BLOCKING') {
+                $failedRules[] = $rule['message'] . ' (' . (int)$rule['anomaly_count'] . ')';
+            }
+        }
         return $passed
             ? $this->ok('Validasi selesai dan pengajuan siap disetujui.', ['id_closing' => (int)$idClosing, 'warning_count' => $warning])
-            : $this->fail('Tutup buku belum dapat dilanjutkan karena validasi blocking gagal.', ['CLOSING_VALIDATION_FAILED'], ['id_closing' => (int)$idClosing, 'blocking_count' => $blocking]);
+            : $this->fail('Tutup buku belum dapat dilanjutkan: ' . implode(' ', $failedRules), ['CLOSING_VALIDATION_FAILED'], ['id_closing' => (int)$idClosing, 'blocking_count' => $blocking, 'failed_rules' => $failedRules]);
     }
 
     public function approve_and_execute($idClosing, $userId, $allowSelfApproval = false)
@@ -167,16 +176,18 @@ class Closing_service
         return $this->ok('Permohonan buka buku dikirim dan menunggu approval Manager.', ['id_reopen' => (int)$this->CI->db->insert_id()]);
     }
 
-    public function approve_reopen($idReopen, $level, $note, $userId)
+    public function approve_reopen($idReopen, $level, $note, $userId, $allowSelfApproval = false)
     {
         $level = strtoupper(trim((string)$level));
-        if (!in_array($level, ['MANAGER','DIRECTOR'], true) || trim((string)$note) === '') {
+        $note = trim((string)$note);
+        if ($allowSelfApproval) $note = '[OVERRIDE ADMIN] ' . $note;
+        if (!in_array($level, ['MANAGER','DIRECTOR'], true) || $note === '') {
             return $this->fail('Level approval atau catatan tidak valid.', ['INVALID_REOPEN_APPROVAL']);
         }
         $this->CI->db->trans_begin();
         $request = $this->CI->db->query('SELECT * FROM tbkeu_reopen_request WHERE id_reopen = ? FOR UPDATE', [(int)$idReopen])->row();
         $expected = $level === 'MANAGER' ? 'PENDING_MANAGER' : 'PENDING_DIRECTOR';
-        if (!$request || $request->status !== $expected || (int)$request->requested_by === (int)$userId) {
+        if (!$request || $request->status !== $expected || (!$allowSelfApproval && (int)$request->requested_by === (int)$userId)) {
             $this->CI->db->trans_rollback();
             return $this->fail('Permohonan tidak berada pada tahap approval yang sesuai atau terjadi self-approval.', ['REOPEN_NOT_APPROVABLE']);
         }
@@ -191,7 +202,7 @@ class Closing_service
             $this->CI->db->trans_commit();
             return $this->ok('Approval Manager tersimpan. Permohonan menunggu Direktur.', ['id_reopen' => (int)$idReopen]);
         }
-        if ((int)$request->manager_approved_by === (int)$userId) {
+        if (!$allowSelfApproval && (int)$request->manager_approved_by === (int)$userId) {
             $this->CI->db->trans_rollback();
             return $this->fail('Approver Direktur harus berbeda dari approver Manager.', ['DUPLICATE_APPROVER']);
         }
@@ -268,23 +279,57 @@ class Closing_service
         $invalid = $this->CI->db->query("SELECT COUNT(*) total FROM (SELECT j.id_jurnal FROM tbkeu_jurnal j LEFT JOIN tbkeu_jurnal_detail d ON d.id_jurnal=j.id_jurnal WHERE j.id_periode=? AND j.status='POSTED' GROUP BY j.id_jurnal,j.total_debit,j.total_kredit HAVING j.total_debit<>j.total_kredit OR j.total_debit<=0 OR j.total_debit<>COALESCE(SUM(d.debit),0) OR j.total_kredit<>COALESCE(SUM(d.kredit),0)) x", [(int)$period->id_periode])->row();
         $exceptions = $this->CI->db->table_exists('tbkeu_posting_exception') ? (int)$this->CI->db->where('status', 'OPEN')->count_all_results('tbkeu_posting_exception') : 0;
         $unapplied = $this->CI->db->table_exists('tbkeu_pembayaran') ? (int)$this->CI->db->where('tanggal_pembayaran >=', $period->tanggal_mulai)->where('tanggal_pembayaran <=', $period->tanggal_selesai)->where('status', 'POSTED')->where('unapplied_amount >', 0)->count_all_results('tbkeu_pembayaran') : 0;
+        $startDate = new DateTimeImmutable($period->tanggal_mulai);
+        $endDate = new DateTimeImmutable($period->tanggal_selesai);
+        $fullCalendarRange = $startDate->format('d') === '01'
+            && $endDate->format('Y-m-d') === $endDate->format('Y-m-t');
         $rules = [
             $this->rule('PERIOD_CODE_DATE_MATCH','BLOCKING',$period->kode_periode === date('Y-m', strtotime($period->tanggal_mulai)),$period->kode_periode === date('Y-m', strtotime($period->tanggal_mulai)) ? 0 : 1,'Kode periode harus sama dengan tahun-bulan tanggal mulai.'),
-            $this->rule('FULL_CALENDAR_MONTH','BLOCKING',date('d', strtotime($period->tanggal_mulai)) === '01' && $period->tanggal_selesai === date('Y-m-t', strtotime($period->tanggal_mulai)),(date('d', strtotime($period->tanggal_mulai)) === '01' && $period->tanggal_selesai === date('Y-m-t', strtotime($period->tanggal_mulai))) ? 0 : 1,'Periode bulanan harus mencakup satu bulan kalender penuh.'),
+            $this->rule('FULL_CALENDAR_RANGE','BLOCKING',$fullCalendarRange,$fullCalendarRange ? 0 : 1,'Rentang tutup buku harus dimulai tanggal 1 dan berakhir pada hari terakhir bulan.'),
             $this->rule('NO_DRAFT_JOURNAL','BLOCKING',$draft === 0,$draft,'Tidak boleh ada jurnal DRAFT.'),
             $this->rule('BALANCED_POSTED_JOURNAL','BLOCKING',(int)$invalid->total === 0,(int)$invalid->total,'Semua jurnal POSTED harus balance dan sesuai detail.'),
             $this->rule('NO_OPEN_POSTING_EXCEPTION','BLOCKING',$exceptions === 0,$exceptions,'Posting exception OPEN harus diselesaikan.'),
             $this->rule('NO_UNAPPLIED_PAYMENT','BLOCKING',$unapplied === 0,$unapplied,'Pembayaran periode harus dialokasikan penuh.'),
         ];
         if ($closing->closing_type === 'YEAR_END') {
+            $isYearEnd = $period->tanggal_selesai === date('Y-12-31', strtotime($period->tanggal_selesai));
+            $coverage = $this->fiscal_year_coverage($period);
+            $rules[] = $this->rule('FULL_FISCAL_YEAR_COVERAGE','BLOCKING',$isYearEnd && $coverage['complete'],$coverage['gap_days'],'Periode CLOSED dan periode ini harus menutup seluruh rentang 1 Januari sampai 31 Desember tanpa celah.');
             $config = $this->CI->db->where('config_key','RETAINED_EARNINGS_ACCOUNT')->where('is_active',1)->get('tbkeu_closing_config')->row();
             $rules[] = $this->rule('RETAINED_EARNINGS_CONFIG','BLOCKING',!empty($config->id_akun),empty($config->id_akun) ? 1 : 0,'Akun laba ditahan wajib dikonfigurasi untuk closing tahunan.');
-            $yearStart = date('Y-01-01', strtotime($period->tanggal_selesai));
-            $monthCount = (int)$this->CI->db->where('tanggal_mulai >=', $yearStart)->where('tanggal_selesai <=', $period->tanggal_selesai)->count_all_results('tbkeu_periode_fiskal');
-            $notClosed = (int)$this->CI->db->where('tanggal_mulai >=', $yearStart)->where('tanggal_selesai <', $period->tanggal_mulai)->where('status !=', 'CLOSED')->count_all_results('tbkeu_periode_fiskal');
-            $rules[] = $this->rule('FISCAL_YEAR_PERIODS_CLOSED','BLOCKING',$monthCount === 12 && $notClosed === 0,$monthCount === 12 ? $notClosed : 12-$monthCount,'Dua belas periode bulanan harus tersedia dan seluruh periode sebelumnya harus CLOSED.');
         }
         return $rules;
+    }
+
+    private function fiscal_year_coverage($closingPeriod)
+    {
+        $yearStart = date('Y-01-01', strtotime($closingPeriod->tanggal_selesai));
+        $yearEnd = date('Y-12-31', strtotime($closingPeriod->tanggal_selesai));
+        $periods = $this->CI->db->where('tanggal_mulai <=', $yearEnd)
+            ->where('tanggal_selesai >=', $yearStart)
+            ->order_by('tanggal_mulai', 'ASC')->get('tbkeu_periode_fiskal')->result();
+        $cursor = new DateTimeImmutable($yearStart);
+        $end = new DateTimeImmutable($yearEnd);
+        foreach ($periods as $period) {
+            $periodStart = new DateTimeImmutable($period->tanggal_mulai);
+            $periodEnd = new DateTimeImmutable($period->tanggal_selesai);
+            if ($periodStart->format('d') !== '01' || $periodEnd->format('Y-m-d') !== $periodEnd->format('Y-m-t')) {
+                return ['complete' => false, 'gap_days' => 1];
+            }
+            if ($periodStart > $cursor) {
+                return ['complete' => false, 'gap_days' => (int)$cursor->diff($periodStart)->days];
+            }
+            if ($periodStart < $cursor) {
+                return ['complete' => false, 'gap_days' => 1];
+            }
+            $isCurrentOpen = (int)$period->id_periode === (int)$closingPeriod->id_periode && $period->status === 'OPEN';
+            if ($period->status !== 'CLOSED' && !$isCurrentOpen) {
+                return ['complete' => false, 'gap_days' => 1];
+            }
+            $cursor = $periodEnd->modify('+1 day');
+            if ($cursor > $end) break;
+        }
+        return ['complete' => $cursor > $end, 'gap_days' => $cursor > $end ? 0 : (int)$cursor->diff($end)->days + 1];
     }
 
     private function create_year_end_journal($closing, $period, $userId)
@@ -314,8 +359,9 @@ class Closing_service
 
     private function snapshot_accounts($closing, $period)
     {
+        $periodStart = $closing->closing_type === 'YEAR_END' ? date('Y-01-01', strtotime($period->tanggal_selesai)) : $period->tanggal_mulai;
         $sql = "INSERT INTO tbkeu_closing_balance_account (id_closing,id_akun,opening_balance,period_debit,period_credit,ending_balance,normal_balance) SELECT ?,a.id_akun,CASE WHEN a.saldo_normal='DEBIT' THEN COALESCE(SUM(CASE WHEN j.tanggal_transaksi<? THEN d.debit-d.kredit ELSE 0 END),0) ELSE COALESCE(SUM(CASE WHEN j.tanggal_transaksi<? THEN d.kredit-d.debit ELSE 0 END),0) END,COALESCE(SUM(CASE WHEN j.tanggal_transaksi BETWEEN ? AND ? THEN d.debit ELSE 0 END),0),COALESCE(SUM(CASE WHEN j.tanggal_transaksi BETWEEN ? AND ? THEN d.kredit ELSE 0 END),0),CASE WHEN a.saldo_normal='DEBIT' THEN COALESCE(SUM(CASE WHEN j.tanggal_transaksi<=? THEN d.debit-d.kredit ELSE 0 END),0) ELSE COALESCE(SUM(CASE WHEN j.tanggal_transaksi<=? THEN d.kredit-d.debit ELSE 0 END),0) END,a.saldo_normal FROM tbkeu_akun a LEFT JOIN tbkeu_jurnal_detail d ON d.id_akun=a.id_akun LEFT JOIN tbkeu_jurnal j ON j.id_jurnal=d.id_jurnal AND j.status='POSTED' WHERE a.tipe_akun='POSTING' GROUP BY a.id_akun,a.saldo_normal";
-        $this->CI->db->query($sql, [(int)$closing->id_closing,$period->tanggal_mulai,$period->tanggal_mulai,$period->tanggal_mulai,$period->tanggal_selesai,$period->tanggal_mulai,$period->tanggal_selesai,$period->tanggal_selesai,$period->tanggal_selesai]);
+        $this->CI->db->query($sql, [(int)$closing->id_closing,$periodStart,$periodStart,$periodStart,$period->tanggal_selesai,$periodStart,$period->tanggal_selesai,$period->tanggal_selesai,$period->tanggal_selesai]);
     }
 
     private function snapshot_checksum($idClosing)

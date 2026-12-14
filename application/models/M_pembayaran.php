@@ -628,7 +628,10 @@ class M_pembayaran extends CI_Model
             }
             $this->load->model('M_Journal');
             $this->M_Journal->post_jurnal_penjualan_konsinyasi($id_pembayaran, $data);
-            $this->M_Journal->post_jurnal_pembayaran($id_pembayaran, $data);
+            if (!$this->M_Journal->post_jurnal_pembayaran($id_pembayaran, $data)) {
+                $this->db->trans_rollback();
+                return false;
+            }
         }
 
         $this->db->trans_complete();
@@ -663,7 +666,10 @@ class M_pembayaran extends CI_Model
                 }
                 $this->load->model('M_Journal');
                 $this->M_Journal->post_jurnal_penjualan_konsinyasi($id_pembayaran, $payment);
-                $this->M_Journal->post_jurnal_pembayaran($id_pembayaran, $payment);
+                if (!$this->M_Journal->post_jurnal_pembayaran($id_pembayaran, $payment)) {
+                    $this->db->trans_rollback();
+                    return false;
+                }
             }
         }
         $this->db->trans_complete();
@@ -791,7 +797,10 @@ class M_pembayaran extends CI_Model
                 }
                 $this->load->model('M_Journal');
                 $this->M_Journal->post_jurnal_penjualan_konsinyasi($id_pembayaran, $payment);
-                $this->M_Journal->post_jurnal_pembayaran($id_pembayaran, $payment);
+                if (!$this->M_Journal->post_jurnal_pembayaran($id_pembayaran, $payment)) {
+                    $this->db->trans_rollback();
+                    return false;
+                }
             }
         }
         $this->db->trans_complete();
@@ -1090,7 +1099,10 @@ class M_pembayaran extends CI_Model
             } else {
                 $this->load->model('M_Journal');
                 $this->M_Journal->post_jurnal_penjualan_konsinyasi($id_pembayaran, $payment);
-                $this->M_Journal->post_jurnal_pembayaran($id_pembayaran, $payment);
+                if (!$this->M_Journal->post_jurnal_pembayaran($id_pembayaran, $payment)) {
+                    $this->db->trans_rollback();
+                    return false;
+                }
             }
 
             $this->db->where('source_module', 'SALES')
@@ -1268,7 +1280,10 @@ class M_pembayaran extends CI_Model
                 $this->db->where('id_jurnal', $old_journal['id_jurnal'])->delete('tbkeu_jurnal');
             }
             $this->M_Journal->post_jurnal_penjualan_konsinyasi($id_pembayaran, $data);
-            $this->M_Journal->post_jurnal_pembayaran($id_pembayaran, $data);
+            if (!$this->M_Journal->post_jurnal_pembayaran($id_pembayaran, $data)) {
+                $this->db->trans_rollback();
+                return false;
+            }
         }
 
         $this->db->trans_complete();

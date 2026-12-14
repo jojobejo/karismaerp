@@ -230,7 +230,7 @@
             if ($.fn.select2) {
                 $('#kd_suplier').prop('disabled', !canFullEdit).trigger('change.select2');
             }
-            $('#kotak, #pcs, #dus, #berat, #isi, #kemasan, #panjang, #lebar, #tinggi').prop('disabled', !canInfoLainEdit);
+            $('#kotak, #pcs, #dus, #kubikasi, #berat, #isi, #kemasan').prop('disabled', !canInfoLainEdit);
             $('.note-barang-check, .notepo-check').prop('disabled', !canPurchasingEdit);
             $('.kategori-logistik-check').prop('disabled', !canLogistikEdit);
         }
@@ -299,9 +299,7 @@
             $('#kotak').val(row.kotak || 0);
             $('#pcs').val(row.pcs || 0);
             $('#dus').val(row.dus || 0);
-            $('#panjang').val(row.panjang || '');
-            $('#lebar').val(row.lebar || '');
-            $('#tinggi').val(row.tinggi || '');
+            $('#kubikasi').val(row.kubikasi || 0);
             $('#berat').val(row.berat || 0);
             $('#isi').val(row.isi || 0);
             $('#kemasan').val(row.kemasan || 0);
@@ -533,9 +531,7 @@
                     kotak: $('#kotak').val(),
                     pcs: $('#pcs').val(),
                     dus: $('#dus').val(),
-                    panjang: $('#panjang').val(),
-                    lebar: $('#lebar').val(),
-                    tinggi: $('#tinggi').val(),
+                    kubikasi: $('#kubikasi').val(),
                     berat: $('#berat').val(),
                     isi: $('#isi').val(),
                     kemasan: $('#kemasan').val(),
@@ -636,16 +632,20 @@
             return qs ? ('?' + qs) : '';
         }
 
-        $('#btnExportExcelMasterBarang').on('click', function() {
+        $('#btnExportExcelMasterBarang').on('click', function(e) {
+            e.preventDefault();
             window.location.href = "<?= base_url('master_barang/export-excel') ?>" + buildExportQueryString();
         });
 
-        $('#btnExportCsvMasterBarang').on('click', function() {
-            window.location.href = "<?= base_url('master_barang/export-csv') ?>" + buildExportQueryString();
+        $('#btnExportExcelDetailMasterBarang').on('click', function(e) {
+            e.preventDefault();
+            const query = buildExportQueryString();
+            window.location.href = "<?= base_url('master_barang/export-excel') ?>" + query + (query ? '&' : '?') + 'detail=1';
         });
 
-        $('#btnTemplateCsvMasterBarang').on('click', function() {
-            window.location.href = "<?= base_url('master_barang/template-csv') ?>";
+        $('#btnExportCsvMasterBarang').on('click', function(e) {
+            e.preventDefault();
+            window.location.href = "<?= base_url('master_barang/export-csv') ?>" + buildExportQueryString();
         });
 
         $('#btnImportCsvMasterBarang').on('click', function() {

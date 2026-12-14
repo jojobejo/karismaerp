@@ -2713,6 +2713,18 @@ class C_ReturPenjualan extends CI_Controller
             return;
         }
 
+        $tipeRetur = strtolower(trim($retur['tipe_retur'] ?? 'biasa'));
+        $returTanpaJurnal = in_array($tipeRetur, ['replace', 'service', 'konsinyasi'], true)
+            || (!empty($retur['is_revisi']) && (int)$retur['is_revisi'] === 1);
+        if ($st === 'retur_menunggu_dirut' && !$returTanpaJurnal) {
+            $this->load->model('M_Journal');
+            if (!$this->M_Journal->periode_fiskal_terbuka($retur['tanggal_retur'] ?: date('Y-m-d'))) {
+                $this->session->set_flashdata('error', 'Persetujuan ditolak: tanggal retur berada di luar periode fiskal yang sedang OPEN.');
+                redirect('retur_penjualan/retur/detail/' . $id_retur);
+                return;
+            }
+        }
+
         $aksi    = $this->input->post('aksi');
         $catatan = $this->input->post('catatan');
 

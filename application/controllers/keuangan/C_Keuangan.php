@@ -141,9 +141,7 @@ class C_Keuangan extends CI_Controller
             'kotak'     => (int)$this->input->post('kotak', true),
             'pcs'       => (int)$this->input->post('pcs', true),
             'dus'      => (int)$this->input->post('dus', true),
-            'panjang'   => (int)$this->input->post('panjang', true),
-            'lebar'     => (int)$this->input->post('lebar', true),
-            'tinggi'    => (int)$this->input->post('tinggi', true),
+            'kubikasi'  => (float)$this->input->post('kubikasi', true),
             'berat'       => (float)$this->input->post('berat', true),
             'isi'         => (float)$this->input->post('isi', true),
             'kemasan'     => (float)$this->input->post('kemasan', true),
@@ -602,14 +600,25 @@ class C_Keuangan extends CI_Controller
             'kotak'        => 'kotak',
             'pcs'          => 'pcs',
             'dus'          => 'dus',
-            'panjang'      => 'panjang',
-            'lebar'        => 'lebar',
-            'tinggi'       => 'tinggi',
+            'kubikasi'     => 'kubikasi',
             'berat'             => 'berat',
             'isi'               => 'isi',
             'kemasan'           => 'kemasan',
             'kategori_logistik' => 'kategori_logistik',
         ];
+    }
+
+    private function master_barang_detail_import_columns()
+    {
+        $columns = [];
+        foreach ($this->M_Keuangan->master_barang_detail_fields() as $field) {
+            if ($field === 'id_barang') {
+                continue;
+            }
+            $header = $field === 'bhn_aktif' ? 'bahan_aktif' : $field;
+            $columns[$header] = $header;
+        }
+        return $columns;
     }
 
     /**
@@ -619,15 +628,20 @@ class C_Keuangan extends CI_Controller
     {
         $search = trim((string)$this->input->get('search', true));
         $kelompokDagang = trim((string)$this->input->get('kelompok_barang', true));
-        $rows = $this->M_Keuangan->master_barang_all($search, $kelompokDagang, 0, 0);
-        $columns = $this->master_barang_io_columns();
+        $isDetail = $this->input->get('detail', true) === '1';
+        $rows = $isDetail
+            ? $this->M_Keuangan->master_barang_detail_all($search, $kelompokDagang)
+            : $this->M_Keuangan->master_barang_all($search, $kelompokDagang, 0, 0);
+        $columns = $isDetail
+            ? array_combine($this->M_Keuangan->master_barang_detail_fields(), $this->M_Keuangan->master_barang_detail_fields())
+            : $this->master_barang_io_columns();
 
         if (file_exists(FCPATH . 'vendor/autoload.php')) {
             require_once FCPATH . 'vendor/autoload.php';
             if (class_exists('\PhpOffice\PhpSpreadsheet\Spreadsheet')) {
                 $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
                 $sheet = $spreadsheet->getActiveSheet();
-                $sheet->setTitle('Master Barang');
+                $sheet->setTitle($isDetail ? 'Master Barang Detail' : 'Master Barang');
 
                 $colIdx = 1;
                 foreach (array_values($columns) as $headerLabel) {
@@ -645,7 +659,9 @@ class C_Keuangan extends CI_Controller
                 foreach ($rows as $row) {
                     $colIdx = 1;
                     foreach (array_keys($columns) as $field) {
-                        $val = isset($row->$field) ? (string)$row->$field : '';
+                        $val = is_array($row)
+                            ? (string)($row[$field] ?? '')
+                            : (isset($row->$field) ? (string)$row->$field : '');
                         $cellCoord = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx) . $rowNum;
                         if (in_array($field, $textFields, true)) {
                             $sheet->setCellValueExplicit($cellCoord, $val, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
@@ -657,7 +673,7 @@ class C_Keuangan extends CI_Controller
                     $rowNum++;
                 }
 
-                $filename = 'Master_Barang_' . date('Ymd_His') . '.xlsx';
+                $filename = ($isDetail ? 'Master_Barang_Detail_' : 'Master_Barang_') . date('Ymd_His') . '.xlsx';
                 while (ob_get_level() > 0) {
                     ob_end_clean();
                 }
@@ -671,7 +687,7 @@ class C_Keuangan extends CI_Controller
         }
 
         // Fallback format .xls berbasis HTML Table agar tetap kompatibel di Excel tanpa vendor PhpSpreadsheet
-        $filename = 'Master_Barang_' . date('Ymd_His') . '.xls';
+        $filename = ($isDetail ? 'Master_Barang_Detail_' : 'Master_Barang_') . date('Ymd_His') . '.xls';
         while (ob_get_level() > 0) {
             ob_end_clean();
         }
@@ -700,7 +716,9 @@ class C_Keuangan extends CI_Controller
         foreach ($rows as $row) {
             echo '<tr>';
             foreach (array_keys($columns) as $field) {
-                $val = isset($row->$field) ? (string)$row->$field : '';
+                $val = is_array($row)
+                    ? (string)($row[$field] ?? '')
+                    : (isset($row->$field) ? (string)$row->$field : '');
                 $cls = in_array($field, $textFields, true) ? ' class="text-col"' : '';
                 echo '<td' . $cls . '>' . htmlspecialchars($val, ENT_QUOTES, 'UTF-8') . '</td>';
             }
@@ -789,9 +807,7 @@ class C_Keuangan extends CI_Controller
                     'kotak'             => '1',
                     'pcs'               => '10',
                     'dus'               => '1',
-                    'panjang'           => '30',
-                    'lebar'             => '20',
-                    'tinggi'            => '15',
+                    'kubikasi'          => '0.009000',
                     'berat'             => '10.00',
                     'isi'               => '10.00',
                     'kemasan'           => '1.00',
@@ -805,9 +821,7 @@ class C_Keuangan extends CI_Controller
                     'kotak'             => '0',
                     'pcs'               => '20',
                     'dus'               => '1',
-                    'panjang'           => '40',
-                    'lebar'             => '25',
-                    'tinggi'            => '20',
+                    'kubikasi'          => '0.020000',
                     'berat'             => '12.50',
                     'isi'               => '20.00',
                     'kemasan'           => '0.50',
@@ -823,6 +837,33 @@ class C_Keuangan extends CI_Controller
             }
         }
 
+        fclose($out);
+        exit;
+    }
+
+    public function master_barang_template_detail_csv()
+    {
+        $columns = $this->master_barang_detail_import_columns();
+        $sampleRows = $this->M_Keuangan->master_barang_detail_all('', '', 2);
+        $filename = 'Template_Import_Master_Barang_Detail.csv';
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+
+        $out = fopen('php://output', 'w');
+        fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
+        fputcsv($out, array_values($columns));
+        foreach ($sampleRows as $row) {
+            $line = [];
+            foreach (array_keys($columns) as $field) {
+                $dbField = $field === 'bahan_aktif' ? 'bhn_aktif' : $field;
+                $line[] = isset($row[$dbField]) ? (string)$row[$dbField] : '';
+            }
+            fputcsv($out, $line);
+        }
         fclose($out);
         exit;
     }
@@ -914,13 +955,14 @@ class C_Keuangan extends CI_Controller
             'nama_barang', 'kd_suplier', 'satuan', 'kelompok_dagang', 'kelompok_barang',
             'kategori_barang', 'bahan_aktif', 'merk_barang', 'produsen', 'spesifikasi_merk',
             'golongan', 'kelompok', 'komposisi', 'grup', 'produk_fokus', 'stock_minimum',
-            'kotak', 'pcs', 'dus', 'panjang', 'lebar', 'tinggi', 'berat', 'isi', 'kemasan',
+            'kotak', 'pcs', 'dus', 'kubikasi', 'berat', 'isi', 'kemasan',
             'is_active', 'is_lot', 'is_inventori', 'is_beli', 'is_jual',
             'hpp_average', 'hpp_fifo', 'hpp_lifo',
             'kode_akun_harga_pokok', 'kode_akun_penjualan', 'kode_akun_persediaan',
             'kode_akun_pengiriman_beli', 'kode_akun_pengiriman_jual', 'kode_akun_retur_penjualan',
+            'min_margin_percent',
         ];
-        $infoLainFields = ['kotak', 'pcs', 'dus', 'panjang', 'lebar', 'tinggi', 'berat', 'isi', 'kemasan'];
+        $infoLainFields = ['kotak', 'pcs', 'dus', 'kubikasi', 'berat', 'isi', 'kemasan'];
         $purchasingFields = ['note_barang', 'notepo'];
         $logistikFields = ['kategori_logistik'];
 
@@ -938,8 +980,8 @@ class C_Keuangan extends CI_Controller
         }
         $allowedFields = array_values(array_unique($allowedFields));
 
-        $intFields = ['stock_minimum', 'kotak', 'pcs', 'dus', 'panjang', 'lebar', 'tinggi'];
-        $floatFields = ['berat', 'isi', 'kemasan'];
+        $intFields = ['stock_minimum', 'kotak', 'pcs', 'dus'];
+        $floatFields = ['kubikasi', 'berat', 'isi', 'kemasan', 'min_margin_percent'];
         $tfFields = ['is_active', 'is_lot', 'is_inventori', 'is_beli', 'is_jual', 'hpp_average', 'hpp_fifo', 'hpp_lifo'];
         $akunFields = [
             'kode_akun_harga_pokok', 'kode_akun_penjualan', 'kode_akun_persediaan',
@@ -2316,7 +2358,8 @@ class C_Keuangan extends CI_Controller
         }
         $result = $this->closing_service->approve_reopen(
             (int)$this->input->post('id_reopen', true), $level,
-            trim((string)$this->input->post('note', true)), (int)$this->session->userdata('id')
+            trim((string)$this->input->post('note', true)), (int)$this->session->userdata('id'),
+            $this->is_closing_superuser()
         );
         return $this->accounting_ajax_response((bool)$result['success'], $result['message'], $result['data'], $result['errors'], $result['success'] ? 200 : 422);
     }

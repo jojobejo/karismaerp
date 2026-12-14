@@ -606,6 +606,18 @@
                     <div class="col-md-4 form-group"><label>Tim</label><input type="number" class="form-control" name="tim" id="tim" value="0"></div>
                     <div class="col-md-4 form-group"><label>Wilayah</label><input type="number" class="form-control" name="wilayah" id="wilayah" value="0"></div>
                     <div class="col-md-4 form-group"><label>Status</label><select class="form-control" name="status" id="status"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
+                    <div class="col-md-12 form-group">
+                        <label class="d-block">Akses Aplikasi</label>
+                        <div class="custom-control custom-checkbox custom-control-inline">
+                            <input type="checkbox" class="custom-control-input" name="user_kpi" id="user_kpi" value="1">
+                            <label class="custom-control-label" for="user_kpi">KPI</label>
+                        </div>
+                        <div class="custom-control custom-checkbox custom-control-inline">
+                            <input type="checkbox" class="custom-control-input" name="user_karismaerp" id="user_karismaerp" value="1" checked>
+                            <label class="custom-control-label" for="user_karismaerp">KarismaERP</label>
+                        </div>
+                        <small class="form-text text-muted">Centang aplikasi yang boleh diakses oleh user ini.</small>
+                    </div>
                     <div class="col-md-12 form-group mb-0"><label>Foto Profile</label><input type="file" class="form-control" name="foto" accept="image/*"></div>
                 </div>
                 <datalist id="listDepartemen"><?php foreach($departemen as $d): ?><option value="<?= html_escape($d['id']) ?>"></option><?php endforeach ?></datalist>
@@ -656,7 +668,7 @@ $(function(){
 
     $('#filter_departemen,#filter_jobdesk,#filter_akses,#filter_status').on('change',()=>table.ajax.reload());
     $('#btnResetFilter').on('click',function(){ $('.filter-grid select').val(''); table.ajax.reload(); });
-    $('#btnAdd').on('click',function(){ $('#formUser')[0].reset(); $('#id').val(''); $('.select2').val('').trigger('change'); $('#modalUser').modal('show'); });
+    $('#btnAdd').on('click',function(){ $('#formUser')[0].reset(); $('#id').val(''); $('#user_kpi').prop('checked', false); $('#user_karismaerp').prop('checked', true); $('.select2').val('').trigger('change'); $('#modalUser').modal('show'); });
     $('#jobdesk_id').on('change',()=>$('#jobdesk').val(selectedText('jobdesk_id')));
     $('#akses_lv_id').on('change',()=>$('#akses_lv').val($('#akses_lv_id').val() || selectedText('akses_lv_id')));
 
@@ -664,6 +676,8 @@ $(function(){
         $.getJSON('<?= base_url('master/user-management/detail/') ?>'+$(this).data('id'),function(res){
             if(!res.status){toastr.error(res.message);return;}
             $.each(res.data,function(k,v){$('#'+k).val(v);});
+            $('#user_kpi').prop('checked', parseInt(res.data.user_kpi, 10) === 1);
+            $('#user_karismaerp').prop('checked', parseInt(res.data.user_karismaerp, 10) === 1);
             const jdVal = res.data.jobdesk || res.data.jobdesk_id || '';
             if(jdVal && $('#jobdesk_id option[value="'+jdVal+'"]').length===0){ $('#jobdesk_id').append(new Option(jdVal, jdVal, true, true)); }
             $('#jobdesk_id').val(jdVal).trigger('change');

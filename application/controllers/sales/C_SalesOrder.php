@@ -7162,7 +7162,7 @@ class C_SalesOrder extends CI_Controller
                    lcs.note AS sales_confirm_note,
                    COUNT(DISTINCT a.kd_barang) AS total_barang,
                    ROUND(SUM(a.qty * m.berat)/1000000, 2) AS total_tonase_faktur,
-                   ROUND(SUM(a.qty * (COALESCE(m.panjang, 0) * COALESCE(m.lebar, 0) * COALESCE(m.tinggi, 0)) / 1000000), 2) AS total_kubikasi,
+                   ROUND(SUM(a.qty * COALESCE(m.kubikasi, 0)), 2) AS total_kubikasi,
                    COUNT(DISTINCT a.kd_customer) AS totalfaktur
             FROM tb_detail_do a
             JOIN tb_do b ON b.kd_do = a.kd_do
@@ -8227,6 +8227,11 @@ class C_SalesOrder extends CI_Controller
 
                 // Buat Jurnal Pembayaran Acak (Q) dan Jurnal Kas Masuk (A)
                 $jurnalRes = $this->M_Journal->post_jurnal_pelunasan_faktur_z_pecah($faktur, $paymentData);
+                if (empty($jurnalRes['id_jurnal_q']) || empty($jurnalRes['id_jurnal_a'])) {
+                    $this->db->trans_rollback();
+                    $failedList[] = $noFaktur;
+                    continue;
+                }
 
                 $updateData = [
                     'status_bayar'      => 'lunas',
@@ -8489,7 +8494,11 @@ class C_SalesOrder extends CI_Controller
             $this->load->model('M_Journal');
             // Jika belum punya id_jurnal_penjualan, generate otomatis
             if (empty($faktur['id_jurnal_penjualan'])) {
-                $this->M_Journal->post_jurnal_penjualan_faktur_h((int)$id_pecah);
+                $journalResult = $this->M_Journal->post_jurnal_penjualan_faktur_h((int)$id_pecah);
+                if (empty($journalResult['id_jurnal_penjualan'])) {
+                    echo json_encode(['status' => 'error', 'message' => 'Jurnal faktur tidak dibuat karena periode fiskal tidak OPEN.']);
+                    return;
+                }
                 if (!empty($faktur['parent_no_faktur'])) {
                     $this->M_Journal->void_jurnal_faktur_z_induk($faktur['parent_no_faktur']);
                 }
@@ -8544,7 +8553,8 @@ class C_SalesOrder extends CI_Controller
         $count = 0;
         $parentsVoided = [];
         foreach ($fakturs as $fh) {
-            $this->M_Journal->post_jurnal_penjualan_faktur_h((int)$fh['id_pecah']);
+            $journalResult = $this->M_Journal->post_jurnal_penjualan_faktur_h((int)$fh['id_pecah']);
+            if (empty($journalResult['id_jurnal_penjualan'])) continue;
             $count++;
             if (!empty($fh['parent_no_faktur']) && !isset($parentsVoided[$fh['parent_no_faktur']])) {
                 $this->M_Journal->void_jurnal_faktur_z_induk($fh['parent_no_faktur']);

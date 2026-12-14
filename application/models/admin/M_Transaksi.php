@@ -1269,7 +1269,7 @@ class M_Transaksi extends CI_Model
                     if (!$pf) throw new Exception('Pembayaran customer tidak ditemukan.');
 
                     $this->_delete_old_journals('KEUANGAN', 'PEMBAYARAN_FAKTUR', (string)$pf['id_pembayaran']);
-                    $this->M_Journal->post_jurnal_pembayaran((int)$pf['id_pembayaran'], $pf);
+                    if (!$this->M_Journal->post_jurnal_pembayaran((int)$pf['id_pembayaran'], $pf)) throw new Exception('Pembayaran customer gagal diposting: periode fiskal tidak OPEN.');
                     break;
 
                 case 'pembayaran_supplier':
@@ -1289,7 +1289,7 @@ class M_Transaksi extends CI_Model
                     $this->_delete_old_journals('SALES', 'RETUR_PENJUALAN', (string)$rp['id_retur'], '', $rp['no_retur']);
                     $tipe_retur = strtolower(trim($rp['tipe_retur'] ?? 'biasa'));
                     if (!in_array($tipe_retur, ['replace', 'service', 'konsinyasi'], true)) {
-                        $this->M_Journal->post_jurnal_retur_penjualan((int)$rp['id_retur']);
+                        if (!$this->M_Journal->post_jurnal_retur_penjualan((int)$rp['id_retur'])) throw new Exception('Retur penjualan gagal diposting: periode fiskal tidak OPEN.');
                     }
                     break;
 
@@ -1361,6 +1361,13 @@ class M_Transaksi extends CI_Model
                         ->get('tbso_faktur_penjualan')
                         ->row_array();
                     if (!$faktur) throw new Exception('Faktur penjualan tidak ditemukan.');
+
+                    if ($this->db->table_exists('tb_lpb_revision_request_detail')) {
+                        $this->load->model('M_LpbRevisionRequest');
+                        if (!$this->M_LpbRevisionRequest->revision_invoice_period_is_open($faktur['no_faktur'])) {
+                            throw new Exception('Periode fiskal tanggal LPB terkait belum OPEN. Reopen periode LPB sebelum unpost faktur revisi.');
+                        }
+                    }
 
                     // Hapus jurnal terkait
                     $this->_delete_old_journals('SALES', 'FAKTUR_PENJUALAN', $faktur['no_faktur'], 'SALES_INVOICE-FAKTUR-' . $faktur['no_faktur']);
@@ -1876,7 +1883,7 @@ class M_Transaksi extends CI_Model
         // Sinkronisasi Jurnal
         $this->_delete_old_journals('KEUANGAN', 'PEMBAYARAN_FAKTUR', (string)$idPembayaran);
         $newPf = array_merge($pf, $updateData);
-        $this->M_Journal->post_jurnal_pembayaran($idPembayaran, $newPf);
+        if (!$this->M_Journal->post_jurnal_pembayaran($idPembayaran, $newPf)) throw new Exception('Pembayaran customer tidak dapat disimpan karena periode fiskal tidak OPEN.');
 
         return ['success' => true, 'message' => 'Pembayaran customer dan jurnal berhasil diperbarui.'];
     }
@@ -1941,7 +1948,7 @@ class M_Transaksi extends CI_Model
         $this->_delete_old_journals('SALES', 'RETUR_PENJUALAN', (string)$idRetur, '', $rp['no_retur']);
         $tipe_retur = strtolower(trim($rp['tipe_retur'] ?? 'biasa'));
         if (!in_array($tipe_retur, ['replace', 'service', 'konsinyasi'], true)) {
-            $this->M_Journal->post_jurnal_retur_penjualan($idRetur);
+            if (!$this->M_Journal->post_jurnal_retur_penjualan($idRetur)) throw new Exception('Retur penjualan tidak dapat disimpan karena periode fiskal tidak OPEN.');
         }
 
         return ['success' => true, 'message' => 'Retur penjualan dan jurnal berhasil diperbarui.'];
@@ -2011,7 +2018,7 @@ class M_Transaksi extends CI_Model
 
         $nomorJurnal = $this->M_Journal->generate_no_jurnal('Kas', 'KK');
 
-        $this->db->insert('tbkeu_jurnal', [
+        $idJurnal = $this->M_Journal->insert_jurnal_periode([
             'nomor_jurnal' => $nomorJurnal,
             'tanggal_transaksi' => $ps['tanggal_pembayaran'] ?: date('Y-m-d'),
             'keterangan' => 'Pembayaran Hutang Supplier: ' . ($ps['keterangan'] ?? ''),
@@ -2027,7 +2034,7 @@ class M_Transaksi extends CI_Model
             'posted_by' => $userId,
             'posted_at' => date('Y-m-d H:i:s'),
         ]);
-        $idJurnal = $this->db->insert_id();
+        if (!$idJurnal) throw new Exception('Pembayaran supplier tidak dapat diposting karena periode fiskal tidak OPEN.');
 
         // Line 1 Debit Hutang Usaha
         $this->db->insert('tbkeu_jurnal_detail', [
