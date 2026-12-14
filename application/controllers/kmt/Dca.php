@@ -165,6 +165,7 @@ class Dca extends CI_Controller {
         $jml_peserta_arr  = $this->input->post('jml_peserta')   ?? [];
         $qty_bisi_arr     = $this->input->post('qty_bisi')      ?? [];
         $qty_q235_arr     = $this->input->post('qty_q235')      ?? [];
+        $qty_cp_arr       = $this->input->post('qty_cp')        ?? [];
  
         $total_real = 0;
         foreach ($real_arr as $real) {
@@ -204,6 +205,7 @@ class Dca extends CI_Controller {
                     'jml_peserta'   => (int)($jml_peserta_arr[$i] ?? 0),
                     'qty_bisi'      => (float)str_replace('.', '', $qty_bisi_arr[$i]  ?? 0),
                     'qty_q235'      => (float)str_replace('.', '', $qty_q235_arr[$i]  ?? 0),
+                    'qty_cp'        => (float)str_replace('.', '', $qty_cp_arr[$i]    ?? 0),
                     'real_biaya'    => $real,
                     'total_biaya'   => $real,
                     'keterangan'    => $ket_arr[$i] ?? '',
@@ -280,6 +282,7 @@ class Dca extends CI_Controller {
         $jml_peserta_arr  = $this->input->post('jml_peserta')   ?? [];
         $qty_bisi_arr     = $this->input->post('qty_bisi')      ?? [];
         $qty_q235_arr     = $this->input->post('qty_q235')      ?? [];
+        $qty_cp_arr       = $this->input->post('qty_cp')        ?? [];
  
         $total_real = 0;
         foreach ($real_arr as $real) {
@@ -327,6 +330,7 @@ class Dca extends CI_Controller {
                     'jml_peserta'   => (int)($jml_peserta_arr[$i] ?? 0),
                     'qty_bisi'      => (float)str_replace('.', '', $qty_bisi_arr[$i]  ?? 0),
                     'qty_q235'      => (float)str_replace('.', '', $qty_q235_arr[$i]  ?? 0),
+                    'qty_cp'        => (float)str_replace('.', '', $qty_cp_arr[$i]    ?? 0),
                     'real_biaya'    => $real,
                     'total_biaya'   => $real,
                     'keterangan'    => $ket_arr[$i] ?? '',
@@ -749,7 +753,7 @@ class Dca extends CI_Controller {
                 if ($activity_code) $grouped[$abm_key]['activity_codes'][$activity_code] = true;
                 if (!isset($grouped[$abm_key]['kegiatan'][$kg_key])) {
                     $grouped[$abm_key]['kegiatan'][$kg_key] = [
-                        'rows' => [], 'total_bisi' => 0, 'total_q235' => 0,
+                        'rows' => [], 'total_bisi' => 0, 'total_q235' => 0, 'total_cp' => 0,
                         'total_peserta' => 0, 'total_biaya' => 0,
                     ];
                 }
@@ -759,18 +763,20 @@ class Dca extends CI_Controller {
                 $mdo_row_key = mb_strtoupper(preg_replace('/\s+/', ' ', trim($mdo_key)));
                 if (!isset($grouped[$abm_key]['kegiatan'][$kg_key]['rows'][$mdo_row_key])) {
                     $grouped[$abm_key]['kegiatan'][$kg_key]['rows'][$mdo_row_key] = [
-                        'nama_mdo' => $mdo_key, 'qty_bisi' => 0, 'qty_q235' => 0,
+                        'nama_mdo' => $mdo_key, 'qty_bisi' => 0, 'qty_q235' => 0, 'qty_cp' => 0,
                         'jml_peserta' => 0, 'real_biaya' => 0,
                     ];
                 }
                 $mdo_row = &$grouped[$abm_key]['kegiatan'][$kg_key]['rows'][$mdo_row_key];
                 $mdo_row['qty_bisi']    += (float)$det['qty_bisi'];
                 $mdo_row['qty_q235']    += (float)$det['qty_q235'];
+                $mdo_row['qty_cp']      += (float)$det['qty_cp'];
                 $mdo_row['jml_peserta'] += (int)$det['jml_peserta'];
                 $mdo_row['real_biaya']  += (float)$det['real_biaya'];
                 unset($mdo_row);
                 $grouped[$abm_key]['kegiatan'][$kg_key]['total_bisi']     += (float)$det['qty_bisi'];
                 $grouped[$abm_key]['kegiatan'][$kg_key]['total_q235']    += (float)$det['qty_q235'];
+                $grouped[$abm_key]['kegiatan'][$kg_key]['total_cp']      += (float)$det['qty_cp'];
                 $grouped[$abm_key]['kegiatan'][$kg_key]['total_peserta'] += (int)$det['jml_peserta'];
                 $grouped[$abm_key]['kegiatan'][$kg_key]['total_biaya']   += (float)$det['real_biaya'];
             }
@@ -848,7 +854,7 @@ class Dca extends CI_Controller {
                 if ($activity_code) $grouped[$abm_key]['activity_codes'][$activity_code] = true;
                 if (!isset($grouped[$abm_key]['kegiatan'][$kg_key])) {
                     $grouped[$abm_key]['kegiatan'][$kg_key] = [
-                        'rows' => [], 'total_bisi' => 0, 'total_q235' => 0,
+                        'rows' => [], 'total_bisi' => 0, 'total_q235' => 0, 'total_cp' => 0,
                         'total_peserta' => 0, 'total_biaya' => 0,
                     ];
                 }
@@ -858,18 +864,20 @@ class Dca extends CI_Controller {
                 $mdo_row_key = mb_strtoupper(preg_replace('/\s+/', ' ', trim($mdo_key)));
                 if (!isset($grouped[$abm_key]['kegiatan'][$kg_key]['rows'][$mdo_row_key])) {
                     $grouped[$abm_key]['kegiatan'][$kg_key]['rows'][$mdo_row_key] = [
-                        'nama_mdo' => $mdo_key, 'qty_bisi' => 0, 'qty_q235' => 0,
+                        'nama_mdo' => $mdo_key, 'qty_bisi' => 0, 'qty_q235' => 0, 'qty_cp' => 0,
                         'jml_peserta' => 0, 'real_biaya' => 0,
                     ];
                 }
                 $mdo_row = &$grouped[$abm_key]['kegiatan'][$kg_key]['rows'][$mdo_row_key];
                 $mdo_row['qty_bisi']    += (float)$det['qty_bisi'];
                 $mdo_row['qty_q235']    += (float)$det['qty_q235'];
+                $mdo_row['qty_cp']      += (float)$det['qty_cp'];
                 $mdo_row['jml_peserta'] += (int)$det['jml_peserta'];
                 $mdo_row['real_biaya']  += (float)$det['real_biaya'];
                 unset($mdo_row);
                 $grouped[$abm_key]['kegiatan'][$kg_key]['total_bisi']     += (float)$det['qty_bisi'];
                 $grouped[$abm_key]['kegiatan'][$kg_key]['total_q235']    += (float)$det['qty_q235'];
+                $grouped[$abm_key]['kegiatan'][$kg_key]['total_cp']      += (float)$det['qty_cp'];
                 $grouped[$abm_key]['kegiatan'][$kg_key]['total_peserta'] += (int)$det['jml_peserta'];
                 $grouped[$abm_key]['kegiatan'][$kg_key]['total_biaya']   += (float)$det['real_biaya'];
             }
@@ -1010,7 +1018,7 @@ class Dca extends CI_Controller {
                     $sheet->setCellValue("A{$row}", $detail['nama_mdo']);
                     if ($detail['qty_bisi'])     $sheet->setCellValue("C{$row}", $detail['qty_bisi']);
                     if ($detail['qty_q235'])     $sheet->setCellValue("D{$row}", $detail['qty_q235']);
-                    // E (DS CP Produk) kosong karena modul DCA belum mempunyai field sumber CP Produk.
+                    if ($detail['qty_cp'])       $sheet->setCellValue("E{$row}", $detail['qty_cp']);
                     if ($detail['jml_peserta'])  $sheet->setCellValue("F{$row}", $detail['jml_peserta']);
                     if ($detail['real_biaya'])   $sheet->setCellValue("G{$row}", $detail['real_biaya']);
                     $sheet->getStyle("A{$row}:G{$row}")->applyFromArray($base_style);
@@ -1022,6 +1030,7 @@ class Dca extends CI_Controller {
                 $sheet->setCellValue("A{$row}", $nama_kegiatan.' Total');
                 if ($kegiatan['total_bisi'])     $sheet->setCellValue("C{$row}", $kegiatan['total_bisi']);
                 if ($kegiatan['total_q235'])     $sheet->setCellValue("D{$row}", $kegiatan['total_q235']);
+                if ($kegiatan['total_cp'])       $sheet->setCellValue("E{$row}", $kegiatan['total_cp']);
                 if ($kegiatan['total_peserta'])  $sheet->setCellValue("F{$row}", $kegiatan['total_peserta']);
                 if ($kegiatan['total_biaya'])    $sheet->setCellValue("G{$row}", $kegiatan['total_biaya']);
                 $sheet->getStyle("A{$row}:G{$row}")->applyFromArray($bold_style);
@@ -1030,10 +1039,11 @@ class Dca extends CI_Controller {
                 $sheet->getRowDimension($row++)->setRowHeight(19.5);
             }
 
-            $total_bisi = $total_q235 = $total_peserta = 0;
+            $total_bisi = $total_q235 = $total_cp = $total_peserta = 0;
             foreach ($data_abm['kegiatan'] as $kegiatan) {
                 $total_bisi     += $kegiatan['total_bisi'];
                 $total_q235     += $kegiatan['total_q235'];
+                $total_cp       += $kegiatan['total_cp'];
                 $total_peserta  += $kegiatan['total_peserta'];
             }
             $grand_total_biaya = min($total_biaya, $data_abm['um']);
@@ -1047,6 +1057,7 @@ class Dca extends CI_Controller {
                 if ($total_row[1] !== null) $sheet->setCellValue("B{$row}", $total_row[1]);
                 if ($total_bisi)    $sheet->setCellValue("C{$row}", $total_bisi);
                 if ($total_q235)    $sheet->setCellValue("D{$row}", $total_q235);
+                if ($total_cp)      $sheet->setCellValue("E{$row}", $total_cp);
                 if ($total_peserta) $sheet->setCellValue("F{$row}", $total_peserta);
                 if ($total_row[2])  $sheet->setCellValue("G{$row}", $total_row[2]);
                 $sheet->getStyle("A{$row}:G{$row}")->applyFromArray($bold_style);
@@ -1142,17 +1153,18 @@ class Dca extends CI_Controller {
                 $kg_key = $det['nama_kegiatan'];
                 if (!isset($grouped[$abm_key]['mdo'][$mdo_key]['kegiatan'][$kg_key])) {
                     $grouped[$abm_key]['mdo'][$mdo_key]['kegiatan'][$kg_key] = [
-                        'rows' => [], 'total_bisi' => 0, 'total_q235' => 0,
+                        'rows' => [], 'total_bisi' => 0, 'total_q235' => 0, 'total_cp' => 0,
                         'total_peserta' => 0, 'total_biaya' => 0,
                     ];
                 }
                 $grouped[$abm_key]['mdo'][$mdo_key]['kegiatan'][$kg_key]['rows'][] = [
-                    'nama_mdo' => $mdo_key, 'qty_bisi' => $det['qty_bisi'],
+                    'nama_mdo' => $mdo_key, 'qty_bisi' => $det['qty_bisi'], 'qty_cp' => $det['qty_cp'],
                     'qty_q235' => $det['qty_q235'], 'jml_peserta' => $det['jml_peserta'],
                     'real_biaya' => $det['real_biaya'],
                 ];
                 $grouped[$abm_key]['mdo'][$mdo_key]['kegiatan'][$kg_key]['total_bisi']    += $det['qty_bisi'];
                 $grouped[$abm_key]['mdo'][$mdo_key]['kegiatan'][$kg_key]['total_q235']   += $det['qty_q235'];
+                $grouped[$abm_key]['mdo'][$mdo_key]['kegiatan'][$kg_key]['total_cp']     += $det['qty_cp'];
                 $grouped[$abm_key]['mdo'][$mdo_key]['kegiatan'][$kg_key]['total_peserta'] += $det['jml_peserta'];
                 $grouped[$abm_key]['mdo'][$mdo_key]['kegiatan'][$kg_key]['total_biaya']   += $det['real_biaya'];
             }

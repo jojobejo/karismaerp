@@ -537,7 +537,7 @@ class M_Kmt extends CI_Model {
         $ids = array_column($headers, 'id');
         $this->db->select('
             dd.id_dca, dd.nama_kegiatan, dd.tgl_kegiatan, dd.tgl_kasbon,
-            dd.jml_peserta, dd.qty_bisi, dd.qty_q235,
+            dd.jml_peserta, dd.qty_bisi, dd.qty_q235, dd.qty_cp,
             dd.real_biaya, dd.total_biaya, dd.keterangan
         ');
         $this->db->from('tbkmt_dca_detail dd');
@@ -634,7 +634,7 @@ class M_Kmt extends CI_Model {
         $ids = array_column($headers, 'id');
         $this->db->select('
             dd.id, dd.id_dca, dd.nama_kegiatan, dd.tgl_kegiatan, dd.tgl_kasbon,
-            dd.jml_peserta, dd.qty_bisi, dd.qty_q235,
+            dd.jml_peserta, dd.qty_bisi, dd.qty_q235, dd.qty_cp,
             dd.real_biaya, dd.total_biaya, dd.keterangan
         ');
         $this->db->from('tbkmt_dca_detail dd');
@@ -911,7 +911,7 @@ class M_Kmt extends CI_Model {
     // ================================================================
     public function get_dca_detail($id_dca) {
     // Tambah kolom baru di select
-    return $this->db->select('*, tgl_kegiatan, tgl_kasbon, jml_peserta, qty_bisi, qty_q235')
+    return $this->db->select('*, tgl_kegiatan, tgl_kasbon, jml_peserta, qty_bisi, qty_q235, qty_cp')
                     ->get_where('tbkmt_dca_detail', ['id_dca' => $id_dca])
                     ->result_array();
     }

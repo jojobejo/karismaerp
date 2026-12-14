@@ -371,6 +371,7 @@
                                             <th width="70"  class="text-center">Peserta</th>
                                             <th width="110" class="text-center">Qty Bisi</th>
                                             <th width="110" class="text-center">Qty Q235</th>
+                                            <th width="110" class="text-center">Qty CP Produk</th>
                                             <th width="140">Real Biaya</th>
                                             <th width="160">Keterangan</th>
                                             <?php if (!$form_readonly): ?>
@@ -473,6 +474,17 @@
 
                                             <!-- Real Biaya -->
                                             <td>
+                                                <input type="text" name="qty_cp[]"
+                                                       class="form-control form-control-sm angka-detail text-right"
+                                                       value="<?= ($det['qty_cp'] ?? 0) > 0
+                                                           ? number_format($det['qty_cp'], 0, ',', '.')
+                                                           : '' ?>"
+                                                       placeholder="0"
+                                                       <?= $form_readonly ? 'readonly' : '' ?>>
+                                            </td>
+
+                                            <!-- Real Biaya -->
+                                            <td>
                                                 <input type="text" name="real_detail[]"
                                                        class="form-control form-control-sm
                                                               angka-detail inp-real text-right"
@@ -536,6 +548,10 @@
                                                 <td>Total Qty Q235</td>
                                                 <td class="text-right font-weight-bold"
                                                     id="sumQtyQ235">0</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Total Qty CP Produk</td>
+                                                <td class="text-right font-weight-bold" id="sumQtyCp">0</td>
                                             </tr>
                                             <tr>
                                                 <td>Total Real Biaya</td>
@@ -623,6 +639,10 @@
                class="form-control form-control-sm angka-detail text-right" placeholder="0">
     </td>
     <td>
+        <input type="text" name="qty_cp[]"
+               class="form-control form-control-sm angka-detail text-right" placeholder="0">
+    </td>
+    <td>
         <input type="text" name="real_detail[]"
                class="form-control form-control-sm angka-detail inp-real text-right" placeholder="0">
     </td>
@@ -662,12 +682,13 @@ $(function () {
 
     // Hitung ringkasan (selalu dijalankan, termasuk mode readonly)
     function hitungSemua() {
-        var sumReal = 0, sumQtyBisi = 0, sumQtyQ235 = 0;
+        var sumReal = 0, sumQtyBisi = 0, sumQtyQ235 = 0, sumQtyCp = 0;
         $('#bodyDetail .baris-detail').each(function () {
             var $row = $(this);
             sumReal    += parseAngka($row.find('.inp-real').val());
             sumQtyBisi += parseAngka($row.find('[name="qty_bisi[]"]').val());
             sumQtyQ235 += parseAngka($row.find('[name="qty_q235[]"]').val());
+            sumQtyCp += parseAngka($row.find('[name="qty_cp[]"]').val());
         });
         var um     = parseAngka($('#umHeader').val());
         var refund = Math.max(0, um - sumReal);
@@ -676,6 +697,7 @@ $(function () {
         $('#refundHeaderVal').val(refund);
         $('#sumQtyBisi').text(sumQtyBisi.toLocaleString('id-ID'));
         $('#sumQtyQ235').text(sumQtyQ235.toLocaleString('id-ID'));
+        $('#sumQtyCp').text(sumQtyCp.toLocaleString('id-ID'));
         $('#sumReal').text(formatRp(sumReal));
         $('#sumRefund').text(formatRp(refund));
         $('#sumTotal').text(formatRp(sumReal));
