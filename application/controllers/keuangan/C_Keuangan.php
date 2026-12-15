@@ -873,6 +873,10 @@ class C_Keuangan extends CI_Controller
      */
     public function master_barang_import_csv()
     {
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(0);
+        }
+
         if (!$this->can_edit_info_lain_master_barang() && !$this->can_edit_logistik_master_barang()) {
             return $this->response_json([
                 'status'  => false,
@@ -932,7 +936,8 @@ class C_Keuangan extends CI_Controller
             if ($idx === 0) {
                 $clean = preg_replace('/^\xEF\xBB\xBF/', '', $clean);
             }
-            $headers[$idx] = strtolower(trim($clean));
+            $header = strtolower(trim($clean));
+            $headers[$idx] = $header === 'kd_supplier' ? 'kd_suplier' : $header;
         }
 
         $kodeIdx = array_search('kode_barang', $headers, true);
@@ -948,6 +953,17 @@ class C_Keuangan extends CI_Controller
         $canInfoLainEdit = $this->can_edit_info_lain_master_barang();
         $canPurchasingEdit = $this->can_edit_purchasing_master_barang();
         $canLogistikEdit = $this->can_edit_logistik_master_barang();
+        $importMode = strtolower(trim((string)$this->input->post('mode', true)));
+        if (!in_array($importMode, ['update', 'create'], true)) {
+            $importMode = 'update';
+        }
+        if ($importMode === 'create' && !$canFullEdit) {
+            fclose($handle);
+            return $this->response_json([
+                'status' => false,
+                'message' => 'Akses anda tidak diizinkan menambah master barang melalui import.',
+            ], 403);
+        }
         $ignoreEmpty = $this->input->post('ignore_empty', true) !== '0';
 
         // Daftar kolom yang diizinkan sesuai hak akses user
@@ -993,6 +1009,7 @@ class C_Keuangan extends CI_Controller
 
         $totalRows = 0;
         $updated = 0;
+        $inserted = 0;
         $skipped = 0;
         $failed = 0;
         $errors = [];
@@ -1022,13 +1039,18 @@ class C_Keuangan extends CI_Controller
             }
 
             $beforeData = $this->M_Keuangan->master_barang_raw_by_kode($kodeBarang);
-            if (!$beforeData) {
+            if ($importMode === 'update' && !$beforeData) {
                 $failed++;
                 if (count($errors) < 50) {
                     $errors[] = "Baris {$lineNumber}: kode_barang '{$kodeBarang}' tidak ditemukan di database.";
                 }
                 continue;
             }
+            if ($importMode === 'create' && $beforeData) {
+                $skipped++;
+                continue;
+            }
+            $beforeData = $beforeData ?: [];
 
             $updateData = [];
             $rowError = null;
@@ -1049,11 +1071,12 @@ class C_Keuangan extends CI_Controller
                 $dbCol = ($colKey === 'bahan_aktif') ? 'bhn_aktif' : $colKey;
 
                 if (in_array($colKey, $intFields, true)) {
-                    if ($rawVal !== '' && !is_numeric($rawVal)) {
+                    $normalizedInt = str_replace(',', '.', $rawVal);
+                    if ($normalizedInt !== '' && !is_numeric($normalizedInt)) {
                         $rowError = "kolom {$colKey} harus berupa angka";
                         break;
                     }
-                    $updateData[$dbCol] = ($rawVal === '') ? 0 : (int)$rawVal;
+                    $updateData[$dbCol] = ($normalizedInt === '') ? 0 : (int)round((float)$normalizedInt, 0, PHP_ROUND_HALF_UP);
                 } elseif (in_array($colKey, $floatFields, true)) {
                     $normalizedNum = str_replace(',', '.', $rawVal);
                     if ($normalizedNum !== '' && !is_numeric($normalizedNum)) {
@@ -1063,6 +1086,9 @@ class C_Keuangan extends CI_Controller
                     $updateData[$dbCol] = ($normalizedNum === '') ? 0.0 : (float)$normalizedNum;
                 } elseif (in_array($colKey, $tfFields, true)) {
                     $upperVal = strtoupper($rawVal);
+                    if ($importMode === 'create' && in_array($upperVal, ['0', '1'], true)) {
+                        $upperVal = $upperVal === '1' ? 'T' : 'F';
+                    }
                     if (!in_array($upperVal, ['T', 'F'], true)) {
                         $rowError = "kolom {$colKey} harus bernilai T atau F";
                         break;
@@ -1085,6 +1111,9 @@ class C_Keuangan extends CI_Controller
                 } elseif ($colKey === 'kategori_logistik') {
                     $upperVal = strtoupper($rawVal);
                     if ($upperVal !== '' && !in_array($upperVal, ['BENIH', 'OBAT_TANPA_LOT', 'OBAT_DENGAN_LOT'], true)) {
+                        if ($importMode === 'create') {
+                            continue;
+                        }
                         $rowError = "kolom kategori_logistik hanya boleh BENIH, OBAT_TANPA_LOT, OBAT_DENGAN_LOT, atau kosong";
                         break;
                     }
@@ -1137,6 +1166,71 @@ class C_Keuangan extends CI_Controller
                 continue;
             }
 
+            if ($importMode === 'create') {
+                $updateData['kode_barang'] = $kodeBarang;
+                if (empty($updateData['nama_barang'])) {
+                    $failed++;
+                    if (count($errors) < 50) {
+                        $errors[] = "Baris {$lineNumber} ({$kodeBarang}): nama_barang wajib diisi.";
+                    }
+                    continue;
+                }
+                $accountError = null;
+                foreach ($akunFields as $accountField) {
+                    if (!empty($updateData[$accountField]) && !$this->M_Keuangan->master_barang_akun_exists($updateData[$accountField])) {
+                        $accountError = "{$accountField} '{$updateData[$accountField]}' tidak ditemukan";
+                        break;
+                    }
+                }
+                if ($accountError !== null) {
+                    $failed++;
+                    if (count($errors) < 50) {
+                        $errors[] = "Baris {$lineNumber} ({$kodeBarang}): {$accountError}.";
+                    }
+                    continue;
+                }
+                $insertData = [];
+                foreach ($updateData as $field => $value) {
+                    if ($this->db->field_exists($field, 'tbpo_barang')) {
+                        $insertData[$field] = $value;
+                    }
+                }
+                if ($this->db->field_exists('kd_suplier', 'tbpo_barang') && !array_key_exists('kd_suplier', $insertData)) {
+                    $insertData['kd_suplier'] = '';
+                }
+                if ($this->db->field_exists('merk_barang', 'tbpo_barang') && !array_key_exists('merk_barang', $insertData)) {
+                    $insertData['merk_barang'] = '';
+                }
+                $dbDebug = $this->db->db_debug;
+                $this->db->db_debug = false;
+                $insertOk = $this->db->insert('tbpo_barang', $insertData);
+                $insertError = $insertOk ? [] : $this->db->error();
+                $this->db->db_debug = $dbDebug;
+
+                if ($insertOk) {
+                    $inserted++;
+                    $newId = (int)$this->db->insert_id();
+                    $afterData = $this->M_Keuangan->master_barang_raw_by_id($newId);
+                    $this->M_MasterChangeLog->record(array_merge($actor, [
+                        'module' => 'master_barang',
+                        'action' => 'CREATE',
+                        'record_id' => $newId,
+                        'record_code' => $kodeBarang,
+                        'record_name' => $afterData['nama_barang'] ?? '',
+                        'before_data' => null,
+                        'after_data' => $afterData,
+                        'note' => 'Tambah massal master barang melalui import CSV',
+                    ]));
+                } else {
+                    $failed++;
+                    if (count($errors) < 50) {
+                        $dbMessage = trim((string)($insertError['message'] ?? ''));
+                        $errors[] = "Baris {$lineNumber} ({$kodeBarang}): gagal menyimpan data baru ke database." . ($dbMessage !== '' ? " {$dbMessage}" : '');
+                    }
+                }
+                continue;
+            }
+
             $idBarang = (int)$beforeData['id_barang'];
             $ok = $this->M_Keuangan->master_barang_update_partial($idBarang, $updateData);
             if ($ok) {
@@ -1164,10 +1258,13 @@ class C_Keuangan extends CI_Controller
 
         return $this->response_json([
             'status'  => true,
-            'message' => "Proses import CSV selesai. {$updated} data diupdate, {$skipped} dilewati, {$failed} gagal.",
+            'message' => $importMode === 'create'
+                ? "Proses import CSV selesai. {$inserted} data baru ditambahkan, {$skipped} dilewati, {$failed} gagal."
+                : "Proses import CSV selesai. {$updated} data diupdate, {$skipped} dilewati, {$failed} gagal.",
             'summary' => [
                 'total_rows' => $totalRows,
                 'updated'    => $updated,
+                'inserted'   => $inserted,
                 'skipped'    => $skipped,
                 'failed'     => $failed,
             ],

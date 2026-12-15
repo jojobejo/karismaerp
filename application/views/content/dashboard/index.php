@@ -663,6 +663,14 @@ $lv = isset($context['lv']) ? (int)$context['lv'] : (int)$this->session->userdat
         <div class="content-wrapper">
             <section class="content">
                 <div class="dashboard-shell">
+                    <?php if ($plafonError = $this->session->flashdata('error')): ?>
+                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                            <i class="fas fa-exclamation-triangle mr-2"></i><?= html_escape($plafonError) ?>
+                            <button type="button" class="close" data-dismiss="alert" aria-label="Tutup">
+                                <span aria-hidden="true">&times;</span>
+                            </button>
+                        </div>
+                    <?php endif; ?>
                     <div class="dashboard-hero">
                         <div>
                             <h1>KARISMAERP</h1>

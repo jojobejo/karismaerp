@@ -650,10 +650,21 @@
 
         $('#btnImportCsvMasterBarang').on('click', function() {
             $('#formImportCsvMasterBarang')[0].reset();
+            $('#importCsvMode').val('update');
             $('#importCsvIgnoreEmpty').prop('checked', true);
+            $('#importCsvCreateWarning').addClass('d-none');
+            $('#btnSubmitImportCsv').html('<i class="fas fa-upload mr-1"></i> Proses Import &amp; Update');
             $('#importCsvResultBox').addClass('d-none');
             $('#importCsvErrorList').addClass('d-none').empty();
             $('#modalImportCsvMasterBarang').modal('show');
+        });
+
+        $('#importCsvMode').on('change', function() {
+            const isCreate = $(this).val() === 'create';
+            $('#importCsvCreateWarning').toggleClass('d-none', !isCreate);
+            $('#btnSubmitImportCsv').html(isCreate
+                ? '<i class="fas fa-upload mr-1"></i> Proses Import &amp; Tambah'
+                : '<i class="fas fa-upload mr-1"></i> Proses Import &amp; Update');
         });
 
         $('#formImportCsvMasterBarang').on('submit', function(e) {
@@ -667,6 +678,7 @@
             const formData = new FormData();
             formData.append('file_csv', fileInput.files[0]);
             formData.append('ignore_empty', $('#importCsvIgnoreEmpty').is(':checked') ? '1' : '0');
+            formData.append('mode', $('#importCsvMode').val() || 'update');
 
             const $btn = $('#btnSubmitImportCsv');
             const originalHtml = $btn.html();
@@ -697,7 +709,7 @@
                         $('#importCsvErrorList').html(errHtml).removeClass('d-none');
                     }
 
-                    if (ok && resp.summary && resp.summary.updated > 0) {
+                    if (ok && resp.summary && ((resp.summary.updated || 0) > 0 || (resp.summary.inserted || 0) > 0)) {
                         notify('success', 'Berhasil', msg);
                         loadList(currentSearch, currentKelompokBarang);
                     } else if (!ok) {
@@ -707,9 +719,24 @@
                     }
                 },
                 error: function(xhr) {
-                    let message = 'Terjadi kesalahan saat mengimpor file CSV.';
+                    let message = 'Import gagal';
                     if (xhr.responseJSON && xhr.responseJSON.message) {
                         message = xhr.responseJSON.message;
+                    } else {
+                        const responseText = String(xhr.responseText || '')
+                            .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+                            .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+                            .replace(/<[^>]*>/g, ' ')
+                            .replace(/\s+/g, ' ')
+                            .trim()
+                            .slice(0, 500);
+                        if (responseText) {
+                            message += ' (HTTP ' + (xhr.status || 0) + '): ' + responseText;
+                        } else if (xhr.status === 0) {
+                            message += ': koneksi terputus atau waktu tunggu server habis.';
+                        } else {
+                            message += ' (HTTP ' + xhr.status + ' ' + (xhr.statusText || '') + ').';
+                        }
                     }
                     $('#importCsvResultBox').removeClass('d-none');
                     $('#importCsvResultAlert')

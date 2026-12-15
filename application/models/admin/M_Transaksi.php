@@ -15,6 +15,22 @@ defined('BASEPATH') or exit('No direct script access allowed');
  */
 class M_Transaksi extends CI_Model
 {
+    private function query_transactions_or_throw($sql, array $params = [])
+    {
+        $previousDbDebug = $this->db->db_debug;
+        $this->db->db_debug = false;
+        $query = $this->db->query($sql, $params);
+        $error = $query === false ? $this->db->error() : [];
+        $this->db->db_debug = $previousDbDebug;
+
+        if ($query === false) {
+            $message = trim((string)($error['message'] ?? ''));
+            throw new RuntimeException($message !== '' ? $message : 'Query transaksi gagal dijalankan.');
+        }
+
+        return $query;
+    }
+
     public function __construct()
     {
         parent::__construct();
@@ -68,13 +84,13 @@ class M_Transaksi extends CI_Model
                         j.total_kredit AS journal_kredit,
                         f.create_at AS created_at
                     FROM tbso_faktur_penjualan f
-                    LEFT JOIN tb_customer c ON c.kd_customer = f.kd_customer
+                    LEFT JOIN tb_customer c ON CONVERT(c.kd_customer USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(f.kd_customer USING utf8mb4) COLLATE utf8mb4_general_ci
                     LEFT JOIN tbkeu_jurnal j ON j.id_jurnal = (
                         SELECT j2.id_jurnal 
                         FROM tbkeu_jurnal j2 
                         WHERE (
-                            j2.idempotency_key = CONCAT('SALES_INVOICE-FAKTUR-', f.no_faktur)
-                            OR (j2.source_module = 'SALES' AND j2.source_type = 'FAKTUR_PENJUALAN' AND (j2.source_id = f.no_faktur OR j2.source_no = f.no_faktur))
+                            CONVERT(j2.idempotency_key USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(CONCAT('SALES_INVOICE-FAKTUR-', f.no_faktur) USING utf8mb4) COLLATE utf8mb4_general_ci
+                            OR (j2.source_module = 'SALES' AND j2.source_type = 'FAKTUR_PENJUALAN' AND (CONVERT(j2.source_id USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(f.no_faktur USING utf8mb4) COLLATE utf8mb4_general_ci OR CONVERT(j2.source_no USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(f.no_faktur USING utf8mb4) COLLATE utf8mb4_general_ci))
                         )
                         ORDER BY (CASE WHEN j2.idempotency_key LIKE 'SALES_INVOICE%' THEN 1 ELSE 2 END) ASC, (CASE WHEN j2.status = 'POSTED' THEN 1 ELSE 2 END) ASC, j2.id_jurnal DESC
                         LIMIT 1
@@ -115,9 +131,9 @@ class M_Transaksi extends CI_Model
                           AND j2.source_type = 'FAKTUR_PENJUALAN_KONSINYASI'
                           AND j2.posting_event = 'SALES_INVOICE'
                           AND (
-                              j2.source_id = CONCAT(kf.no_faktur_induk, '-', kf.id_pembayaran)
-                              OR j2.source_no = kf.no_faktur_konsinyasi
-                              OR j2.source_no = kf.no_faktur_induk
+                              CONVERT(j2.source_id USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(CONCAT(kf.no_faktur_induk, '-', kf.id_pembayaran) USING utf8mb4) COLLATE utf8mb4_general_ci
+                              OR CONVERT(j2.source_no USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(kf.no_faktur_konsinyasi USING utf8mb4) COLLATE utf8mb4_general_ci
+                              OR CONVERT(j2.source_no USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(kf.no_faktur_induk USING utf8mb4) COLLATE utf8mb4_general_ci
                           )
                         ORDER BY (CASE WHEN j2.status = 'POSTED' THEN 1 ELSE 2 END) ASC, j2.id_jurnal DESC
                         LIMIT 1
@@ -159,9 +175,9 @@ class M_Transaksi extends CI_Model
                           AND (j2.source_type = 'FAKTUR_PENJUALAN_TEST_MARKET' OR j2.source_type = 'FAKTUR_PENJUALAN_KONSINYASI')
                           AND j2.posting_event = 'SALES_INVOICE'
                           AND (
-                              j2.source_id = CONCAT(kf.no_faktur_induk, '-', kf.id_pembayaran)
-                              OR j2.source_no = kf.no_faktur_konsinyasi
-                              OR j2.source_no = kf.no_faktur_induk
+                              CONVERT(j2.source_id USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(CONCAT(kf.no_faktur_induk, '-', kf.id_pembayaran) USING utf8mb4) COLLATE utf8mb4_general_ci
+                              OR CONVERT(j2.source_no USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(kf.no_faktur_konsinyasi USING utf8mb4) COLLATE utf8mb4_general_ci
+                              OR CONVERT(j2.source_no USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(kf.no_faktur_induk USING utf8mb4) COLLATE utf8mb4_general_ci
                           )
                         ORDER BY (CASE WHEN j2.status = 'POSTED' THEN 1 ELSE 2 END) ASC, j2.id_jurnal DESC
                         LIMIT 1
@@ -196,14 +212,14 @@ class M_Transaksi extends CI_Model
                         j.total_kredit AS journal_kredit,
                         l.input_at AS created_at
                     FROM tb_lpb l
-                    LEFT JOIN tbpo_po p ON (p.kd_po = l.kd_po AND p.no_po = l.no_po)
-                    LEFT JOIN tbpo_suplier s ON s.kd_suplier = p.kd_suplier
+                    LEFT JOIN tbpo_po p ON (CONVERT(p.kd_po USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(l.kd_po USING utf8mb4) COLLATE utf8mb4_general_ci AND CONVERT(p.no_po USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(l.no_po USING utf8mb4) COLLATE utf8mb4_general_ci)
+                    LEFT JOIN tbpo_suplier s ON CONVERT(s.kd_suplier USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(p.kd_suplier USING utf8mb4) COLLATE utf8mb4_general_ci
                     LEFT JOIN tbkeu_jurnal j ON j.id_jurnal = (
                         SELECT j2.id_jurnal 
                         FROM tbkeu_jurnal j2 
                         WHERE (
-                            (j2.source_module = 'LOGISTIK' AND j2.source_type = 'LPB_FINAL' AND j2.source_id = CAST(l.id_lpb AS CHAR))
-                            OR j2.idempotency_key = CONCAT('GOODS_RECEIPT-LPB-', l.id_lpb)
+                            (j2.source_module = 'LOGISTIK' AND j2.source_type = 'LPB_FINAL' AND CONVERT(j2.source_id USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(CAST(l.id_lpb AS CHAR) USING utf8mb4) COLLATE utf8mb4_general_ci)
+                            OR CONVERT(j2.idempotency_key USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(CONCAT('GOODS_RECEIPT-LPB-', l.id_lpb) USING utf8mb4) COLLATE utf8mb4_general_ci
                         )
                         ORDER BY (CASE WHEN j2.status = 'POSTED' THEN 1 ELSE 2 END) ASC, j2.id_jurnal DESC
                         LIMIT 1
@@ -238,12 +254,12 @@ class M_Transaksi extends CI_Model
                         pf.create_at AS created_at
                     FROM tbkeu_pembayaran_faktur pf
                     LEFT JOIN tbso_faktur_penjualan fp ON (
-                        CASE WHEN pf.id_faktur IS NOT NULL AND pf.id_faktur > 0 THEN fp.id_faktur = pf.id_faktur ELSE fp.no_faktur = pf.no_faktur END
+                        CASE WHEN pf.id_faktur IS NOT NULL AND pf.id_faktur > 0 THEN fp.id_faktur = pf.id_faktur ELSE CONVERT(fp.no_faktur USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(pf.no_faktur USING utf8mb4) COLLATE utf8mb4_general_ci END
                     )
                     LEFT JOIN tbkeu_jurnal j ON j.id_jurnal = (
                         SELECT j2.id_jurnal 
                         FROM tbkeu_jurnal j2 
-                        WHERE j2.source_module = 'KEUANGAN' AND j2.source_type = 'PEMBAYARAN_FAKTUR' AND j2.source_id = CAST(pf.id_pembayaran AS CHAR)
+                        WHERE j2.source_module = 'KEUANGAN' AND j2.source_type = 'PEMBAYARAN_FAKTUR' AND CONVERT(j2.source_id USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(CAST(pf.id_pembayaran AS CHAR) USING utf8mb4) COLLATE utf8mb4_general_ci
                         ORDER BY (CASE WHEN j2.status = 'POSTED' THEN 1 ELSE 2 END) ASC, j2.id_jurnal DESC
                         LIMIT 1
                     )
@@ -280,8 +296,8 @@ class M_Transaksi extends CI_Model
                     LEFT JOIN tbkeu_jurnal j ON j.id_jurnal = COALESCE(
                         NULLIF(ps.id_jurnal, 0),
                         (SELECT j2.id_jurnal FROM tbkeu_jurnal j2 
-                         WHERE (j2.source_module = 'KEUANGAN' AND j2.source_type = 'SUPPLIER_PAYMENT' AND (j2.source_id = CAST(ps.id_pembayaran AS CHAR) OR j2.source_id = ps.nomor_pembayaran OR j2.source_no = ps.nomor_pembayaran))
-                            OR j2.idempotency_key = CONCAT('SUPPLIER_PAYMENT-', ps.nomor_pembayaran)
+                         WHERE (j2.source_module = 'KEUANGAN' AND j2.source_type = 'SUPPLIER_PAYMENT' AND (CONVERT(j2.source_id USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(CAST(ps.id_pembayaran AS CHAR) USING utf8mb4) COLLATE utf8mb4_general_ci OR CONVERT(j2.source_id USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(ps.nomor_pembayaran USING utf8mb4) COLLATE utf8mb4_general_ci OR CONVERT(j2.source_no USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(ps.nomor_pembayaran USING utf8mb4) COLLATE utf8mb4_general_ci))
+                            OR CONVERT(j2.idempotency_key USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(CONCAT('SUPPLIER_PAYMENT-', ps.nomor_pembayaran) USING utf8mb4) COLLATE utf8mb4_general_ci
                          ORDER BY (CASE WHEN j2.status = 'POSTED' THEN 1 ELSE 2 END) ASC, j2.id_jurnal DESC
                          LIMIT 1)
                     )
@@ -333,7 +349,7 @@ class M_Transaksi extends CI_Model
                     LEFT JOIN tbkeu_jurnal j ON j.id_jurnal = (
                         SELECT j2.id_jurnal 
                         FROM tbkeu_jurnal j2 
-                        WHERE j2.source_module = 'SALES' AND j2.source_type = 'RETUR_PENJUALAN' AND (j2.source_no = rp.no_retur OR j2.source_id = CAST(rp.id_retur AS CHAR))
+                        WHERE j2.source_module = 'SALES' AND j2.source_type = 'RETUR_PENJUALAN' AND (CONVERT(j2.source_no USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(rp.no_retur USING utf8mb4) COLLATE utf8mb4_general_ci OR CONVERT(j2.source_id USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(CAST(rp.id_retur AS CHAR) USING utf8mb4) COLLATE utf8mb4_general_ci)
                         ORDER BY (CASE WHEN j2.status = 'POSTED' THEN 1 ELSE 2 END) ASC, j2.id_jurnal DESC
                         LIMIT 1
                     )
@@ -367,11 +383,11 @@ class M_Transaksi extends CI_Model
                         rb.created_at AS created_at
                     FROM tb_retur_pembelian rb
                     LEFT JOIN tb_lpb l ON l.id_lpb = rb.id_lpb
-                    LEFT JOIN tbpo_suplier s ON s.kd_suplier = rb.kd_supplier
+                    LEFT JOIN tbpo_suplier s ON CONVERT(s.kd_suplier USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(rb.kd_supplier USING utf8mb4) COLLATE utf8mb4_general_ci
                     LEFT JOIN tbkeu_jurnal j ON j.id_jurnal = COALESCE(
                         NULLIF(rb.id_jurnal, 0),
                         (SELECT j2.id_jurnal FROM tbkeu_jurnal j2 
-                         WHERE j2.source_module = 'LOGISTIK' AND j2.source_type = 'RETUR_PEMBELIAN' AND j2.source_id = CAST(rb.id_retur_pembelian AS CHAR)
+                         WHERE j2.source_module = 'LOGISTIK' AND j2.source_type = 'RETUR_PEMBELIAN' AND CONVERT(j2.source_id USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(CAST(rb.id_retur_pembelian AS CHAR) USING utf8mb4) COLLATE utf8mb4_general_ci
                          ORDER BY (CASE WHEN j2.status = 'POSTED' THEN 1 ELSE 2 END) ASC, j2.id_jurnal DESC
                          LIMIT 1)
                     )
@@ -395,7 +411,30 @@ class M_Transaksi extends CI_Model
             ];
         }
 
-        $unionSql = implode("\n UNION ALL \n", $subqueries);
+        $normalizedSubqueries = array_map(function ($subquery) {
+            return "
+                SELECT
+                    CONVERT(tx.trans_category USING utf8mb4) COLLATE utf8mb4_general_ci AS trans_category,
+                    CONVERT(tx.trans_category_label USING utf8mb4) COLLATE utf8mb4_general_ci AS trans_category_label,
+                    tx.id_transaksi,
+                    CONVERT(tx.no_dokumen USING utf8mb4) COLLATE utf8mb4_general_ci AS no_dokumen,
+                    CONVERT(tx.no_referensi USING utf8mb4) COLLATE utf8mb4_general_ci AS no_referensi,
+                    tx.tanggal_transaksi,
+                    CONVERT(tx.nama_entitas USING utf8mb4) COLLATE utf8mb4_general_ci AS nama_entitas,
+                    CONVERT(tx.status_transaksi USING utf8mb4) COLLATE utf8mb4_general_ci AS status_transaksi,
+                    tx.total_nominal,
+                    CONVERT(tx.keterangan USING utf8mb4) COLLATE utf8mb4_general_ci AS keterangan,
+                    tx.id_jurnal,
+                    CONVERT(tx.nomor_jurnal USING utf8mb4) COLLATE utf8mb4_general_ci AS nomor_jurnal,
+                    CONVERT(tx.status_jurnal USING utf8mb4) COLLATE utf8mb4_general_ci AS status_jurnal,
+                    tx.journal_debit,
+                    tx.journal_kredit,
+                    tx.created_at
+                FROM ({$subquery}) AS tx
+            ";
+        }, $subqueries);
+
+        $unionSql = implode("\n UNION ALL \n", $normalizedSubqueries);
 
         // Filter Outer Wrapping Query
         $where = [];
@@ -438,7 +477,7 @@ class M_Transaksi extends CI_Model
         ";
 
         $summaryParams = array_merge($queryParams, $outerParams);
-        $summary = $this->db->query($summarySql, $summaryParams)->row_array();
+        $summary = $this->query_transactions_or_throw($summarySql, $summaryParams)->row_array();
 
         // Query data (dengan atau tanpa LIMIT untuk kebutuhan export)
         $limitSql = $limit !== null ? "LIMIT {$limit} OFFSET {$offset}" : "";
@@ -450,7 +489,7 @@ class M_Transaksi extends CI_Model
             {$limitSql}
         ";
 
-        $rows = $this->db->query($dataSql, $summaryParams)->result_array();
+        $rows = $this->query_transactions_or_throw($dataSql, $summaryParams)->result_array();
 
         return [
             'data' => $rows,

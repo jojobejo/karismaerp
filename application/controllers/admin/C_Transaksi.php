@@ -93,7 +93,7 @@ class C_Transaksi extends CI_Controller
 
             $result = $this->m_transaksi->get_transactions($category, $filters, $limit, $offset);
             $this->_json(['success' => true, 'data' => $result]);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $this->_json(['success' => false, 'message' => $e->getMessage()], 500);
         }
     }

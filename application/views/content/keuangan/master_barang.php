@@ -1091,7 +1091,7 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                 <div class="modal-content">
                     <div class="modal-header bg-primary text-white">
                         <h5 class="modal-title">
-                            <i class="fas fa-file-upload mr-1"></i> Import CSV Update Master Barang
+                            <i class="fas fa-file-upload mr-1"></i> Import CSV Master Barang
                         </h5>
                         <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
                             <span aria-hidden="true">&times;</span>
@@ -1104,10 +1104,20 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                                     <strong>Petunjuk:</strong>
                                     <ul class="mb-0 pl-3">
                                         <li>Unduh <strong>Template CSV</strong> ringkas atau <strong>Template Import Detail</strong> sebelum menyiapkan data yang akan diimpor.</li>
-                                        <li>Pencocokan data dilakukan berdasarkan kolom wajib <code>kode_barang</code>.</li>
+                                        <li>Mode update mencocokkan data berdasarkan <code>kode_barang</code>; mode tambah memasukkan barang baru yang belum ada.</li>
                                         <li>Pembaruan hanya berlaku untuk kolom yang diizinkan sesuai hak akses akun anda.</li>
                                     </ul>
                                 </small>
+                            </div>
+                            <div class="form-group">
+                                <label for="importCsvMode" class="font-weight-bold">Jenis Import</label>
+                                <select class="form-control" id="importCsvMode" name="mode">
+                                    <option value="update">Update barang yang sudah ada</option>
+                                    <?php if (!empty($access['can_full_edit'])) : ?>
+                                        <option value="create">Tambah barang baru</option>
+                                    <?php endif; ?>
+                                </select>
+                                <small class="form-text text-danger d-none" id="importCsvCreateWarning">Mode ini akan menambahkan baris baru. Kode barang yang sudah ada akan ditandai gagal.</small>
                             </div>
                             <div class="form-group">
                                 <label for="importCsvFile" class="font-weight-bold">Pilih File CSV (.csv)</label>

@@ -45,12 +45,18 @@ class M_Auth extends CI_Model
         }
 
         // Autentikasi utama menggunakan tabel tb_users
-        $tbUsers = $this->get_tb_users_user($username);
-        if ($tbUsers) {
-            return [$tbUsers];
+        return $this->get_tb_users_users($username);
+    }
+
+    public function get_tb_users_users($username)
+    {
+        if (!$this->db->table_exists('tb_users')) {
+            return [];
         }
 
-        return [];
+        $this->db->where('LOWER(username)', strtolower(trim((string) $username)));
+        $this->db->order_by('id', 'ASC');
+        return $this->db->get('tb_users')->result();
     }
 
     public function get_tb_users_user($username)
