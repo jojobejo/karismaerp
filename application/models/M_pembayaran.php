@@ -350,6 +350,9 @@ class M_pembayaran extends CI_Model
         $is_split_parent_select = $this->db->field_exists('is_split_parent', 'tbso_faktur_penjualan')
             ? 'COALESCE(f.is_split_parent, 0) AS is_split_parent'
             : '0 AS is_split_parent';
+        $total_pecahan_h_select = $this->db->table_exists('tbso_faktur_z_pecah')
+            ? '(SELECT COUNT(*) FROM tbso_faktur_z_pecah p WHERE p.parent_id_faktur = f.id_faktur AND p.status != \'cancelled\') AS total_pecahan_h'
+            : '0 AS total_pecahan_h';
         $has_pengajuan_od = $this->db->table_exists('tb_pengajuan_od_faktur') && $this->db->table_exists('tb_pengajuan_od');
         $tempo_lama_select = $has_pengajuan_od
             ? "(

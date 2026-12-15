@@ -65,13 +65,11 @@ class Dashboard extends CI_Controller
         $this->load->view('partial/main/footer.php');
     }
 
-    /**
-     * Redirect SSO ke halaman dashboard/pengajuan aplikasi Laravel Plafon sesuai role user ERP.
-     */
+    /** Mengarahkan pengguna ke halaman Plafon sesuai identitas dan peran ERP. */
     public function plafon_sso()
     {
         $this->load->config('plafon_api');
-        $base_url = rtrim((string)$this->config->item('plafon_api_base_url'), '/');
+        $base_url = rtrim((string)$this->config->item('plafon_sso_base_url'), '/');
         $secret   = (string)$this->config->item('plafon_sso_secret');
 
         if ($base_url === '' || $secret === '') {
@@ -88,8 +86,7 @@ class Dashboard extends CI_Controller
 
         $payload = $erp_username . '|' . $erp_name . '|' . $erp_jobdesk . '|' . $ts;
         $sig     = hash_hmac('sha256', $payload, $secret);
-
-        $query = http_build_query([
+        $query   = http_build_query([
             'erp_username' => $erp_username,
             'erp_name'     => $erp_name,
             'erp_jobdesk'  => $erp_jobdesk,

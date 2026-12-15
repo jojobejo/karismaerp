@@ -420,7 +420,7 @@ class C_SalesOrder extends CI_Controller
             return;
         }
 
-        $base_url = rtrim((string)$this->config->item('plafon_api_base_url'), '/');
+        $base_url = rtrim((string)$this->config->item('plafon_sso_base_url'), '/');
         $secret   = (string)$this->config->item('plafon_sso_secret');
 
         if ($base_url === '' || $secret === '') {
@@ -1837,7 +1837,7 @@ class C_SalesOrder extends CI_Controller
         $data['is_super_sales']         = $this->_isSuperSales();
         $data['can_select_salesman']    = $this->_canSelectSalesman();
         $data['salesman_list']          = $data['can_select_salesman'] ? $this->M_SalesOrder->get_salesman_list() : [];
-        $data['cancel_request_pending'] = $this->M_SalesOrder->get_pending_cancel_so_request($id_so);
+        $data['cancel_request_pending'] = null;
 
         $this->load->view('partial/main/header.php', $data);
         $this->load->view('content/sales/so_form.php', $data);
