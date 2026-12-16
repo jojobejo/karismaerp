@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS `stockopname_master` (
   KEY `fk_nmbarang` (`nama_barang`(768)),
   KEY `fk_expired_date` (`expired_date`(768)),
   KEY `fk_lotbr` (`no_lot`(768))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `stockopname_master_box`
 CREATE TABLE IF NOT EXISTS `stockopname_master_box` (
@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS `stockopname_master_box` (
   KEY `fk_nmbarang` (`nama_barang`(768)),
   KEY `fk_expired_date` (`expired_date`(768)),
   KEY `fk_lotbr` (`no_lot`(768))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_access_log`
 CREATE TABLE IF NOT EXISTS `tb_access_log` (
@@ -100,7 +100,7 @@ CREATE TABLE IF NOT EXISTS `tb_access_log` (
   KEY `idx_district` (`district`),
   KEY `idx_country` (`country`),
   KEY `idx_location_source` (`location_source`)
-) ENGINE=InnoDB AUTO_INCREMENT=53071 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=53071 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_akses_level`
 CREATE TABLE IF NOT EXISTS `tb_akses_level` (
@@ -113,7 +113,7 @@ CREATE TABLE IF NOT EXISTS `tb_akses_level` (
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_akses_menu`
 CREATE TABLE IF NOT EXISTS `tb_akses_menu` (
@@ -130,7 +130,7 @@ CREATE TABLE IF NOT EXISTS `tb_akses_menu` (
   PRIMARY KEY (`id`),
   KEY `akses_lv_id` (`akses_lv_id`),
   KEY `menu_id` (`menu_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_api_clients`
 CREATE TABLE IF NOT EXISTS `tb_api_clients` (
@@ -155,7 +155,7 @@ CREATE TABLE IF NOT EXISTS `tb_auth` (
   `password` varchar(255) NOT NULL,
   `level` int NOT NULL,
   PRIMARY KEY (`id_auth`)
-) ENGINE=InnoDB AUTO_INCREMENT=149 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=149 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_auth_backup_20260610_072706`
 CREATE TABLE IF NOT EXISTS `tb_auth_backup_20260610_072706` (
@@ -163,12 +163,12 @@ CREATE TABLE IF NOT EXISTS `tb_auth_backup_20260610_072706` (
   `id_user` int NOT NULL,
   `password` varchar(255) NOT NULL,
   `level` int NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_barang_hpp_average`
 CREATE TABLE IF NOT EXISTS `tb_barang_hpp_average` (
   `id_hpp` int NOT NULL AUTO_INCREMENT,
-  `kd_barang` varchar(100) COLLATE utf8mb4_general_ci NOT NULL,
+  `kd_barang` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `total_qty_lpb` decimal(18,2) NOT NULL DEFAULT '0.00',
   `total_nilai_lpb` decimal(18,4) NOT NULL DEFAULT '0.0000',
   `hpp_avg_dpp` decimal(18,4) NOT NULL DEFAULT '0.0000',
@@ -179,7 +179,7 @@ CREATE TABLE IF NOT EXISTS `tb_barang_hpp_average` (
   PRIMARY KEY (`id_hpp`),
   UNIQUE KEY `uk_kd_barang` (`kd_barang`),
   KEY `idx_last_updated` (`last_updated_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_checker_master`
 CREATE TABLE IF NOT EXISTS `tb_checker_master` (
@@ -195,7 +195,7 @@ CREATE TABLE IF NOT EXISTS `tb_checker_master` (
   `updated_at` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `nik` (`nik`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_checklist_kendaraan`
 CREATE TABLE IF NOT EXISTS `tb_checklist_kendaraan` (
@@ -208,7 +208,7 @@ CREATE TABLE IF NOT EXISTS `tb_checklist_kendaraan` (
   `inputer` text NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=994 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=994 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_checklist_kendaraan_detail`
 CREATE TABLE IF NOT EXISTS `tb_checklist_kendaraan_detail` (
@@ -222,14 +222,14 @@ CREATE TABLE IF NOT EXISTS `tb_checklist_kendaraan_detail` (
   PRIMARY KEY (`id`),
   KEY `checklist_id` (`checklist_id`),
   CONSTRAINT `tb_checklist_kendaraan_detail_ibfk_1` FOREIGN KEY (`checklist_id`) REFERENCES `tb_checklist_kendaraan` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=23833 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=23833 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_checkup_mekanik_kategori`
 CREATE TABLE IF NOT EXISTS `tb_checkup_mekanik_kategori` (
   `id_kategori` int NOT NULL AUTO_INCREMENT,
   `nm_kategori` text NOT NULL,
   PRIMARY KEY (`id_kategori`)
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_checkup_mekanik_kategori_detail`
 CREATE TABLE IF NOT EXISTS `tb_checkup_mekanik_kategori_detail` (
@@ -237,7 +237,7 @@ CREATE TABLE IF NOT EXISTS `tb_checkup_mekanik_kategori_detail` (
   `id_kategori` int NOT NULL,
   `nm_detail` text NOT NULL,
   PRIMARY KEY (`id_detail_kat`)
-) ENGINE=InnoDB AUTO_INCREMENT=37 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=37 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_checkup_mekanik_kategori_foto`
 CREATE TABLE IF NOT EXISTS `tb_checkup_mekanik_kategori_foto` (
@@ -250,7 +250,7 @@ CREATE TABLE IF NOT EXISTS `tb_checkup_mekanik_kategori_foto` (
   PRIMARY KEY (`id`),
   KEY `idx_ckup` (`id_ckup`),
   KEY `idx_kategori` (`id_kategori`)
-) ENGINE=InnoDB AUTO_INCREMENT=59 DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB AUTO_INCREMENT=59 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_customer_acak`
 CREATE TABLE IF NOT EXISTS `tb_customer_acak` (
@@ -270,7 +270,7 @@ CREATE TABLE IF NOT EXISTS `tb_customer_acak` (
   UNIQUE KEY `uk_kd_customer` (`kd_customer`),
   KEY `idx_nama_toko` (`nama_toko`),
   KEY `idx_kd_customer_induk` (`kd_customer_induk`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_dashboard_section_menus`
 CREATE TABLE IF NOT EXISTS `tb_dashboard_section_menus` (
@@ -310,7 +310,7 @@ CREATE TABLE IF NOT EXISTS `tb_delivery_trip` (
   UNIQUE KEY `uk_delivery_trip_code` (`kode_trip`),
   KEY `idx_delivery_trip_route_status` (`kd_rute`,`status`),
   KEY `idx_delivery_trip_date` (`tgl_pengiriman`)
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_departemen`
 CREATE TABLE IF NOT EXISTS `tb_departemen` (
@@ -318,7 +318,7 @@ CREATE TABLE IF NOT EXISTS `tb_departemen` (
   `nama_departemen` varchar(100) NOT NULL,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_det_tracking_driver`
 CREATE TABLE IF NOT EXISTS `tb_det_tracking_driver` (
@@ -337,7 +337,7 @@ CREATE TABLE IF NOT EXISTS `tb_det_tracking_driver` (
   `keterangan` text NOT NULL,
   `nm_toko` text NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_detail_mutasi`
 CREATE TABLE IF NOT EXISTS `tb_detail_mutasi` (
@@ -359,7 +359,7 @@ CREATE TABLE IF NOT EXISTS `tb_detail_mutasi` (
   PRIMARY KEY (`id`),
   KEY `idx_mutasi_out` (`gdg_asal`,`kode_barang`,`exp_date`(30)),
   KEY `idx_mutasi_in` (`gdg_mutasi`,`kode_barang`,`exp_date`(30),`kode_barang_zahir`) USING BTREE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_eviden_backup`
 CREATE TABLE IF NOT EXISTS `tb_eviden_backup` (
@@ -369,7 +369,7 @@ CREATE TABLE IF NOT EXISTS `tb_eviden_backup` (
   `namafoto` varchar(200) NOT NULL,
   `keterangan` text NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=37 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=37 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_expedisi`
 CREATE TABLE IF NOT EXISTS `tb_expedisi` (
@@ -386,7 +386,7 @@ CREATE TABLE IF NOT EXISTS `tb_expedisi` (
   `keterangan` varchar(255) NOT NULL,
   `nm_inputer` text NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=2028 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2028 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_faktur_print_template`
 CREATE TABLE IF NOT EXISTS `tb_faktur_print_template` (
@@ -406,7 +406,7 @@ CREATE TABLE IF NOT EXISTS `tb_faktur_print_template` (
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_template`),
   UNIQUE KEY `uniq_kode_template` (`kode_template`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_gbrupload_cheklist`
 CREATE TABLE IF NOT EXISTS `tb_gbrupload_cheklist` (
@@ -416,7 +416,7 @@ CREATE TABLE IF NOT EXISTS `tb_gbrupload_cheklist` (
   `path` text NOT NULL,
   `tgl_create` date NOT NULL,
   PRIMARY KEY (`id_upload`)
-) ENGINE=InnoDB AUTO_INCREMENT=268 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=268 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_ics_daily_item`
 CREATE TABLE IF NOT EXISTS `tb_ics_daily_item` (
@@ -536,7 +536,7 @@ CREATE TABLE IF NOT EXISTS `tb_ics_opname` (
   KEY `fk_expired_date` (`exp_date`(255)),
   KEY `fk_nmbarang` (`nama_barang`(255)) USING BTREE,
   KEY `fk_kdsystem` (`kd_system`) USING BTREE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_ics_supp`
 CREATE TABLE IF NOT EXISTS `tb_ics_supp` (
@@ -546,7 +546,7 @@ CREATE TABLE IF NOT EXISTS `tb_ics_supp` (
   `no_lot` text NOT NULL,
   `exp_date` text NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_jobdesk`
 CREATE TABLE IF NOT EXISTS `tb_jobdesk` (
@@ -558,7 +558,7 @@ CREATE TABLE IF NOT EXISTS `tb_jobdesk` (
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_karyawan_keluarmasuk`
 CREATE TABLE IF NOT EXISTS `tb_karyawan_keluarmasuk` (
@@ -573,7 +573,7 @@ CREATE TABLE IF NOT EXISTS `tb_karyawan_keluarmasuk` (
   `keterangan` varchar(255) NOT NULL,
   `nm_inputer` text NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=2318 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2318 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_kasbon`
 CREATE TABLE IF NOT EXISTS `tb_kasbon` (
@@ -600,7 +600,7 @@ CREATE TABLE IF NOT EXISTS `tb_kasbon` (
   `cair_at` datetime DEFAULT NULL,
   `created_at` datetime NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_kd_system_stock`
 CREATE TABLE IF NOT EXISTS `tb_kd_system_stock` (
@@ -609,19 +609,19 @@ CREATE TABLE IF NOT EXISTS `tb_kd_system_stock` (
   `nama_barang` text NOT NULL,
   PRIMARY KEY (`id`),
   KEY `fk_kdsystem` (`kd_system`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_konsinyasi_cogs_allocation`
 CREATE TABLE IF NOT EXISTS `tb_konsinyasi_cogs_allocation` (
   `id_cogs_alloc` bigint unsigned NOT NULL AUTO_INCREMENT,
   `id_pembayaran` int NOT NULL,
   `id_faktur` int NOT NULL,
-  `no_faktur_konsinyasi` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `no_faktur_konsinyasi` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `id_batch_stock` int unsigned NOT NULL,
   `id_lpb` int NOT NULL,
-  `nomor_lpb` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `kd_barang` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `no_lot` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `nomor_lpb` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `kd_barang` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `no_lot` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `expired_date` date DEFAULT NULL,
   `qty_allocated` decimal(15,3) NOT NULL,
   `harga_pokok_satuan` decimal(18,4) NOT NULL,
@@ -633,12 +633,12 @@ CREATE TABLE IF NOT EXISTS `tb_konsinyasi_cogs_allocation` (
   KEY `idx_alloc_faktur` (`id_faktur`),
   KEY `idx_alloc_batch_stock` (`id_batch_stock`),
   KEY `idx_alloc_jurnal_gi` (`id_jurnal_gi`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_konsinyasi_faktur`
 CREATE TABLE IF NOT EXISTS `tb_konsinyasi_faktur` (
   `id_faktur_konsinyasi` int NOT NULL AUTO_INCREMENT,
-  `no_faktur_konsinyasi` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `no_faktur_konsinyasi` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `id_faktur_induk` int NOT NULL COMMENT 'Relasi ke tbso_faktur_penjualan.id_faktur',
   `no_faktur_induk` varchar(50) NOT NULL COMMENT 'Nomor faktur titip jual asal',
   `id_pembayaran` int NOT NULL COMMENT 'Relasi ke tbkeu_pembayaran_faktur.id_pembayaran',
@@ -670,35 +670,35 @@ CREATE TABLE IF NOT EXISTS `tb_konsinyasi_faktur` (
   KEY `idx_faktur_induk` (`id_faktur_induk`),
   KEY `idx_pembayaran` (`id_pembayaran`),
   KEY `idx_settlement` (`id_settlement`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_konsinyasi_lpb_batch_stock`
 CREATE TABLE IF NOT EXISTS `tb_konsinyasi_lpb_batch_stock` (
   `id_batch_stock` int unsigned NOT NULL AUTO_INCREMENT,
   `id_lpb` int NOT NULL,
   `id_detail_lpb` int NOT NULL,
-  `nomor_lpb` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `nomor_lpb` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `tgl_lpb` date NOT NULL,
-  `kd_suplier` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `nama_suplier` varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `kd_suplier` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nama_suplier` varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `gudang_id` int NOT NULL DEFAULT '13',
-  `kd_barang` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `nama_barang` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `no_lot` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `kd_barang` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nama_barang` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `no_lot` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `expired_date` date DEFAULT NULL,
   `qty_masuk` decimal(15,3) NOT NULL DEFAULT '0.000',
   `qty_terjual` decimal(15,3) NOT NULL DEFAULT '0.000',
   `qty_sisa` decimal(15,3) NOT NULL DEFAULT '0.000',
-  `satuan` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'PCS',
+  `satuan` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'PCS',
   `harga_beli_satuan` decimal(18,4) NOT NULL DEFAULT '0.0000',
-  `status` enum('AVAILABLE','PARTIAL','EXHAUSTED') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'AVAILABLE',
+  `status` enum('AVAILABLE','PARTIAL','EXHAUSTED') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'AVAILABLE',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_batch_stock`),
   UNIQUE KEY `uk_lpb_detail` (`id_lpb`,`id_detail_lpb`),
   KEY `idx_kd_barang_sisa` (`kd_barang`,`qty_sisa`,`tgl_lpb`,`id_lpb`),
   KEY `idx_lpb_batch` (`id_lpb`,`nomor_lpb`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_konsinyasi_masuk`
 CREATE TABLE IF NOT EXISTS `tb_konsinyasi_masuk` (
@@ -718,7 +718,7 @@ CREATE TABLE IF NOT EXISTS `tb_konsinyasi_masuk` (
   UNIQUE KEY `idx_nomor_masuk` (`nomor_masuk`),
   KEY `idx_suplier` (`kd_suplier`),
   KEY `idx_tgl` (`tanggal_masuk`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_konsinyasi_masuk_detail`
 CREATE TABLE IF NOT EXISTS `tb_konsinyasi_masuk_detail` (
@@ -735,7 +735,7 @@ CREATE TABLE IF NOT EXISTS `tb_konsinyasi_masuk_detail` (
   KEY `idx_id_masuk` (`id_masuk`),
   KEY `idx_kd_barang` (`kd_barang`),
   KEY `idx_no_lot` (`no_lot`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_konsinyasi_settlement`
 CREATE TABLE IF NOT EXISTS `tb_konsinyasi_settlement` (
@@ -786,7 +786,7 @@ CREATE TABLE IF NOT EXISTS `tb_konsinyasi_settlement` (
   KEY `idx_so` (`no_so`),
   KEY `idx_faktur` (`no_faktur`),
   KEY `idx_pembayaran` (`id_pembayaran`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_log_confirm_sales`
 CREATE TABLE IF NOT EXISTS `tb_log_confirm_sales` (
@@ -798,7 +798,7 @@ CREATE TABLE IF NOT EXISTS `tb_log_confirm_sales` (
   `confirm_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_log_confirm_sales_kd_do_confirm_at` (`kd_do`,`confirm_at`,`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_log_mutasi`
 CREATE TABLE IF NOT EXISTS `tb_log_mutasi` (
@@ -809,7 +809,7 @@ CREATE TABLE IF NOT EXISTS `tb_log_mutasi` (
   `user` varchar(100) DEFAULT NULL,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_login_log`
 CREATE TABLE IF NOT EXISTS `tb_login_log` (
@@ -822,7 +822,7 @@ CREATE TABLE IF NOT EXISTS `tb_login_log` (
   `status_login` enum('SUCCESS','FAILED') DEFAULT NULL,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=1356 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=1356 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_lpb`
 CREATE TABLE IF NOT EXISTS `tb_lpb` (
@@ -853,7 +853,7 @@ CREATE TABLE IF NOT EXISTS `tb_lpb` (
   `source_type` varchar(20) NOT NULL DEFAULT 'PO',
   `manual_ref_no` varchar(50) DEFAULT NULL,
   PRIMARY KEY (`id_lpb`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_lpb_batch`
 CREATE TABLE IF NOT EXISTS `tb_lpb_batch` (
@@ -863,7 +863,7 @@ CREATE TABLE IF NOT EXISTS `tb_lpb_batch` (
   `expired_date` date DEFAULT NULL,
   `qty` decimal(18,2) DEFAULT NULL,
   PRIMARY KEY (`id_batch`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_lpb_detail`
 CREATE TABLE IF NOT EXISTS `tb_lpb_detail` (
@@ -892,7 +892,7 @@ CREATE TABLE IF NOT EXISTS `tb_lpb_detail` (
   `dpp_nilai_lain` decimal(15,2) DEFAULT '0.00',
   PRIMARY KEY (`id_detail_lpb`),
   KEY `idx_lpb_detail_lpb_barang` (`id_lpb`,`kd_barang`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_lpb_invoice`
 CREATE TABLE IF NOT EXISTS `tb_lpb_invoice` (
@@ -908,7 +908,7 @@ CREATE TABLE IF NOT EXISTS `tb_lpb_invoice` (
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_lpb_invoice`),
   KEY `idx_lpb` (`id_lpb`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_lpb_invoice_detail`
 CREATE TABLE IF NOT EXISTS `tb_lpb_invoice_detail` (
@@ -922,7 +922,7 @@ CREATE TABLE IF NOT EXISTS `tb_lpb_invoice_detail` (
   KEY `idx_lpb_inv` (`id_lpb_invoice`),
   KEY `idx_lpb` (`id_lpb`),
   KEY `idx_detail_lpb` (`id_detail_lpb`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_lpb_log`
 CREATE TABLE IF NOT EXISTS `tb_lpb_log` (
@@ -941,27 +941,27 @@ CREATE TABLE IF NOT EXISTS `tb_lpb_log` (
   `status_after` varchar(20) DEFAULT NULL,
   `status_before` varchar(20) DEFAULT NULL,
   PRIMARY KEY (`id_log`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_lpb_manual_log`
 CREATE TABLE IF NOT EXISTS `tb_lpb_manual_log` (
   `id_log` int NOT NULL AUTO_INCREMENT,
   `id_lpb` int DEFAULT NULL,
-  `manual_ref_no` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `action_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `status` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `message` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
-  `payload` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
-  `created_by` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `manual_ref_no` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `action_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `message` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `payload` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `created_by` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `ip_address` varchar(45) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `user_agent` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `ip_address` varchar(45) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `user_agent` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id_log`),
   KEY `idx_lpb_manual_log_ref` (`manual_ref_no`),
   KEY `idx_lpb_manual_log_lpb` (`id_lpb`),
   KEY `idx_lpb_manual_log_status` (`status`),
   KEY `idx_lpb_manual_log_created` (`created_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_lpb_price_adjustment`
 CREATE TABLE IF NOT EXISTS `tb_lpb_price_adjustment` (
@@ -998,7 +998,7 @@ CREATE TABLE IF NOT EXISTS `tb_lpb_price_adjustment` (
   KEY `idx_lpb_adjustment` (`id_lpb_adjustment`),
   KEY `idx_retur` (`id_retur_pembelian`),
   KEY `idx_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_lpb_price_adjustment_detail`
 CREATE TABLE IF NOT EXISTS `tb_lpb_price_adjustment_detail` (
@@ -1026,31 +1026,31 @@ CREATE TABLE IF NOT EXISTS `tb_lpb_price_adjustment_detail` (
   KEY `idx_detail_salah` (`id_detail_lpb_salah`),
   KEY `idx_detail_adjustment` (`id_detail_lpb_adjustment`),
   KEY `idx_barang_batch` (`kd_barang`,`no_lot_adjustment`,`expired_date_adjustment`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_lpb_revision_request`
 CREATE TABLE IF NOT EXISTS `tb_lpb_revision_request` (
   `id_request` int NOT NULL AUTO_INCREMENT,
-  `no_request` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `no_request` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `id_lpb` int NOT NULL,
-  `nomor_lpb` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `kd_po` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `no_po` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `kd_supplier` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `nama_supplier` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `gudang_id` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `status` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'REQUESTED',
-  `alasan_revisi` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `nomor_lpb` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `kd_po` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `no_po` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `kd_supplier` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nama_supplier` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `gudang_id` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `status` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'REQUESTED',
+  `alasan_revisi` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `total_faktur` int NOT NULL DEFAULT '0',
   `total_item` int NOT NULL DEFAULT '0',
   `total_qty_terjual` decimal(18,2) NOT NULL DEFAULT '0.00',
-  `requested_by` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `requested_by` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `requested_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  `accounting_by` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `accounting_by` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `accounting_at` datetime DEFAULT NULL,
-  `purchasing_by` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `purchasing_by` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `purchasing_at` datetime DEFAULT NULL,
-  `completed_by` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `completed_by` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `completed_at` datetime DEFAULT NULL,
   `updated_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id_request`),
@@ -1058,7 +1058,7 @@ CREATE TABLE IF NOT EXISTS `tb_lpb_revision_request` (
   KEY `idx_lpb_revision_lpb` (`id_lpb`),
   KEY `idx_lpb_revision_status` (`status`),
   KEY `idx_lpb_revision_requested_at` (`requested_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_lpb_revision_request_detail`
 CREATE TABLE IF NOT EXISTS `tb_lpb_revision_request_detail` (
@@ -1066,47 +1066,47 @@ CREATE TABLE IF NOT EXISTS `tb_lpb_revision_request_detail` (
   `id_request` int NOT NULL,
   `id_lpb` int NOT NULL,
   `id_detail_lpb` int DEFAULT NULL,
-  `source_table` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `source_pk` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `source_table` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `source_pk` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `id_faktur` int DEFAULT NULL,
   `id_faktur_detail` int DEFAULT NULL,
-  `no_faktur` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `no_faktur` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `tanggal_faktur` date DEFAULT NULL,
-  `status_faktur_before` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `kd_barang` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `nama_barang` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `no_lot` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `status_faktur_before` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `kd_barang` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nama_barang` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `no_lot` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `expired_date` date DEFAULT NULL,
   `qty_lpb` decimal(18,2) NOT NULL DEFAULT '0.00',
   `qty_terjual` decimal(18,2) NOT NULL DEFAULT '0.00',
-  `status` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'REQUESTED',
-  `unpost_by` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `status` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'REQUESTED',
+  `unpost_by` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `unpost_at` datetime DEFAULT NULL,
-  `catatan_accounting` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `catatan_accounting` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_detail`),
   KEY `idx_lpb_revision_detail_request` (`id_request`),
   KEY `idx_lpb_revision_detail_faktur` (`no_faktur`),
   KEY `idx_lpb_revision_detail_source` (`source_table`,`source_pk`),
   KEY `idx_lpb_revision_detail_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_lpb_revision_request_log`
 CREATE TABLE IF NOT EXISTS `tb_lpb_revision_request_log` (
   `id_log` int NOT NULL AUTO_INCREMENT,
   `id_request` int NOT NULL,
-  `action_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `status_before` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `status_after` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `keterangan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
-  `data_before` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
-  `data_after` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
-  `dilakukan_oleh` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `action_type` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status_before` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `status_after` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `keterangan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `data_before` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `data_after` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `dilakukan_oleh` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `dilakukan_pada` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_log`),
   KEY `idx_lpb_revision_log_request` (`id_request`),
   KEY `idx_lpb_revision_log_action` (`action_type`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_menu`
 CREATE TABLE IF NOT EXISTS `tb_menu` (
@@ -1117,7 +1117,7 @@ CREATE TABLE IF NOT EXISTS `tb_menu` (
   `urutan` int DEFAULT '0',
   `is_active` tinyint(1) DEFAULT '1',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_mutasi`
 CREATE TABLE IF NOT EXISTS `tb_mutasi` (
@@ -1132,7 +1132,7 @@ CREATE TABLE IF NOT EXISTS `tb_mutasi` (
   `input_at` text NOT NULL,
   `last_action` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_op_driver`
 CREATE TABLE IF NOT EXISTS `tb_op_driver` (
@@ -1142,7 +1142,7 @@ CREATE TABLE IF NOT EXISTS `tb_op_driver` (
   `status` varchar(25) NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_op_helper`
 CREATE TABLE IF NOT EXISTS `tb_op_helper` (
@@ -1152,7 +1152,7 @@ CREATE TABLE IF NOT EXISTS `tb_op_helper` (
   `status` varchar(25) NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=23 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=23 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_op_plat`
 CREATE TABLE IF NOT EXISTS `tb_op_plat` (
@@ -1160,7 +1160,7 @@ CREATE TABLE IF NOT EXISTS `tb_op_plat` (
   `noplat` varchar(25) NOT NULL,
   `nm_truk` varchar(50) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=29 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=29 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_order_tracking_driver`
 CREATE TABLE IF NOT EXISTS `tb_order_tracking_driver` (
@@ -1169,7 +1169,7 @@ CREATE TABLE IF NOT EXISTS `tb_order_tracking_driver` (
   `tgl_jalan` text NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_pengajuan_od`
 CREATE TABLE IF NOT EXISTS `tb_pengajuan_od` (
@@ -1199,7 +1199,7 @@ CREATE TABLE IF NOT EXISTS `tb_pengajuan_od` (
   `update_by` varchar(100) DEFAULT NULL,
   `update_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_pengajuan_od_faktur`
 CREATE TABLE IF NOT EXISTS `tb_pengajuan_od_faktur` (
@@ -1213,7 +1213,7 @@ CREATE TABLE IF NOT EXISTS `tb_pengajuan_od_faktur` (
   PRIMARY KEY (`id`),
   KEY `id_pengajuan` (`id_pengajuan`),
   CONSTRAINT `tb_pengajuan_od_faktur_ibfk_1` FOREIGN KEY (`id_pengajuan`) REFERENCES `tb_pengajuan_od` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_po_pending`
 CREATE TABLE IF NOT EXISTS `tb_po_pending` (
@@ -1228,7 +1228,7 @@ CREATE TABLE IF NOT EXISTS `tb_po_pending` (
   PRIMARY KEY (`id`),
   KEY `fk_sup` (`kd_sup`),
   KEY `fk_barang` (`kd_barang`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_po_received`
 CREATE TABLE IF NOT EXISTS `tb_po_received` (
@@ -1244,7 +1244,7 @@ CREATE TABLE IF NOT EXISTS `tb_po_received` (
   PRIMARY KEY (`id_detail_lpb`),
   KEY `idx_no_po` (`no_po`),
   KEY `idx_kd_barang` (`kd_barang`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_pre_po_adjustment_log`
 CREATE TABLE IF NOT EXISTS `tb_pre_po_adjustment_log` (
@@ -1259,7 +1259,7 @@ CREATE TABLE IF NOT EXISTS `tb_pre_po_adjustment_log` (
   `dilakukan_oleh` varchar(100) NOT NULL,
   `dilakukan_pada` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_log`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_pre_po_diskon_history`
 CREATE TABLE IF NOT EXISTS `tb_pre_po_diskon_history` (
@@ -1277,7 +1277,7 @@ CREATE TABLE IF NOT EXISTS `tb_pre_po_diskon_history` (
   PRIMARY KEY (`id`),
   KEY `idx_kd_po` (`kd_po`),
   KEY `idx_id_diskon_source` (`id_diskon_source`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_pre_po_invoice_adjustment`
 CREATE TABLE IF NOT EXISTS `tb_pre_po_invoice_adjustment` (
@@ -1304,15 +1304,15 @@ CREATE TABLE IF NOT EXISTS `tb_pre_po_invoice_adjustment` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_kd_po_barang` (`kd_po`,`kd_barang`),
   KEY `idx_kd_po` (`kd_po`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_pricelist_barang`
 CREATE TABLE IF NOT EXISTS `tb_pricelist_barang` (
   `id_pricelist` int NOT NULL AUTO_INCREMENT,
-  `kd_barang` varchar(50) COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `kd_suplier` varchar(50) COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `nama_barang` varchar(255) COLLATE utf8mb4_general_ci NOT NULL,
-  `satuan` varchar(50) COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'Pcs',
+  `kd_barang` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `kd_suplier` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nama_barang` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `satuan` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Pcs',
   `hpp_avg_base` decimal(18,4) NOT NULL DEFAULT '0.0000',
   `margin_persen` decimal(7,2) NOT NULL DEFAULT '20.00',
   `margin_nominal` decimal(18,4) NOT NULL DEFAULT '0.0000',
@@ -1321,115 +1321,115 @@ CREATE TABLE IF NOT EXISTS `tb_pricelist_barang` (
   `ppn_nominal` decimal(18,4) NOT NULL DEFAULT '0.0000',
   `harga_jual_inc_ppn` decimal(18,4) NOT NULL DEFAULT '0.0000',
   `harga_minimum_jual` decimal(18,4) NOT NULL DEFAULT '0.0000',
-  `tier_customer` varchar(50) COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'REGULAR',
-  `status` enum('ACTIVE','INACTIVE') COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'ACTIVE',
-  `updated_by` varchar(100) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `tier_customer` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'REGULAR',
+  `status` enum('ACTIVE','INACTIVE') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE',
+  `updated_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `effective_date` date NOT NULL,
   `rasio_konversi` decimal(15,2) NOT NULL DEFAULT '1.00',
   PRIMARY KEY (`id_pricelist`),
   KEY `idx_kd_barang` (`kd_barang`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_pricelist_barang_history`
 CREATE TABLE IF NOT EXISTS `tb_pricelist_barang_history` (
   `id_history` int NOT NULL AUTO_INCREMENT,
   `id_pricelist` int NOT NULL DEFAULT '0',
-  `kd_barang` varchar(50) COLLATE utf8mb4_general_ci NOT NULL DEFAULT '',
+  `kd_barang` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   `hpp_avg_lama` decimal(18,4) NOT NULL DEFAULT '0.0000',
   `hpp_avg_baru` decimal(18,4) NOT NULL DEFAULT '0.0000',
   `harga_jual_lama` decimal(18,4) NOT NULL DEFAULT '0.0000',
   `harga_jual_baru` decimal(18,4) NOT NULL DEFAULT '0.0000',
-  `alasan_perubahan` text COLLATE utf8mb4_general_ci,
-  `changed_by` varchar(100) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `alasan_perubahan` text COLLATE utf8mb4_unicode_ci,
+  `changed_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `changed_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `ref_lpb_id` int DEFAULT NULL,
   PRIMARY KEY (`id_history`),
   KEY `idx_kd_barang` (`kd_barang`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_pricelist_change_logs`
 CREATE TABLE IF NOT EXISTS `tb_pricelist_change_logs` (
   `id_log` int NOT NULL AUTO_INCREMENT,
   `id_item` int NOT NULL DEFAULT '0',
-  `sheet_type` varchar(30) COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'UTAMA',
-  `kode_barang` varchar(50) COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `deskripsi` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `field_name` varchar(100) COLLATE utf8mb4_general_ci NOT NULL,
-  `old_value` text COLLATE utf8mb4_general_ci,
-  `new_value` text COLLATE utf8mb4_general_ci,
-  `tgl_info` varchar(150) COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `asal_info` text COLLATE utf8mb4_general_ci,
-  `changed_by` varchar(100) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `sheet_type` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UTAMA',
+  `kode_barang` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `deskripsi` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `field_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `old_value` text COLLATE utf8mb4_unicode_ci,
+  `new_value` text COLLATE utf8mb4_unicode_ci,
+  `tgl_info` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `asal_info` text COLLATE utf8mb4_unicode_ci,
+  `changed_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `changed_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_log`),
   KEY `idx_id_item` (`id_item`),
   KEY `idx_kode_barang` (`kode_barang`),
   KEY `idx_changed_at` (`changed_at`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_pricelist_qty_headers`
 CREATE TABLE IF NOT EXISTS `tb_pricelist_qty_headers` (
   `id_header` int NOT NULL AUTO_INCREMENT,
-  `sheet_type` enum('UTAMA','MULSA','PRODUK_ABC') COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'UTAMA',
-  `excel_col_key` varchar(15) COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `header_label` varchar(100) COLLATE utf8mb4_general_ci NOT NULL,
+  `sheet_type` enum('UTAMA','MULSA','PRODUK_ABC') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UTAMA',
+  `excel_col_key` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `header_label` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `sort_order` int NOT NULL DEFAULT '1',
   `is_active` tinyint(1) NOT NULL DEFAULT '1',
-  `created_by` varchar(100) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `created_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_header`),
   KEY `idx_sheet_active_sort` (`sheet_type`,`is_active`,`sort_order`)
-) ENGINE=InnoDB AUTO_INCREMENT=26 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=26 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_pricelist_qty_values`
 CREATE TABLE IF NOT EXISTS `tb_pricelist_qty_values` (
   `id_value` int NOT NULL AUTO_INCREMENT,
   `id_item` int NOT NULL,
   `id_header` int NOT NULL,
-  `raw_value` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `raw_value` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `harga_nominal` decimal(18,2) NOT NULL DEFAULT '0.00',
-  `satuan_basis` varchar(20) COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'BOX',
-  `catatan_promo` text COLLATE utf8mb4_general_ci,
-  `updated_by` varchar(100) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `satuan_basis` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'BOX',
+  `catatan_promo` text COLLATE utf8mb4_unicode_ci,
+  `updated_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_value`),
   UNIQUE KEY `uk_item_header` (`id_item`,`id_header`),
   KEY `idx_header` (`id_header`)
-) ENGINE=InnoDB AUTO_INCREMENT=226 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=226 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_pricelist_sheet_items`
 CREATE TABLE IF NOT EXISTS `tb_pricelist_sheet_items` (
   `id_item` int NOT NULL AUTO_INCREMENT,
-  `sheet_type` enum('UTAMA','MULSA','PRODUK_ABC') COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'UTAMA',
-  `sub_group_periode` varchar(150) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `sheet_type` enum('UTAMA','MULSA','PRODUK_ABC') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UTAMA',
+  `sub_group_periode` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `row_order` int NOT NULL DEFAULT '0',
-  `kode_barang` varchar(50) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `kode_barang` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `is_master_linked` tinyint(1) NOT NULL DEFAULT '0',
-  `deskripsi` varchar(255) COLLATE utf8mb4_general_ci NOT NULL,
-  `kategori` varchar(20) COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `suplier` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `kd_suplier` varchar(50) COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `satuan_basis` varchar(20) COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'PCS',
+  `deskripsi` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `kategori` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `suplier` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `kd_suplier` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `satuan_basis` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'PCS',
   `berat_roll_kg` decimal(10,2) NOT NULL DEFAULT '0.00',
-  `harga_r1_raw` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `harga_r1_raw` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `harga_r1_nominal` decimal(18,2) NOT NULL DEFAULT '0.00',
-  `harga_r1_catatan` text COLLATE utf8mb4_general_ci,
-  `harga_r2_raw` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `harga_r1_catatan` text COLLATE utf8mb4_unicode_ci,
+  `harga_r2_raw` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `harga_r2_nominal` decimal(18,2) NOT NULL DEFAULT '0.00',
-  `harga_r2_catatan` text COLLATE utf8mb4_general_ci,
-  `harga_program_raw` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `harga_r2_catatan` text COLLATE utf8mb4_unicode_ci,
+  `harga_program_raw` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `harga_program_nominal` decimal(18,2) NOT NULL DEFAULT '0.00',
-  `harga_program_catatan` text COLLATE utf8mb4_general_ci,
-  `catatan_promo` text COLLATE utf8mb4_general_ci,
-  `keterangan` text COLLATE utf8mb4_general_ci,
+  `harga_program_catatan` text COLLATE utf8mb4_unicode_ci,
+  `catatan_promo` text COLLATE utf8mb4_unicode_ci,
+  `keterangan` text COLLATE utf8mb4_unicode_ci,
   `tgl_info_date` date DEFAULT NULL,
-  `tgl_info_text` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `asal_info` text COLLATE utf8mb4_general_ci,
-  `status_kode_catatan` varchar(100) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `tgl_info_text` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `asal_info` text COLLATE utf8mb4_unicode_ci,
+  `status_kode_catatan` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `is_active` tinyint(1) NOT NULL DEFAULT '1',
-  `updated_by` varchar(100) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `updated_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_item`),
@@ -1439,39 +1439,39 @@ CREATE TABLE IF NOT EXISTS `tb_pricelist_sheet_items` (
   KEY `idx_kategori` (`kategori`),
   KEY `idx_sub_group` (`sub_group_periode`),
   KEY `idx_row_order` (`sheet_type`,`row_order`)
-) ENGINE=InnoDB AUTO_INCREMENT=3401 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3401 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_pricelist_view_config`
 CREATE TABLE IF NOT EXISTS `tb_pricelist_view_config` (
   `id_config` int NOT NULL AUTO_INCREMENT,
-  `target_type` enum('GLOBAL','ROLE','USER') COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'GLOBAL',
-  `target_value` varchar(150) COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'DEFAULT',
+  `target_type` enum('GLOBAL','ROLE','USER') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'GLOBAL',
+  `target_value` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'DEFAULT',
   `allow_access` tinyint(1) NOT NULL DEFAULT '0',
-  `allowed_tabs_json` text COLLATE utf8mb4_general_ci,
-  `allowed_columns_json` text COLLATE utf8mb4_general_ci,
-  `allowed_actions_json` text COLLATE utf8mb4_general_ci,
-  `default_display_mode` enum('BADGE','SPREADSHEET') COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'BADGE',
-  `updated_by` varchar(100) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `allowed_tabs_json` text COLLATE utf8mb4_unicode_ci,
+  `allowed_columns_json` text COLLATE utf8mb4_unicode_ci,
+  `allowed_actions_json` text COLLATE utf8mb4_unicode_ci,
+  `default_display_mode` enum('BADGE','SPREADSHEET') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'BADGE',
+  `updated_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_config`),
   UNIQUE KEY `uk_target` (`target_type`,`target_value`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_retur_approval_setting`
 CREATE TABLE IF NOT EXISTS `tb_retur_approval_setting` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `role_key` varchar(50) COLLATE utf8mb4_general_ci NOT NULL,
+  `role_key` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
   `user_id` int unsigned NOT NULL,
-  `username` varchar(100) COLLATE utf8mb4_general_ci NOT NULL,
-  `nama_user` varchar(150) COLLATE utf8mb4_general_ci NOT NULL,
-  `created_by` varchar(100) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `username` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nama_user` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_role_user` (`role_key`,`user_id`),
   KEY `idx_role_key` (`role_key`),
   KEY `idx_user_id` (`user_id`),
   KEY `idx_username` (`username`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_retur_pembelian`
 CREATE TABLE IF NOT EXISTS `tb_retur_pembelian` (
@@ -1517,7 +1517,7 @@ CREATE TABLE IF NOT EXISTS `tb_retur_pembelian` (
   KEY `idx_status` (`status`),
   KEY `idx_jurnal` (`id_jurnal`),
   KEY `idx_status_persiapan` (`status_persiapan`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_retur_pembelian_detail`
 CREATE TABLE IF NOT EXISTS `tb_retur_pembelian_detail` (
@@ -1543,7 +1543,7 @@ CREATE TABLE IF NOT EXISTS `tb_retur_pembelian_detail` (
   KEY `idx_detail_lpb` (`id_detail_lpb`),
   KEY `idx_barang_batch` (`kd_barang`,`no_lot`,`expired_date`),
   KEY `idx_detail_is_disiapkan` (`is_disiapkan`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_retur_pembelian_log`
 CREATE TABLE IF NOT EXISTS `tb_retur_pembelian_log` (
@@ -1561,14 +1561,14 @@ CREATE TABLE IF NOT EXISTS `tb_retur_pembelian_log` (
   PRIMARY KEY (`id_log`),
   KEY `idx_retur_log` (`id_retur_pembelian`),
   KEY `idx_action` (`action_type`)
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_satuan`
 CREATE TABLE IF NOT EXISTS `tb_satuan` (
   `id_satuan` int NOT NULL AUTO_INCREMENT,
   `nm_satuan` text NOT NULL,
   PRIMARY KEY (`id_satuan`)
-) ENGINE=InnoDB AUTO_INCREMENT=25 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=25 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_service_truk`
 CREATE TABLE IF NOT EXISTS `tb_service_truk` (
@@ -1582,14 +1582,14 @@ CREATE TABLE IF NOT EXISTS `tb_service_truk` (
   `update_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `update_sblm` text NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=25 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=25 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_set_tax`
 CREATE TABLE IF NOT EXISTS `tb_set_tax` (
   `id_tax` int NOT NULL AUTO_INCREMENT,
   `nm_tax` int NOT NULL,
   PRIMARY KEY (`id_tax`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_spr_detail`
 CREATE TABLE IF NOT EXISTS `tb_spr_detail` (
@@ -1610,7 +1610,7 @@ CREATE TABLE IF NOT EXISTS `tb_spr_detail` (
   `alasan_harga_tidak_sesuai` tinyint(1) NOT NULL DEFAULT '0',
   `alasan_spr_intern` tinyint(1) NOT NULL DEFAULT '0',
   `alasan_lainlain` varchar(300) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_spr_header`
 CREATE TABLE IF NOT EXISTS `tb_spr_header` (
@@ -1639,7 +1639,7 @@ CREATE TABLE IF NOT EXISTS `tb_spr_header` (
   `create_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `update_by` varchar(150) DEFAULT NULL,
   `update_at` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_stock_hold`
 CREATE TABLE IF NOT EXISTS `tb_stock_hold` (
@@ -1659,7 +1659,7 @@ CREATE TABLE IF NOT EXISTS `tb_stock_hold` (
   `released_at` datetime DEFAULT NULL,
   `no_lot` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_tamu`
 CREATE TABLE IF NOT EXISTS `tb_tamu` (
@@ -1675,7 +1675,7 @@ CREATE TABLE IF NOT EXISTS `tb_tamu` (
   `keterangan` varchar(255) NOT NULL,
   `nm_inputer` text NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=2280 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2280 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_tamu_lby`
 CREATE TABLE IF NOT EXISTS `tb_tamu_lby` (
@@ -1691,7 +1691,7 @@ CREATE TABLE IF NOT EXISTS `tb_tamu_lby` (
   `keterangan` varchar(255) NOT NULL,
   `nm_inputer` text NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=4227 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=4227 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_terima_paket`
 CREATE TABLE IF NOT EXISTS `tb_terima_paket` (
@@ -1708,7 +1708,7 @@ CREATE TABLE IF NOT EXISTS `tb_terima_paket` (
   `inputer` text NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=386 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=386 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_test_market_position`
 CREATE TABLE IF NOT EXISTS `tb_test_market_position` (
@@ -1740,7 +1740,7 @@ CREATE TABLE IF NOT EXISTS `tb_test_market_position` (
   KEY `idx_test_market_customer` (`kd_customer`,`status`),
   KEY `idx_test_market_barang` (`kd_barang`,`status`),
   KEY `idx_test_market_faktur` (`id_faktur`,`no_faktur`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_test_market_realisasi`
 CREATE TABLE IF NOT EXISTS `tb_test_market_realisasi` (
@@ -1766,7 +1766,7 @@ CREATE TABLE IF NOT EXISTS `tb_test_market_realisasi` (
   KEY `idx_test_market_realisasi_position` (`id_position`,`status`),
   KEY `idx_test_market_realisasi_tanggal` (`tanggal_realisasi`),
   KEY `idx_no_faktur_realisasi` (`no_faktur_realisasi`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_tim`
 CREATE TABLE IF NOT EXISTS `tb_tim` (
@@ -1774,7 +1774,7 @@ CREATE TABLE IF NOT EXISTS `tb_tim` (
   `nama_tim` varchar(100) NOT NULL,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_tmp_lap_distribusi`
 CREATE TABLE IF NOT EXISTS `tb_tmp_lap_distribusi` (
@@ -1794,7 +1794,7 @@ CREATE TABLE IF NOT EXISTS `tb_tmp_lap_distribusi` (
   `status` text NOT NULL,
   `keterangan` text NOT NULL,
   PRIMARY KEY (`id_lap_dis`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_tmp_mutasi`
 CREATE TABLE IF NOT EXISTS `tb_tmp_mutasi` (
@@ -1814,7 +1814,7 @@ CREATE TABLE IF NOT EXISTS `tb_tmp_mutasi` (
   KEY `idx_barang_exp` (`nama_barang`(255),`exp_date`(255)) USING BTREE,
   KEY `idx_tmp_mutasi_user` (`user_inputer`),
   KEY `idx_tmp_mutasi_kode` (`kode_barang`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_tmp_po_received`
 CREATE TABLE IF NOT EXISTS `tb_tmp_po_received` (
@@ -1830,26 +1830,26 @@ CREATE TABLE IF NOT EXISTS `tb_tmp_po_received` (
   `harga_satuan` decimal(18,4) NOT NULL DEFAULT '0.0000',
   `harga_satuan_kecil` decimal(18,4) NOT NULL DEFAULT '0.0000',
   `total_harga` decimal(18,4) NOT NULL DEFAULT '0.0000'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_tmp_retur_pembelian`
 CREATE TABLE IF NOT EXISTS `tb_tmp_retur_pembelian` (
   `id` int NOT NULL AUTO_INCREMENT,
-  `kd_supplier` varchar(100) COLLATE utf8mb4_general_ci NOT NULL,
-  `nama_supplier` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `gudang_id` varchar(30) COLLATE utf8mb4_general_ci NOT NULL,
-  `kd_barang` varchar(100) COLLATE utf8mb4_general_ci NOT NULL,
-  `nama_barang` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `satuan` varchar(50) COLLATE utf8mb4_general_ci DEFAULT 'PCS',
-  `no_lot` varchar(50) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `kd_supplier` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nama_supplier` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `gudang_id` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `kd_barang` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nama_barang` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `satuan` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT 'PCS',
+  `no_lot` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `expired_date` date DEFAULT NULL,
   `qty_retur` decimal(18,2) NOT NULL DEFAULT '0.00',
-  `user_inputer` varchar(100) COLLATE utf8mb4_general_ci NOT NULL,
+  `user_inputer` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_tmp_user` (`user_inputer`),
   KEY `idx_tmp_supplier` (`kd_supplier`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_truck`
 CREATE TABLE IF NOT EXISTS `tb_truck` (
@@ -1860,7 +1860,7 @@ CREATE TABLE IF NOT EXISTS `tb_truck` (
   `nm_driver` text NOT NULL,
   `status` varchar(25) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_truk`
 CREATE TABLE IF NOT EXISTS `tb_truk` (
@@ -1868,7 +1868,7 @@ CREATE TABLE IF NOT EXISTS `tb_truk` (
   `nolambung` varchar(25) DEFAULT NULL,
   `noplat` text,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tb_user_dashboard_access`
 CREATE TABLE IF NOT EXISTS `tb_user_dashboard_access` (
@@ -1904,46 +1904,46 @@ CREATE TABLE IF NOT EXISTS `tb_user_facility` (
   UNIQUE KEY `uniq_user_facility` (`user_id`,`facility_key`),
   KEY `idx_facility_key` (`facility_key`),
   KEY `idx_module_key` (`module_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tberp_bundling_assembly`
 CREATE TABLE IF NOT EXISTS `tberp_bundling_assembly` (
   `id_assembly` int NOT NULL AUTO_INCREMENT,
-  `no_assembly` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `no_assembly` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `id_request` int DEFAULT NULL,
   `id_gudang_asal` int DEFAULT '2',
-  `no_request` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `no_request` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `tanggal` date NOT NULL,
-  `kode_paket` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `nama_paket` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `kode_paket` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nama_paket` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `id_gudang` int NOT NULL,
   `id_penyesuaian` bigint DEFAULT NULL,
-  `no_penyesuaian` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `no_penyesuaian` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `qty_assembly` decimal(15,3) NOT NULL,
-  `satuan` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'Box',
-  `no_lot_paket` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT '-',
+  `satuan` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'Box',
+  `no_lot_paket` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT '-',
   `expired_date_paket` date DEFAULT NULL,
   `total_nilai_hpp` decimal(18,2) DEFAULT '0.00',
   `hpp_per_paket` decimal(18,2) DEFAULT '0.00',
-  `user_input` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `keterangan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `user_input` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `keterangan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_assembly`),
   UNIQUE KEY `idx_no_assembly` (`no_assembly`),
   KEY `idx_assembly_request` (`id_request`),
   KEY `idx_assembly_paket` (`kode_paket`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tberp_bundling_assembly_detail`
 CREATE TABLE IF NOT EXISTS `tberp_bundling_assembly_detail` (
   `id_asm_detail` int NOT NULL AUTO_INCREMENT,
   `id_assembly` int NOT NULL,
-  `kode_barang_komponen` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `nama_barang_komponen` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `no_lot` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT '-',
+  `kode_barang_komponen` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nama_barang_komponen` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `no_lot` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT '-',
   `expired_date` date DEFAULT NULL,
   `qty_digunakan` decimal(15,3) NOT NULL,
-  `satuan` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'Pcs',
+  `satuan` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'Pcs',
   `is_innerbox` tinyint(1) NOT NULL DEFAULT '0',
   `qty_innerbox` decimal(15,3) NOT NULL DEFAULT '0.000',
   `isi_per_innerbox` decimal(15,3) NOT NULL DEFAULT '0.000',
@@ -1952,143 +1952,143 @@ CREATE TABLE IF NOT EXISTS `tberp_bundling_assembly_detail` (
   PRIMARY KEY (`id_asm_detail`),
   KEY `idx_asm_parent` (`id_assembly`),
   KEY `idx_asm_komponen` (`kode_barang_komponen`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tberp_bundling_disassembly`
 CREATE TABLE IF NOT EXISTS `tberp_bundling_disassembly` (
   `id_disassembly` int NOT NULL AUTO_INCREMENT,
-  `no_disassembly` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `no_disassembly` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `tanggal` date NOT NULL,
-  `kode_paket` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `nama_paket` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `kode_paket` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nama_paket` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `id_gudang` int NOT NULL,
   `qty_disassembly` decimal(15,3) NOT NULL,
-  `satuan` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'Box',
-  `no_lot_paket` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT '-',
+  `satuan` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'Box',
+  `no_lot_paket` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT '-',
   `expired_date_paket` date DEFAULT NULL,
   `total_nilai_hpp` decimal(18,2) DEFAULT '0.00',
-  `alasan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `user_input` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `alasan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `user_input` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_disassembly`),
   UNIQUE KEY `idx_no_disassembly` (`no_disassembly`),
   KEY `idx_dsb_paket` (`kode_paket`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tberp_bundling_disassembly_detail`
 CREATE TABLE IF NOT EXISTS `tberp_bundling_disassembly_detail` (
   `id_dsb_detail` int NOT NULL AUTO_INCREMENT,
   `id_disassembly` int NOT NULL,
-  `kode_barang_komponen` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `nama_barang_komponen` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `no_lot` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT '-',
+  `kode_barang_komponen` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nama_barang_komponen` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `no_lot` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT '-',
   `expired_date` date DEFAULT NULL,
   `qty_kembali` decimal(15,3) NOT NULL,
-  `satuan` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'Pcs',
+  `satuan` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'Pcs',
   `hpp_satuan` decimal(18,2) DEFAULT '0.00',
   `total_hpp` decimal(18,2) DEFAULT '0.00',
   PRIMARY KEY (`id_dsb_detail`),
   KEY `idx_dsb_parent` (`id_disassembly`),
   KEY `idx_dsb_komponen` (`kode_barang_komponen`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tberp_bundling_formula`
 CREATE TABLE IF NOT EXISTS `tberp_bundling_formula` (
   `id_formula` int NOT NULL AUTO_INCREMENT,
-  `kode_paket` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `nama_paket` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `satuan_paket` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'Box',
+  `kode_paket` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nama_paket` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `satuan_paket` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'Box',
   `is_innerbox` tinyint(1) NOT NULL DEFAULT '0',
   `jumlah_innerbox` decimal(15,3) NOT NULL DEFAULT '0.000',
-  `satuan_innerbox` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'Innerbox',
+  `satuan_innerbox` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'Innerbox',
   `biaya_innerbox` decimal(18,2) NOT NULL DEFAULT '0.00',
   `biaya_outerbox` decimal(18,2) NOT NULL DEFAULT '0.00',
   `biaya_kemasan_lain` decimal(18,2) NOT NULL DEFAULT '0.00',
-  `keterangan_biaya_kemasan` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `rincian_biaya_kemasan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
-  `keterangan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `keterangan_biaya_kemasan` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `rincian_biaya_kemasan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `keterangan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `is_active` tinyint(1) DEFAULT '1',
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_formula`),
   UNIQUE KEY `idx_kode_paket` (`kode_paket`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tberp_bundling_formula_detail`
 CREATE TABLE IF NOT EXISTS `tberp_bundling_formula_detail` (
   `id_detail` int NOT NULL AUTO_INCREMENT,
   `id_formula` int NOT NULL,
-  `kode_barang_komponen` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `nama_barang_komponen` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `kode_barang_komponen` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nama_barang_komponen` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `qty_komponen` decimal(15,3) NOT NULL DEFAULT '1.000',
-  `satuan` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'Pcs',
+  `satuan` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'Pcs',
   `is_innerbox` tinyint(1) NOT NULL DEFAULT '0',
   `qty_innerbox` decimal(15,3) NOT NULL DEFAULT '0.000',
   `isi_per_innerbox` decimal(15,3) NOT NULL DEFAULT '0.000',
-  `satuan_innerbox` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'Innerbox',
+  `satuan_innerbox` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'Innerbox',
   PRIMARY KEY (`id_detail`),
   KEY `idx_formula_id` (`id_formula`),
   KEY `idx_komponen` (`kode_barang_komponen`)
-) ENGINE=InnoDB AUTO_INCREMENT=37 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=37 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tberp_bundling_request`
 CREATE TABLE IF NOT EXISTS `tberp_bundling_request` (
   `id_request` int NOT NULL AUTO_INCREMENT,
-  `no_request` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `no_request` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `tanggal_request` date NOT NULL,
-  `kode_paket` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `nama_paket` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `kode_paket` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nama_paket` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `id_gudang_tujuan` int NOT NULL,
   `id_gudang_asal` int NOT NULL DEFAULT '2',
   `qty_request` decimal(15,3) NOT NULL,
   `qty_realisasi` decimal(15,3) NOT NULL DEFAULT '0.000',
-  `satuan` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'Box',
+  `satuan` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'Box',
   `is_innerbox` tinyint(1) NOT NULL DEFAULT '0',
   `jumlah_innerbox` decimal(15,3) NOT NULL DEFAULT '0.000',
   `total_innerbox` decimal(15,3) NOT NULL DEFAULT '0.000',
-  `satuan_innerbox` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'Innerbox',
+  `satuan_innerbox` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'Innerbox',
   `biaya_innerbox` decimal(18,2) NOT NULL DEFAULT '0.00',
   `biaya_outerbox` decimal(18,2) NOT NULL DEFAULT '0.00',
   `biaya_kemasan_lain` decimal(18,2) NOT NULL DEFAULT '0.00',
-  `keterangan_biaya_kemasan` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `rincian_biaya_kemasan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `keterangan_biaya_kemasan` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `rincian_biaya_kemasan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `total_biaya_kemasan_per_paket` decimal(18,2) NOT NULL DEFAULT '0.00',
   `total_biaya_kemasan_keseluruhan` decimal(18,2) NOT NULL DEFAULT '0.00',
   `estimasi_hpp_bahan_per_paket` decimal(18,2) NOT NULL DEFAULT '0.00',
   `estimasi_hpp_per_paket` decimal(18,2) DEFAULT '0.00',
   `estimasi_total_modal` decimal(18,2) DEFAULT '0.00',
-  `status` enum('MENUNGGU_PROSES','PROSES_SEBAGIAN','SELESAI','BATAL') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'MENUNGGU_PROSES',
-  `user_request` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `keterangan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `status` enum('MENUNGGU_PROSES','PROSES_SEBAGIAN','SELESAI','BATAL') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'MENUNGGU_PROSES',
+  `user_request` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `keterangan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_request`),
   UNIQUE KEY `idx_no_request` (`no_request`),
   KEY `idx_kode_paket_req` (`kode_paket`),
   KEY `idx_status_req` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tberp_bundling_request_detail`
 CREATE TABLE IF NOT EXISTS `tberp_bundling_request_detail` (
   `id_req_detail` int NOT NULL AUTO_INCREMENT,
   `id_request` int NOT NULL,
-  `kode_barang_komponen` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `nama_barang_komponen` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `kode_barang_komponen` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nama_barang_komponen` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `qty_per_paket` decimal(15,3) NOT NULL DEFAULT '1.000',
   `qty_total_kebutuhan` decimal(15,3) NOT NULL,
   `qty_terpenuhi` decimal(15,3) NOT NULL DEFAULT '0.000',
   `hpp_satuan` decimal(18,2) DEFAULT '0.00',
   `subtotal_hpp` decimal(18,2) DEFAULT '0.00',
-  `satuan` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'Pcs',
+  `satuan` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'Pcs',
   `is_innerbox` tinyint(1) NOT NULL DEFAULT '0',
   `qty_innerbox` decimal(15,3) NOT NULL DEFAULT '0.000',
   `isi_per_innerbox` decimal(15,3) NOT NULL DEFAULT '0.000',
-  `satuan_innerbox` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'Innerbox',
+  `satuan_innerbox` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'Innerbox',
   `total_innerbox_kebutuhan` decimal(15,3) NOT NULL DEFAULT '0.000',
   PRIMARY KEY (`id_req_detail`),
   KEY `idx_request_id` (`id_request`),
   KEY `idx_req_komponen` (`kode_barang_komponen`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tberp_stock_batch`
 CREATE TABLE IF NOT EXISTS `tberp_stock_batch` (
@@ -2105,7 +2105,7 @@ CREATE TABLE IF NOT EXISTS `tberp_stock_batch` (
   UNIQUE KEY `uniq_batch` (`kd_barang`,`gudang_id`,`no_lot`,`expired_date`),
   KEY `idx_sb_gudang_kd_lot_exp` (`gudang_id`,`kd_barang`,`no_lot`,`expired_date`),
   KEY `idx_sb_kd_barang` (`kd_barang`)
-) ENGINE=InnoDB AUTO_INCREMENT=2445 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2445 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tberp_stock_ledger`
 CREATE TABLE IF NOT EXISTS `tberp_stock_ledger` (
@@ -2120,7 +2120,7 @@ CREATE TABLE IF NOT EXISTS `tberp_stock_ledger` (
   `ref_type` varchar(30) DEFAULT NULL,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=2484 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2484 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_akun`
 CREATE TABLE IF NOT EXISTS `tbkeu_akun` (
@@ -2147,7 +2147,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_akun` (
   KEY `idx_tbkeu_akun_tipe_status` (`tipe_akun`,`is_active`),
   CONSTRAINT `fk_tbkeu_akun_klasifikasi` FOREIGN KEY (`id_klasifikasi`) REFERENCES `tbkeu_klasifikasi_akun` (`id_klasifikasi`) ON UPDATE CASCADE,
   CONSTRAINT `fk_tbkeu_akun_parent` FOREIGN KEY (`parent_id`) REFERENCES `tbkeu_akun` (`id_akun`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=1093 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=1093 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_akun_karismaerp_ref`
 CREATE TABLE IF NOT EXISTS `tbkeu_akun_karismaerp_ref` (
@@ -2171,7 +2171,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_akun_karismaerp_ref` (
   CONSTRAINT `fk_tbkeu_akun_karismaerp_akun` FOREIGN KEY (`id_akun`) REFERENCES `tbkeu_akun` (`id_akun`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_tbkeu_akun_karismaerp_batch` FOREIGN KEY (`id_batch`) REFERENCES `tbkeu_karismaerp_import_batch` (`id_batch`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_tbkeu_akun_karismaerp_sub` FOREIGN KEY (`id_sub_klasifikasi`) REFERENCES `tbkeu_sub_klasifikasi_akun` (`id_sub_klasifikasi`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=502 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=502 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_closing_balance_account`
 CREATE TABLE IF NOT EXISTS `tbkeu_closing_balance_account` (
@@ -2182,20 +2182,20 @@ CREATE TABLE IF NOT EXISTS `tbkeu_closing_balance_account` (
   `period_debit` decimal(19,4) NOT NULL DEFAULT '0.0000',
   `period_credit` decimal(19,4) NOT NULL DEFAULT '0.0000',
   `ending_balance` decimal(19,4) NOT NULL DEFAULT '0.0000',
-  `normal_balance` enum('DEBIT','KREDIT') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `normal_balance` enum('DEBIT','KREDIT') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_closing_balance`),
   UNIQUE KEY `uk_closing_account` (`id_closing`,`id_akun`),
   KEY `idx_closing_balance_akun` (`id_akun`),
   CONSTRAINT `fk_closing_balance_akun` FOREIGN KEY (`id_akun`) REFERENCES `tbkeu_akun` (`id_akun`) ON UPDATE CASCADE,
   CONSTRAINT `fk_closing_balance_header` FOREIGN KEY (`id_closing`) REFERENCES `tbkeu_closing_period` (`id_closing`) ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_closing_config`
 CREATE TABLE IF NOT EXISTS `tbkeu_closing_config` (
   `id_config` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `config_key` varchar(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `config_value` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `config_key` varchar(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `config_value` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `id_akun` bigint unsigned DEFAULT NULL,
   `is_active` tinyint(1) NOT NULL DEFAULT '1',
   `updated_by` bigint DEFAULT NULL,
@@ -2204,15 +2204,15 @@ CREATE TABLE IF NOT EXISTS `tbkeu_closing_config` (
   UNIQUE KEY `uk_closing_config_key` (`config_key`),
   KEY `idx_closing_config_akun` (`id_akun`),
   CONSTRAINT `fk_closing_config_akun` FOREIGN KEY (`id_akun`) REFERENCES `tbkeu_akun` (`id_akun`) ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_closing_period`
 CREATE TABLE IF NOT EXISTS `tbkeu_closing_period` (
   `id_closing` bigint unsigned NOT NULL AUTO_INCREMENT,
   `id_periode` bigint unsigned NOT NULL,
   `closing_version` int unsigned NOT NULL,
-  `closing_type` enum('MONTH_END','YEAR_END') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'MONTH_END',
-  `status` enum('DRAFT','VALIDATING','READY_TO_APPROVE','APPROVED','EXECUTING','COMPLETED','REOPENED','SUPERSEDED','FAILED') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'DRAFT',
+  `closing_type` enum('MONTH_END','YEAR_END') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'MONTH_END',
+  `status` enum('DRAFT','VALIDATING','READY_TO_APPROVE','APPROVED','EXECUTING','COMPLETED','REOPENED','SUPERSEDED','FAILED') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'DRAFT',
   `cutoff_at` datetime NOT NULL,
   `source_watermark` datetime DEFAULT NULL,
   `requested_by` bigint NOT NULL,
@@ -2223,9 +2223,9 @@ CREATE TABLE IF NOT EXISTS `tbkeu_closing_period` (
   `executed_at` datetime DEFAULT NULL,
   `id_jurnal_penutup` bigint unsigned DEFAULT NULL,
   `net_income` decimal(19,4) NOT NULL DEFAULT '0.0000',
-  `snapshot_checksum` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `failure_message` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `notes` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `snapshot_checksum` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `failure_message` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `notes` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_closing`),
@@ -2234,34 +2234,34 @@ CREATE TABLE IF NOT EXISTS `tbkeu_closing_period` (
   KEY `idx_closing_jurnal` (`id_jurnal_penutup`),
   CONSTRAINT `fk_closing_jurnal` FOREIGN KEY (`id_jurnal_penutup`) REFERENCES `tbkeu_jurnal` (`id_jurnal`) ON UPDATE CASCADE,
   CONSTRAINT `fk_closing_periode` FOREIGN KEY (`id_periode`) REFERENCES `tbkeu_periode_fiskal` (`id_periode`) ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_closing_validation_detail`
 CREATE TABLE IF NOT EXISTS `tbkeu_closing_validation_detail` (
   `id_validation_detail` bigint unsigned NOT NULL AUTO_INCREMENT,
   `id_validation_run` bigint unsigned NOT NULL,
-  `rule_code` varchar(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `rule_version` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '1.0',
-  `severity` enum('BLOCKING','WARNING','INFO') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `status` enum('PASSED','FAILED') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `rule_code` varchar(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `rule_version` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '1.0',
+  `severity` enum('BLOCKING','WARNING','INFO') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` enum('PASSED','FAILED') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `expected_amount` decimal(19,4) DEFAULT NULL,
   `actual_amount` decimal(19,4) DEFAULT NULL,
   `difference_amount` decimal(19,4) DEFAULT NULL,
   `anomaly_count` int unsigned NOT NULL DEFAULT '0',
-  `message` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `reference_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `message` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `reference_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_validation_detail`),
   UNIQUE KEY `uk_validation_rule` (`id_validation_run`,`rule_code`),
   CONSTRAINT `fk_validation_detail_run` FOREIGN KEY (`id_validation_run`) REFERENCES `tbkeu_closing_validation_run` (`id_validation_run`) ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_closing_validation_run`
 CREATE TABLE IF NOT EXISTS `tbkeu_closing_validation_run` (
   `id_validation_run` bigint unsigned NOT NULL AUTO_INCREMENT,
   `id_closing` bigint unsigned NOT NULL,
   `run_number` int unsigned NOT NULL,
-  `status` enum('RUNNING','PASSED','FAILED') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'RUNNING',
+  `status` enum('RUNNING','PASSED','FAILED') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'RUNNING',
   `blocking_count` int unsigned NOT NULL DEFAULT '0',
   `warning_count` int unsigned NOT NULL DEFAULT '0',
   `started_by` bigint NOT NULL,
@@ -2270,7 +2270,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_closing_validation_run` (
   PRIMARY KEY (`id_validation_run`),
   UNIQUE KEY `uk_validation_run` (`id_closing`,`run_number`),
   CONSTRAINT `fk_validation_closing` FOREIGN KEY (`id_closing`) REFERENCES `tbkeu_closing_period` (`id_closing`) ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_dummy_source`
 CREATE TABLE IF NOT EXISTS `tbkeu_dummy_source` (
@@ -2291,7 +2291,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_dummy_source` (
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_dummy`),
   UNIQUE KEY `uk_tbkeu_dummy_source_no` (`source_no`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_jenis_jurnal`
 CREATE TABLE IF NOT EXISTS `tbkeu_jenis_jurnal` (
@@ -2306,7 +2306,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_jenis_jurnal` (
   PRIMARY KEY (`id_jenis_jurnal`),
   UNIQUE KEY `uk_tbkeu_jenis_jurnal_kode` (`kode_jenis_jurnal`),
   KEY `idx_tbkeu_jenis_jurnal_active` (`is_active`)
-) ENGINE=InnoDB AUTO_INCREMENT=31 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=31 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_jurnal`
 CREATE TABLE IF NOT EXISTS `tbkeu_jurnal` (
@@ -2351,7 +2351,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_jurnal` (
   CONSTRAINT `fk_tbkeu_jurnal_jenis` FOREIGN KEY (`id_jenis_jurnal`) REFERENCES `tbkeu_jenis_jurnal` (`id_jenis_jurnal`) ON UPDATE CASCADE,
   CONSTRAINT `fk_tbkeu_jurnal_periode` FOREIGN KEY (`id_periode`) REFERENCES `tbkeu_periode_fiskal` (`id_periode`) ON UPDATE CASCADE,
   CONSTRAINT `fk_tbkeu_jurnal_reversal` FOREIGN KEY (`reversal_of_journal_id`) REFERENCES `tbkeu_jurnal` (`id_jurnal`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_jurnal_detail`
 CREATE TABLE IF NOT EXISTS `tbkeu_jurnal_detail` (
@@ -2377,7 +2377,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_jurnal_detail` (
   KEY `idx_tbkeu_jurnal_detail_dokumen` (`nomor_dokumen`),
   CONSTRAINT `fk_tbkeu_jurnal_detail_akun` FOREIGN KEY (`id_akun`) REFERENCES `tbkeu_akun` (`id_akun`) ON UPDATE CASCADE,
   CONSTRAINT `fk_tbkeu_jurnal_detail_jurnal` FOREIGN KEY (`id_jurnal`) REFERENCES `tbkeu_jurnal` (`id_jurnal`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=51 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=51 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_jurnal_log`
 CREATE TABLE IF NOT EXISTS `tbkeu_jurnal_log` (
@@ -2391,7 +2391,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_jurnal_log` (
   KEY `idx_tbkeu_jurnal_log_jurnal` (`id_jurnal`),
   KEY `idx_tbkeu_jurnal_log_action` (`action`),
   CONSTRAINT `fk_tbkeu_jurnal_log_jurnal` FOREIGN KEY (`id_jurnal`) REFERENCES `tbkeu_jurnal` (`id_jurnal`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_karismaerp_import_batch`
 CREATE TABLE IF NOT EXISTS `tbkeu_karismaerp_import_batch` (
@@ -2413,7 +2413,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_karismaerp_import_batch` (
   `applied_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_batch`),
   UNIQUE KEY `uk_tbkeu_karismaerp_batch_code` (`batch_code`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_karismaerp_kelompok_jurnal`
 CREATE TABLE IF NOT EXISTS `tbkeu_karismaerp_kelompok_jurnal` (
@@ -2433,7 +2433,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_karismaerp_kelompok_jurnal` (
   KEY `idx_tbkeu_karismaerp_kelompok_kode` (`kode_kelompok`),
   KEY `idx_tbkeu_karismaerp_kelompok_batch` (`id_batch`),
   CONSTRAINT `fk_tbkeu_karismaerp_kelompok_batch` FOREIGN KEY (`id_batch`) REFERENCES `tbkeu_karismaerp_import_batch` (`id_batch`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=24 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=24 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_kas_keluar`
 CREATE TABLE IF NOT EXISTS `tbkeu_kas_keluar` (
@@ -2453,7 +2453,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_kas_keluar` (
   `updated_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id_kas_keluar`),
   UNIQUE KEY `no_referensi` (`no_referensi`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_kas_keluar_detail`
 CREATE TABLE IF NOT EXISTS `tbkeu_kas_keluar_detail` (
@@ -2465,7 +2465,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_kas_keluar_detail` (
   PRIMARY KEY (`id_kas_keluar_detail`),
   KEY `id_kas_keluar` (`id_kas_keluar`),
   CONSTRAINT `tbkeu_kas_keluar_detail_ibfk_1` FOREIGN KEY (`id_kas_keluar`) REFERENCES `tbkeu_kas_keluar` (`id_kas_keluar`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_kas_masuk`
 CREATE TABLE IF NOT EXISTS `tbkeu_kas_masuk` (
@@ -2485,7 +2485,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_kas_masuk` (
   `updated_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id_kas_masuk`),
   UNIQUE KEY `no_referensi` (`no_referensi`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_kas_masuk_detail`
 CREATE TABLE IF NOT EXISTS `tbkeu_kas_masuk_detail` (
@@ -2497,7 +2497,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_kas_masuk_detail` (
   PRIMARY KEY (`id_kas_masuk_detail`),
   KEY `id_kas_masuk` (`id_kas_masuk`),
   CONSTRAINT `tbkeu_kas_masuk_detail_ibfk_1` FOREIGN KEY (`id_kas_masuk`) REFERENCES `tbkeu_kas_masuk` (`id_kas_masuk`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_kasir_pilihan`
 CREATE TABLE IF NOT EXISTS `tbkeu_kasir_pilihan` (
@@ -2506,7 +2506,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_kasir_pilihan` (
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `nama_pilihan` (`nama_pilihan`)
-) ENGINE=InnoDB AUTO_INCREMENT=45 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=45 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_kasir_saldo`
 CREATE TABLE IF NOT EXISTS `tbkeu_kasir_saldo` (
@@ -2520,7 +2520,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_kasir_saldo` (
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_kelompok_dagang`
 CREATE TABLE IF NOT EXISTS `tbkeu_kelompok_dagang` (
@@ -2542,7 +2542,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_kelompok_dagang` (
   `KODEPENGIRIMANBELI` varchar(20) DEFAULT NULL,
   `KODEPENGIRIMANJUAL` varchar(20) DEFAULT NULL,
   PRIMARY KEY (`NOINDEX`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_klasifikasi_akun`
 CREATE TABLE IF NOT EXISTS `tbkeu_klasifikasi_akun` (
@@ -2558,7 +2558,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_klasifikasi_akun` (
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_klasifikasi`),
   UNIQUE KEY `uk_tbkeu_klasifikasi_kode` (`kode_klasifikasi`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_mapping_akun`
 CREATE TABLE IF NOT EXISTS `tbkeu_mapping_akun` (
@@ -2584,7 +2584,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_mapping_akun` (
   KEY `idx_tbkeu_mapping_akun` (`id_akun`),
   KEY `idx_tbkeu_mapping_scope` (`scope_type`,`scope_key`,`posting_event`,`is_active`),
   CONSTRAINT `fk_tbkeu_mapping_akun` FOREIGN KEY (`id_akun`) REFERENCES `tbkeu_akun` (`id_akun`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=88 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=88 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_nomor_dokumen`
 CREATE TABLE IF NOT EXISTS `tbkeu_nomor_dokumen` (
@@ -2595,7 +2595,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_nomor_dokumen` (
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_nomor`),
   UNIQUE KEY `uk_tbkeu_nomor_dokumen` (`kode_jenis_jurnal`,`periode_yyyymm`)
-) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_pembayaran`
 CREATE TABLE IF NOT EXISTS `tbkeu_pembayaran` (
@@ -2625,7 +2625,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_pembayaran` (
   KEY `idx_tbkeu_pembayaran_source` (`source_module`,`source_type`,`source_id`),
   KEY `idx_tbkeu_pembayaran_jurnal` (`id_jurnal`),
   CONSTRAINT `fk_tbkeu_pembayaran_jurnal` FOREIGN KEY (`id_jurnal`) REFERENCES `tbkeu_jurnal` (`id_jurnal`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_pembayaran_alokasi`
 CREATE TABLE IF NOT EXISTS `tbkeu_pembayaran_alokasi` (
@@ -2643,7 +2643,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_pembayaran_alokasi` (
   UNIQUE KEY `uk_tbkeu_payment_alloc_line` (`id_pembayaran`,`nomor_baris`),
   KEY `idx_tbkeu_payment_alloc_invoice` (`invoice_source_module`,`invoice_source_type`,`invoice_source_id`,`invoice_no`),
   CONSTRAINT `fk_tbkeu_payment_alloc_payment` FOREIGN KEY (`id_pembayaran`) REFERENCES `tbkeu_pembayaran` (`id_pembayaran`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_pembayaran_faktur`
 CREATE TABLE IF NOT EXISTS `tbkeu_pembayaran_faktur` (
@@ -2682,7 +2682,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_pembayaran_faktur` (
   KEY `id_faktur` (`id_faktur`),
   KEY `no_faktur` (`no_faktur`),
   KEY `idx_no_faktur_konsinyasi` (`no_faktur_konsinyasi`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_penyesuaian_barang`
 CREATE TABLE IF NOT EXISTS `tbkeu_penyesuaian_barang` (
@@ -2701,7 +2701,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_penyesuaian_barang` (
   PRIMARY KEY (`id_penyesuaian`),
   KEY `idx_tanggal` (`tanggal`),
   KEY `idx_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_penyesuaian_barang_detail`
 CREATE TABLE IF NOT EXISTS `tbkeu_penyesuaian_barang_detail` (
@@ -2719,7 +2719,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_penyesuaian_barang_detail` (
   PRIMARY KEY (`id_detail`),
   KEY `idx_penyesuaian` (`id_penyesuaian`),
   CONSTRAINT `tbkeu_penyesuaian_barang_detail_ibfk_1` FOREIGN KEY (`id_penyesuaian`) REFERENCES `tbkeu_penyesuaian_barang` (`id_penyesuaian`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_periode_fiskal`
 CREATE TABLE IF NOT EXISTS `tbkeu_periode_fiskal` (
@@ -2740,7 +2740,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_periode_fiskal` (
   UNIQUE KEY `uk_tbkeu_periode_kode` (`kode_periode`),
   KEY `idx_tbkeu_periode_tanggal` (`tanggal_mulai`,`tanggal_selesai`),
   KEY `idx_tbkeu_periode_status` (`status`,`is_active`)
-) ENGINE=InnoDB AUTO_INCREMENT=29 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=29 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_periode_fiskal_log`
 CREATE TABLE IF NOT EXISTS `tbkeu_periode_fiskal_log` (
@@ -2755,7 +2755,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_periode_fiskal_log` (
   KEY `idx_tbkeu_periode_log_periode` (`id_periode`),
   KEY `idx_tbkeu_periode_log_action` (`action`,`approval_at`),
   CONSTRAINT `fk_tbkeu_periode_log_periode` FOREIGN KEY (`id_periode`) REFERENCES `tbkeu_periode_fiskal` (`id_periode`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_posting_exception`
 CREATE TABLE IF NOT EXISTS `tbkeu_posting_exception` (
@@ -2783,30 +2783,30 @@ CREATE TABLE IF NOT EXISTS `tbkeu_posting_exception` (
   KEY `idx_tbkeu_exception_source` (`source_module`,`source_type`,`source_id`,`posting_event`),
   KEY `idx_tbkeu_exception_jurnal` (`id_jurnal`),
   CONSTRAINT `fk_tbkeu_exception_jurnal` FOREIGN KEY (`id_jurnal`) REFERENCES `tbkeu_jurnal` (`id_jurnal`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_reopen_approval_log`
 CREATE TABLE IF NOT EXISTS `tbkeu_reopen_approval_log` (
   `id_approval_log` bigint unsigned NOT NULL AUTO_INCREMENT,
   `id_reopen` bigint unsigned NOT NULL,
-  `approval_level` enum('MANAGER','DIRECTOR') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `decision` enum('APPROVED','REJECTED') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `approval_level` enum('MANAGER','DIRECTOR') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `decision` enum('APPROVED','REJECTED') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `decision_by` bigint NOT NULL,
   `decision_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `note` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `note` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   PRIMARY KEY (`id_approval_log`),
   KEY `idx_reopen_approval` (`id_reopen`,`decision_at`),
   CONSTRAINT `fk_reopen_approval_request` FOREIGN KEY (`id_reopen`) REFERENCES `tbkeu_reopen_request` (`id_reopen`) ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_reopen_request`
 CREATE TABLE IF NOT EXISTS `tbkeu_reopen_request` (
   `id_reopen` bigint unsigned NOT NULL AUTO_INCREMENT,
   `id_periode` bigint unsigned NOT NULL,
   `id_closing` bigint unsigned NOT NULL,
-  `reason` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `correction_plan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `status` enum('PENDING_MANAGER','PENDING_DIRECTOR','APPROVED','REJECTED','EXPIRED','COMPLETED') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'PENDING_MANAGER',
+  `reason` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `correction_plan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` enum('PENDING_MANAGER','PENDING_DIRECTOR','APPROVED','REJECTED','EXPIRED','COMPLETED') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'PENDING_MANAGER',
   `requested_by` bigint NOT NULL,
   `requested_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `manager_approved_by` bigint DEFAULT NULL,
@@ -2815,13 +2815,13 @@ CREATE TABLE IF NOT EXISTS `tbkeu_reopen_request` (
   `director_approved_at` datetime DEFAULT NULL,
   `reopen_until` datetime DEFAULT NULL,
   `completed_at` datetime DEFAULT NULL,
-  `rejection_note` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `rejection_note` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id_reopen`),
   KEY `idx_reopen_period_status` (`id_periode`,`status`),
   KEY `fk_reopen_closing` (`id_closing`),
   CONSTRAINT `fk_reopen_closing` FOREIGN KEY (`id_closing`) REFERENCES `tbkeu_closing_period` (`id_closing`) ON UPDATE CASCADE,
   CONSTRAINT `fk_reopen_period` FOREIGN KEY (`id_periode`) REFERENCES `tbkeu_periode_fiskal` (`id_periode`) ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_report_rule_akun`
 CREATE TABLE IF NOT EXISTS `tbkeu_report_rule_akun` (
@@ -2848,7 +2848,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_report_rule_akun` (
   KEY `fk_tbkeu_report_rule_akun` (`id_akun`),
   CONSTRAINT `fk_tbkeu_report_rule_akun` FOREIGN KEY (`id_akun`) REFERENCES `tbkeu_akun` (`id_akun`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_tbkeu_report_rule_batch` FOREIGN KEY (`id_batch`) REFERENCES `tbkeu_karismaerp_import_batch` (`id_batch`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=498 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=498 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_saldo_awal_akun`
 CREATE TABLE IF NOT EXISTS `tbkeu_saldo_awal_akun` (
@@ -2869,7 +2869,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_saldo_awal_akun` (
   PRIMARY KEY (`id_saldo_awal`),
   UNIQUE KEY `uk_tbkeu_saldo_awal` (`id_akun`,`tanggal_saldo`),
   CONSTRAINT `fk_tbkeu_saldo_awal_akun` FOREIGN KEY (`id_akun`) REFERENCES `tbkeu_akun` (`id_akun`) ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_saldo_normal`
 CREATE TABLE IF NOT EXISTS `tbkeu_saldo_normal` (
@@ -2881,7 +2881,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_saldo_normal` (
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`kode_saldo`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_sub_klasifikasi_akun`
 CREATE TABLE IF NOT EXISTS `tbkeu_sub_klasifikasi_akun` (
@@ -2906,7 +2906,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_sub_klasifikasi_akun` (
   CONSTRAINT `fk_tbkeu_sub_klasifikasi_batch` FOREIGN KEY (`id_batch`) REFERENCES `tbkeu_karismaerp_import_batch` (`id_batch`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_tbkeu_sub_klasifikasi_header` FOREIGN KEY (`id_akun_header`) REFERENCES `tbkeu_akun` (`id_akun`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_tbkeu_sub_klasifikasi_klasifikasi` FOREIGN KEY (`id_klasifikasi`) REFERENCES `tbkeu_klasifikasi_akun` (`id_klasifikasi`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=37 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=37 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_tipe_kontrol`
 CREATE TABLE IF NOT EXISTS `tbkeu_tipe_kontrol` (
@@ -2918,7 +2918,7 @@ CREATE TABLE IF NOT EXISTS `tbkeu_tipe_kontrol` (
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`kode_tipe_kontrol`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbkeu_transaksi_kasir`
 CREATE TABLE IF NOT EXISTS `tbkeu_transaksi_kasir` (
@@ -2941,20 +2941,20 @@ CREATE TABLE IF NOT EXISTS `tbkeu_transaksi_kasir` (
   KEY `tanggal` (`tanggal`),
   KEY `jenis_transaksi` (`jenis_transaksi`),
   KEY `id_user` (`id_user`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tblpb_faktur_pajak`
 CREATE TABLE IF NOT EXISTS `tblpb_faktur_pajak` (
   `id_faktur_pajak` int NOT NULL AUTO_INCREMENT,
   `id_lpb` int NOT NULL,
-  `no_seri_fp` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `no_seri_fp` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `tgl_fp` date DEFAULT NULL,
   `tgl_terima_fp` date DEFAULT NULL,
   `tgl_input_fp` datetime DEFAULT CURRENT_TIMESTAMP,
-  `lapor_spt_masa` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `lapor_spt_masa` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id_faktur_pajak`),
   KEY `idx_fp_lpb` (`id_lpb`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_akun_tr`
 CREATE TABLE IF NOT EXISTS `tbpo_akun_tr` (
@@ -2966,7 +2966,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_akun_tr` (
   `update_by` varchar(25) NOT NULL,
   `update_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_akun`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_barang`
 CREATE TABLE IF NOT EXISTS `tbpo_barang` (
@@ -3021,7 +3021,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_barang` (
   KEY `idx_kd_suplier` (`kd_suplier`),
   KEY `idx_tbpo_barang_kode` (`kode_barang`),
   KEY `idx_tbpo_barang_nama` (`nama_barang`(100))
-) ENGINE=InnoDB AUTO_INCREMENT=7969 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=7969 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_barang_akun`
 CREATE TABLE IF NOT EXISTS `tbpo_barang_akun` (
@@ -3033,7 +3033,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_barang_akun` (
   `kode_akun_pengiriman_beli` varchar(30) DEFAULT NULL,
   `kode_akun_pengiriman_jual` varchar(30) DEFAULT NULL,
   PRIMARY KEY (`kode_barang`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_barang_nk`
 CREATE TABLE IF NOT EXISTS `tbpo_barang_nk` (
@@ -3056,14 +3056,14 @@ CREATE TABLE IF NOT EXISTS `tbpo_barang_nk` (
   PRIMARY KEY (`id_brg_nk`),
   KEY `idx_barang_nk_kd_barang` (`kd_barang`),
   KEY `idx_barang_nk_kd_lokasi` (`kd_lokasi`)
-) ENGINE=InnoDB AUTO_INCREMENT=882 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=882 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_barang_nk_lokasi`
 CREATE TABLE IF NOT EXISTS `tbpo_barang_nk_lokasi` (
   `id_lokasi` int NOT NULL AUTO_INCREMENT,
   `nama_lokasi` text NOT NULL,
   PRIMARY KEY (`id_lokasi`)
-) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_barang_packaging`
 CREATE TABLE IF NOT EXISTS `tbpo_barang_packaging` (
@@ -3078,7 +3078,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_barang_packaging` (
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id_packaging`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_detail_po`
 CREATE TABLE IF NOT EXISTS `tbpo_detail_po` (
@@ -3113,7 +3113,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_detail_po` (
   `kd_user` varchar(25) NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_det_po`)
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_detail_po_nk`
 CREATE TABLE IF NOT EXISTS `tbpo_detail_po_nk` (
@@ -3137,7 +3137,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_detail_po_nk` (
   `gbr_produk` varchar(255) NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_det_po_nk`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_detail_req`
 CREATE TABLE IF NOT EXISTS `tbpo_detail_req` (
@@ -3157,7 +3157,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_detail_req` (
   `sts_done` int NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_det_po_nk`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_diskon`
 CREATE TABLE IF NOT EXISTS `tbpo_diskon` (
@@ -3167,7 +3167,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_diskon` (
   `keterangan` varchar(255) NOT NULL,
   `nominal` double NOT NULL,
   PRIMARY KEY (`id_diskon`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_diskon_merk`
 CREATE TABLE IF NOT EXISTS `tbpo_diskon_merk` (
@@ -3182,7 +3182,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_diskon_merk` (
   PRIMARY KEY (`id_diskon`),
   KEY `idx_merk_barang` (`merk_barang`),
   KEY `idx_no_po` (`no_po`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_file_bukti_beli`
 CREATE TABLE IF NOT EXISTS `tbpo_file_bukti_beli` (
@@ -3194,7 +3194,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_file_bukti_beli` (
   `file_uploaded` varchar(255) NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_fk_bukti`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_file_nk`
 CREATE TABLE IF NOT EXISTS `tbpo_file_nk` (
@@ -3206,7 +3206,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_file_nk` (
   `file_uploaded` varchar(255) NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_file_nk`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_formula`
 CREATE TABLE IF NOT EXISTS `tbpo_formula` (
@@ -3224,14 +3224,14 @@ CREATE TABLE IF NOT EXISTS `tbpo_formula` (
   `updated_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id_formula`),
   UNIQUE KEY `kode_formula` (`kode_formula`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_formula_result`
 CREATE TABLE IF NOT EXISTS `tbpo_formula_result` (
   `id_result` int NOT NULL AUTO_INCREMENT,
   `id_po_detail` int DEFAULT NULL,
   `id_formula` int NOT NULL,
-  `input_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `input_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `formula_expression` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `result_value` decimal(20,6) NOT NULL,
   `result_label` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -3258,7 +3258,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_formula_variable` (
   PRIMARY KEY (`id_variable`),
   KEY `id_formula` (`id_formula`),
   CONSTRAINT `tbpo_formula_variable_ibfk_1` FOREIGN KEY (`id_formula`) REFERENCES `tbpo_formula` (`id_formula`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_generate_kd`
 CREATE TABLE IF NOT EXISTS `tbpo_generate_kd` (
@@ -3266,7 +3266,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_generate_kd` (
   `kd_barang` varchar(25) NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_generate_kd_ponk`
 CREATE TABLE IF NOT EXISTS `tbpo_generate_kd_ponk` (
@@ -3274,7 +3274,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_generate_kd_ponk` (
   `kd_barang` varchar(25) NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_generateqrcode`
 CREATE TABLE IF NOT EXISTS `tbpo_generateqrcode` (
@@ -3282,7 +3282,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_generateqrcode` (
   `kd_qrcode` varchar(25) NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_gqrcode`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_kat_br`
 CREATE TABLE IF NOT EXISTS `tbpo_kat_br` (
@@ -3291,7 +3291,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_kat_br` (
   `nama_kategori` text NOT NULL,
   `keterangan` text NOT NULL,
   PRIMARY KEY (`id_kat_br`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_note_barang`
 CREATE TABLE IF NOT EXISTS `tbpo_note_barang` (
@@ -3302,7 +3302,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_note_barang` (
   `color_box` text NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_nt_barang`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_note_direktur`
 CREATE TABLE IF NOT EXISTS `tbpo_note_direktur` (
@@ -3316,7 +3316,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_note_direktur` (
   `create_at` text NOT NULL,
   `log_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_note`)
-) ENGINE=InnoDB AUTO_INCREMENT=22 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=22 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_note_pembelian`
 CREATE TABLE IF NOT EXISTS `tbpo_note_pembelian` (
@@ -3326,7 +3326,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_note_pembelian` (
   `kd_user` varchar(25) NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_nt_pembelian`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_notetemplate`
 CREATE TABLE IF NOT EXISTS `tbpo_notetemplate` (
@@ -3341,7 +3341,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_notetemplate` (
   `ket_2` text NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_nt_template`)
-) ENGINE=InnoDB AUTO_INCREMENT=35 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=35 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_nt_tmp_pembelian`
 CREATE TABLE IF NOT EXISTS `tbpo_nt_tmp_pembelian` (
@@ -3350,7 +3350,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_nt_tmp_pembelian` (
   `kd_user` varchar(25) NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_tmp_nt_pembelian`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_po`
 CREATE TABLE IF NOT EXISTS `tbpo_po` (
@@ -3378,7 +3378,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_po` (
   `tgl_perubahan_po` date DEFAULT NULL,
   `top` int DEFAULT '0' COMMENT 'Term of Payment dalam hari',
   PRIMARY KEY (`id_po`)
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_po_nk`
 CREATE TABLE IF NOT EXISTS `tbpo_po_nk` (
@@ -3403,7 +3403,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_po_nk` (
   `acc_with_kadep` varchar(255) NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_po_nk`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_ratings`
 CREATE TABLE IF NOT EXISTS `tbpo_ratings` (
@@ -3416,12 +3416,12 @@ CREATE TABLE IF NOT EXISTS `tbpo_ratings` (
   `update_by` varchar(25) NOT NULL,
   `update_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_rating`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_realisasi_detail_po_nk`
 CREATE TABLE IF NOT EXISTS `tbpo_realisasi_detail_po_nk` (
   `id_realisasi_detail` int NOT NULL AUTO_INCREMENT,
-  `kd_po_nk` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `kd_po_nk` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `id_det_po_nk` int NOT NULL,
   `qty_pengajuan` decimal(15,2) NOT NULL DEFAULT '0.00',
   `harga_pengajuan` decimal(18,2) NOT NULL DEFAULT '0.00',
@@ -3430,11 +3430,11 @@ CREATE TABLE IF NOT EXISTS `tbpo_realisasi_detail_po_nk` (
   `harga_nyata` decimal(18,2) NOT NULL DEFAULT '0.00',
   `total_nyata` decimal(18,2) NOT NULL DEFAULT '0.00',
   `selisih_harga` decimal(18,2) NOT NULL DEFAULT '0.00',
-  `status_approval_harga` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'BELUM_INPUT',
-  `alasan_realisasi` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
-  `created_by` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '',
-  `updated_by` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '',
-  `approved_by` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '',
+  `status_approval_harga` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'BELUM_INPUT',
+  `alasan_realisasi` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `created_by` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `updated_by` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `approved_by` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   `created_at` datetime DEFAULT NULL,
   `updated_at` datetime DEFAULT NULL,
   `approved_at` datetime DEFAULT NULL,
@@ -3442,35 +3442,35 @@ CREATE TABLE IF NOT EXISTS `tbpo_realisasi_detail_po_nk` (
   UNIQUE KEY `uq_realisasi_detail_po_nk` (`id_det_po_nk`),
   KEY `idx_realisasi_detail_kd_po_nk` (`kd_po_nk`),
   KEY `idx_realisasi_detail_status_approval` (`status_approval_harga`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_realisasi_harganyata_log`
 CREATE TABLE IF NOT EXISTS `tbpo_realisasi_harganyata_log` (
   `id_log` int NOT NULL AUTO_INCREMENT,
-  `kd_po_nk` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `kd_po_nk` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `id_det_po_nk` int NOT NULL DEFAULT '0',
-  `aksi` varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `keterangan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
-  `kd_user` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '',
-  `nama_user` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '',
+  `aksi` varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `keterangan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `kd_user` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `nama_user` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   `created_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id_log`),
   KEY `idx_log_realisasi_po_nk` (`kd_po_nk`),
   KEY `idx_log_realisasi_detail` (`id_det_po_nk`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_realisasi_po_nk`
 CREATE TABLE IF NOT EXISTS `tbpo_realisasi_po_nk` (
   `id_realisasi_po` int NOT NULL AUTO_INCREMENT,
-  `kd_po_nk` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `status_realisasi` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'DRAFT',
-  `created_by` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '',
-  `updated_by` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '',
+  `kd_po_nk` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status_realisasi` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'DRAFT',
+  `created_by` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `updated_by` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   `created_at` datetime DEFAULT NULL,
   `updated_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id_realisasi_po`),
   UNIQUE KEY `uq_realisasi_po_nk` (`kd_po_nk`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_req_masterbarang`
 CREATE TABLE IF NOT EXISTS `tbpo_req_masterbarang` (
@@ -3480,7 +3480,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_req_masterbarang` (
   `satuan` int NOT NULL,
   `req_by` varchar(25) NOT NULL,
   PRIMARY KEY (`id_reqmbarang`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_req_nk`
 CREATE TABLE IF NOT EXISTS `tbpo_req_nk` (
@@ -3498,28 +3498,28 @@ CREATE TABLE IF NOT EXISTS `tbpo_req_nk` (
   `acc_with` varchar(25) NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_po_nk`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_satuan`
 CREATE TABLE IF NOT EXISTS `tbpo_satuan` (
   `id_satuan` int NOT NULL AUTO_INCREMENT,
   `nm_satuan` text NOT NULL,
   PRIMARY KEY (`id_satuan`)
-) ENGINE=InnoDB AUTO_INCREMENT=25 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=25 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_set_note`
 CREATE TABLE IF NOT EXISTS `tbpo_set_note` (
   `id_set_note` int NOT NULL AUTO_INCREMENT,
   `note` text NOT NULL,
   PRIMARY KEY (`id_set_note`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_set_tax`
 CREATE TABLE IF NOT EXISTS `tbpo_set_tax` (
   `id_tax` int NOT NULL AUTO_INCREMENT,
   `nm_tax` int NOT NULL,
   PRIMARY KEY (`id_tax`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_sosialisasi`
 CREATE TABLE IF NOT EXISTS `tbpo_sosialisasi` (
@@ -3530,7 +3530,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_sosialisasi` (
   `create_at` datetime NOT NULL,
   `done_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_suplier`
 CREATE TABLE IF NOT EXISTS `tbpo_suplier` (
@@ -3545,7 +3545,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_suplier` (
   `gbr_logo` varchar(255) DEFAULT NULL,
   `pengakuan_konsinyasi` enum('SAAT_LPB','SAAT_TERJUAL') NOT NULL DEFAULT 'SAAT_LPB' COMMENT 'Mode pengakuan pembelian barang konsinyasi: SAAT_LPB (jurnal di awal) atau SAAT_TERJUAL (jurnal saat settlement)',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=308 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=308 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_suplier_bck`
 CREATE TABLE IF NOT EXISTS `tbpo_suplier_bck` (
@@ -3558,7 +3558,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_suplier_bck` (
   `email` varchar(255) NOT NULL,
   `gbr_logo` varchar(255) NOT NULL,
   PRIMARY KEY (`id_suplier`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_tmp_diskon`
 CREATE TABLE IF NOT EXISTS `tbpo_tmp_diskon` (
@@ -3568,7 +3568,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_tmp_diskon` (
   `nominal` double NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_tmp_diskon`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_tmp_item`
 CREATE TABLE IF NOT EXISTS `tbpo_tmp_item` (
@@ -3591,7 +3591,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_tmp_item` (
   `keterangan_bonus` varchar(255) NOT NULL DEFAULT '',
   `keterangan_harga_ppn` varchar(20) NOT NULL DEFAULT '',
   PRIMARY KEY (`id_tmp`)
-) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_tmp_item_nk`
 CREATE TABLE IF NOT EXISTS `tbpo_tmp_item_nk` (
@@ -3610,7 +3610,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_tmp_item_nk` (
   `kd_user` varchar(25) NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_tmp_nk`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_tmp_note_barang`
 CREATE TABLE IF NOT EXISTS `tbpo_tmp_note_barang` (
@@ -3619,7 +3619,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_tmp_note_barang` (
   `isi_note` text NOT NULL,
   `create_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_nt_tmp_barang`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_tmp_tax`
 CREATE TABLE IF NOT EXISTS `tbpo_tmp_tax` (
@@ -3627,7 +3627,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_tmp_tax` (
   `kd_suplier` varchar(25) NOT NULL,
   `tax` int NOT NULL,
   PRIMARY KEY (`id_tmp_tax`)
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_tracking_po`
 CREATE TABLE IF NOT EXISTS `tbpo_tracking_po` (
@@ -3636,7 +3636,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_tracking_po` (
   `status` text NOT NULL,
   `createat` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_po_tracking`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_transaksi`
 CREATE TABLE IF NOT EXISTS `tbpo_transaksi` (
@@ -3658,7 +3658,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_transaksi` (
   PRIMARY KEY (`id_transnk`),
   KEY `idx_transaksi_barang_akun` (`kd_barang`,`kd_akun`),
   KEY `idx_transaksi_barang_tanggal` (`kd_barang`,`tgl_transaksi`(10))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_transaksi_tmp`
 CREATE TABLE IF NOT EXISTS `tbpo_transaksi_tmp` (
@@ -3678,7 +3678,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_transaksi_tmp` (
   `last_updated_by` varchar(25) NOT NULL,
   `update_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_transnk`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_transaksi_trashbin`
 CREATE TABLE IF NOT EXISTS `tbpo_transaksi_trashbin` (
@@ -3697,7 +3697,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_transaksi_trashbin` (
   `create_at` date NOT NULL,
   `last_updated_by` varchar(25) NOT NULL,
   PRIMARY KEY (`id_trashbin`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbpo_user`
 CREATE TABLE IF NOT EXISTS `tbpo_user` (
@@ -3709,7 +3709,7 @@ CREATE TABLE IF NOT EXISTS `tbpo_user` (
   `aksess_lv` int NOT NULL,
   `departement` varchar(255) NOT NULL,
   PRIMARY KEY (`id_user`)
-) ENGINE=InnoDB AUTO_INCREMENT=37 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=37 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbq_module`
 CREATE TABLE IF NOT EXISTS `tbq_module` (
@@ -3722,7 +3722,7 @@ CREATE TABLE IF NOT EXISTS `tbq_module` (
   `update_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `lastupdated` varchar(25) NOT NULL,
   PRIMARY KEY (`id_qmodule`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbq_nilaim`
 CREATE TABLE IF NOT EXISTS `tbq_nilaim` (
@@ -3734,7 +3734,7 @@ CREATE TABLE IF NOT EXISTS `tbq_nilaim` (
   `create_at` datetime NOT NULL,
   `update_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbq_review_pic`
 CREATE TABLE IF NOT EXISTS `tbq_review_pic` (
@@ -3747,7 +3747,7 @@ CREATE TABLE IF NOT EXISTS `tbq_review_pic` (
   `create_at` datetime NOT NULL,
   `update_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_review`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbq_review_q`
 CREATE TABLE IF NOT EXISTS `tbq_review_q` (
@@ -3759,7 +3759,7 @@ CREATE TABLE IF NOT EXISTS `tbq_review_q` (
   `create_at` datetime NOT NULL,
   `update_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_reviewq`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbrp_activity_log`
 CREATE TABLE IF NOT EXISTS `tbrp_activity_log` (
@@ -3777,7 +3777,7 @@ CREATE TABLE IF NOT EXISTS `tbrp_activity_log` (
   KEY `idx_tipe_referensi` (`tipe_referensi`),
   KEY `idx_aksi` (`aksi`),
   KEY `idx_user_by` (`user_by`)
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbrp_retur_penjualan_detail`
 CREATE TABLE IF NOT EXISTS `tbrp_retur_penjualan_detail` (
@@ -3795,7 +3795,7 @@ CREATE TABLE IF NOT EXISTS `tbrp_retur_penjualan_detail` (
   `harga_satuan` decimal(15,2) NOT NULL DEFAULT '0.00',
   PRIMARY KEY (`id_retur_detail`),
   KEY `idx_id_retur` (`id_retur`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbrp_retur_penjualan_header`
 CREATE TABLE IF NOT EXISTS `tbrp_retur_penjualan_header` (
@@ -3860,7 +3860,7 @@ CREATE TABLE IF NOT EXISTS `tbrp_retur_penjualan_header` (
   UNIQUE KEY `uq_no_retur` (`no_retur`),
   KEY `idx_id_spr_retur` (`id_spr`),
   KEY `idx_status_retur` (`status_retur`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbrp_spr_detail`
 CREATE TABLE IF NOT EXISTS `tbrp_spr_detail` (
@@ -3886,7 +3886,7 @@ CREATE TABLE IF NOT EXISTS `tbrp_spr_detail` (
   `alasan_lainlain` varchar(300) DEFAULT NULL,
   PRIMARY KEY (`id_spr_detail`),
   KEY `idx_id_spr` (`id_spr`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbrp_spr_header`
 CREATE TABLE IF NOT EXISTS `tbrp_spr_header` (
@@ -3930,7 +3930,7 @@ CREATE TABLE IF NOT EXISTS `tbrp_spr_header` (
   UNIQUE KEY `uq_no_spr` (`no_spr`),
   KEY `idx_status` (`status`),
   KEY `idx_create_by` (`create_by`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_activity_log`
 CREATE TABLE IF NOT EXISTS `tbso_activity_log` (
@@ -3944,7 +3944,7 @@ CREATE TABLE IF NOT EXISTS `tbso_activity_log` (
   `ip_address` varchar(45) DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=56 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=56 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_approval_harga`
 CREATE TABLE IF NOT EXISTS `tbso_approval_harga` (
@@ -3962,7 +3962,7 @@ CREATE TABLE IF NOT EXISTS `tbso_approval_harga` (
   KEY `id_so` (`id_so`),
   KEY `id_so_detail` (`id_so_detail`),
   KEY `status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_cancel_partial_request`
 CREATE TABLE IF NOT EXISTS `tbso_cancel_partial_request` (
@@ -3970,17 +3970,17 @@ CREATE TABLE IF NOT EXISTS `tbso_cancel_partial_request` (
   `id_so` int NOT NULL,
   `id_so_detail` int NOT NULL,
   `qty_cancel` decimal(15,3) NOT NULL,
-  `status` enum('pending','approved','rejected') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'pending',
-  `request_by` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `status` enum('pending','approved','rejected') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending',
+  `request_by` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `request_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `approve_by` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `approve_by` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `approve_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `fk_cpreq_id_so` (`id_so`),
   KEY `fk_cpreq_id_so_detail` (`id_so_detail`),
   CONSTRAINT `fk_cpreq_id_so` FOREIGN KEY (`id_so`) REFERENCES `tbso_sales_order` (`id_so`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_cpreq_id_so_detail` FOREIGN KEY (`id_so_detail`) REFERENCES `tbso_sales_order_detail` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_cancel_so_request`
 CREATE TABLE IF NOT EXISTS `tbso_cancel_so_request` (
@@ -3997,7 +3997,7 @@ CREATE TABLE IF NOT EXISTS `tbso_cancel_so_request` (
   PRIMARY KEY (`id`),
   KEY `idx_id_so` (`id_so`),
   KEY `idx_status` (`status`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_faktur_detail`
 CREATE TABLE IF NOT EXISTS `tbso_faktur_detail` (
@@ -4035,7 +4035,7 @@ CREATE TABLE IF NOT EXISTS `tbso_faktur_detail` (
   KEY `idx_id_so` (`id_so`),
   KEY `idx_id_so_detail` (`id_so_detail`),
   KEY `idx_kd_barang` (`kd_barang`)
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Detail Baris Faktur Penjualan';
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Detail Baris Faktur Penjualan';
 
 -- Tabel baru: `tbso_faktur_h_import`
 CREATE TABLE IF NOT EXISTS `tbso_faktur_h_import` (
@@ -4082,7 +4082,7 @@ CREATE TABLE IF NOT EXISTS `tbso_faktur_h_import` (
   KEY `idx_no_faktur` (`no_faktur`),
   KEY `idx_tanggal_faktur` (`tanggal_faktur`),
   KEY `idx_kd_customer` (`kd_customer`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_faktur_h_import_detail`
 CREATE TABLE IF NOT EXISTS `tbso_faktur_h_import_detail` (
@@ -4111,7 +4111,7 @@ CREATE TABLE IF NOT EXISTS `tbso_faktur_h_import_detail` (
   KEY `idx_id_import_h` (`id_import_h`),
   KEY `idx_no_faktur` (`no_faktur`),
   KEY `idx_kd_barang` (`kd_barang`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_faktur_h_import_pembayaran`
 CREATE TABLE IF NOT EXISTS `tbso_faktur_h_import_pembayaran` (
@@ -4140,7 +4140,7 @@ CREATE TABLE IF NOT EXISTS `tbso_faktur_h_import_pembayaran` (
   KEY `idx_tanggal_pembayaran` (`tanggal_pembayaran`),
   KEY `idx_id_jurnal_q` (`id_jurnal_q`),
   KEY `idx_id_jurnal_a` (`id_jurnal_a`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_faktur_jurnal`
 CREATE TABLE IF NOT EXISTS `tbso_faktur_jurnal` (
@@ -4154,7 +4154,7 @@ CREATE TABLE IF NOT EXISTS `tbso_faktur_jurnal` (
   PRIMARY KEY (`id`),
   KEY `fk_faktur_jurnal_id` (`id_faktur`),
   CONSTRAINT `fk_faktur_jurnal_id` FOREIGN KEY (`id_faktur`) REFERENCES `tbso_faktur_penjualan` (`id_faktur`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_faktur_log`
 CREATE TABLE IF NOT EXISTS `tbso_faktur_log` (
@@ -4173,7 +4173,7 @@ CREATE TABLE IF NOT EXISTS `tbso_faktur_log` (
   KEY `idx_no_faktur` (`no_faktur`),
   KEY `idx_id_faktur` (`id_faktur`),
   KEY `idx_created_at` (`created_at`)
-) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_faktur_penjualan`
 CREATE TABLE IF NOT EXISTS `tbso_faktur_penjualan` (
@@ -4211,7 +4211,7 @@ CREATE TABLE IF NOT EXISTS `tbso_faktur_penjualan` (
   KEY `idx_no_so` (`no_so`),
   KEY `idx_kd_cust` (`kd_customer`),
   KEY `idx_faktur_trip` (`id_trip`)
-) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Header Faktur Penjualan dari Sales Order';
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Header Faktur Penjualan dari Sales Order';
 
 -- Tabel baru: `tbso_faktur_z_pecah`
 CREATE TABLE IF NOT EXISTS `tbso_faktur_z_pecah` (
@@ -4259,7 +4259,7 @@ CREATE TABLE IF NOT EXISTS `tbso_faktur_z_pecah` (
   KEY `idx_parent_id_faktur` (`parent_id_faktur`),
   KEY `idx_id_so` (`id_so`),
   KEY `idx_kd_customer` (`kd_customer`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_faktur_z_pecah_detail`
 CREATE TABLE IF NOT EXISTS `tbso_faktur_z_pecah_detail` (
@@ -4297,7 +4297,7 @@ CREATE TABLE IF NOT EXISTS `tbso_faktur_z_pecah_detail` (
   KEY `idx_no_faktur` (`no_faktur`),
   KEY `idx_parent_id_faktur` (`parent_id_faktur`),
   KEY `idx_kd_barang` (`kd_barang`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_return_to_sales_request`
 CREATE TABLE IF NOT EXISTS `tbso_return_to_sales_request` (
@@ -4316,7 +4316,7 @@ CREATE TABLE IF NOT EXISTS `tbso_return_to_sales_request` (
   KEY `idx_return_so` (`id_so`),
   KEY `idx_return_status` (`status`),
   KEY `idx_return_sales` (`sales_username`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_sales_order`
 CREATE TABLE IF NOT EXISTS `tbso_sales_order` (
@@ -4357,7 +4357,7 @@ CREATE TABLE IF NOT EXISTS `tbso_sales_order` (
   KEY `idx_so_tanggal` (`tanggal_transaksi`),
   KEY `idx_so_no_so` (`no_so`),
   KEY `idx_so_trip` (`id_trip`)
-) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_sales_order_detail`
 CREATE TABLE IF NOT EXISTS `tbso_sales_order_detail` (
@@ -4407,7 +4407,7 @@ CREATE TABLE IF NOT EXISTS `tbso_sales_order_detail` (
   PRIMARY KEY (`id`),
   KEY `idx_sod_idso` (`no_so`),
   KEY `idx_sod_barang` (`kd_barang`)
-) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_so_approval`
 CREATE TABLE IF NOT EXISTS `tbso_so_approval` (
@@ -4423,7 +4423,7 @@ CREATE TABLE IF NOT EXISTS `tbso_so_approval` (
   `note` varchar(500) DEFAULT NULL,
   `act_by` varchar(100) DEFAULT NULL,
   `act_at` datetime DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabel baru: `tbso_stock_reservation`
 CREATE TABLE IF NOT EXISTS `tbso_stock_reservation` (
@@ -4439,7 +4439,7 @@ CREATE TABLE IF NOT EXISTS `tbso_stock_reservation` (
   `status` enum('active','released') NOT NULL DEFAULT 'active',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- B. Kolom lokal aktif yang belum ada di tabel online
 

@@ -410,7 +410,12 @@ class M_pembayaran extends CI_Model
             COALESCE(fnb.nama_barang, '-') AS nama_barang
         ", false);
         $this->db->from('tbso_faktur_penjualan f');
-        $this->db->join('tb_customer c', 'c.kd_customer = f.kd_customer', 'left');
+        $this->db->join(
+            'tb_customer c',
+            'c.kd_customer COLLATE utf8mb4_unicode_ci = f.kd_customer COLLATE utf8mb4_unicode_ci',
+            'left',
+            false
+        );
         $this->db->join('(' . $this->_total_tagihan_sql() . ') ft', 'ft.id_faktur = f.id_faktur', 'left');
         $this->db->join('(' . $this->_total_pembayaran_sql() . ') fp', 'fp.id_faktur = f.id_faktur', 'left');
         $this->db->join('(' . $this->_nama_barang_sql() . ') fnb', 'fnb.id_faktur = f.id_faktur', 'left');
@@ -441,7 +446,13 @@ class M_pembayaran extends CI_Model
         $this->db->group_by('x.kd_customer, x.nama_customer, x.nama_kios');
         $this->db->order_by('x.nama_customer', 'ASC');
 
-        return $this->db->get()->result_array();
+        $query = $this->db->get();
+        if ($query === false) {
+            log_message('error', 'Gagal memuat daftar customer dengan faktur belum lunas karena query database tidak berhasil.');
+            return [];
+        }
+
+        return $query->result_array();
     }
 
     private function _invoice_summary_sql($keyword = '')
@@ -735,7 +746,12 @@ class M_pembayaran extends CI_Model
             END AS can_unpost", false);
         $this->db->from($this->payment_table . ' p');
         $this->db->join('tbso_faktur_penjualan f', 'f.id_faktur = p.id_faktur', 'left');
-        $this->db->join('tb_customer c', 'c.kd_customer = f.kd_customer', 'left');
+        $this->db->join(
+            'tb_customer c',
+            'c.kd_customer COLLATE utf8mb4_unicode_ci = f.kd_customer COLLATE utf8mb4_unicode_ci',
+            'left',
+            false
+        );
         $this->db->join('(SELECT source_id, MAX(id_jurnal) AS id_jurnal FROM tbkeu_jurnal WHERE source_module = "KEUANGAN" AND source_type = "PEMBAYARAN_FAKTUR" GROUP BY source_id) jm', 'CAST(jm.source_id AS UNSIGNED) = p.id_pembayaran', 'left', false);
         $this->db->join('tbkeu_jurnal j', 'j.id_jurnal = jm.id_jurnal', 'left');
         
@@ -760,7 +776,12 @@ class M_pembayaran extends CI_Model
             ->select('p.*, c.nama_customer, c.kd_customer')
             ->from($this->payment_table . ' p')
             ->join('tbso_faktur_penjualan f', 'f.id_faktur = p.id_faktur', 'left')
-            ->join('tb_customer c', 'c.kd_customer = f.kd_customer', 'left')
+            ->join(
+                'tb_customer c',
+                'c.kd_customer COLLATE utf8mb4_unicode_ci = f.kd_customer COLLATE utf8mb4_unicode_ci',
+                'left',
+                false
+            )
             ->where('p.status_bg', 'pending')
             ->where('p.tanggal_bg_cair <=', date('Y-m-d'))
             ->order_by('p.tanggal_bg_cair', 'ASC')
@@ -774,7 +795,12 @@ class M_pembayaran extends CI_Model
             ->select('p.*, c.nama_customer, c.kd_customer')
             ->from($this->payment_table . ' p')
             ->join('tbso_faktur_penjualan f', 'f.id_faktur = p.id_faktur', 'left')
-            ->join('tb_customer c', 'c.kd_customer = f.kd_customer', 'left')
+            ->join(
+                'tb_customer c',
+                'c.kd_customer COLLATE utf8mb4_unicode_ci = f.kd_customer COLLATE utf8mb4_unicode_ci',
+                'left',
+                false
+            )
             ->where('p.status_kasir', 'pending_kasir')
             ->order_by('p.tanggal_pembayaran', 'ASC')
             ->get()
@@ -1173,7 +1199,12 @@ class M_pembayaran extends CI_Model
         ');
         $this->db->from($this->payment_table . ' p');
         $this->db->join('tbso_faktur_penjualan f', 'f.id_faktur = p.id_faktur', 'left');
-        $this->db->join('tb_customer c', 'c.kd_customer = f.kd_customer', 'left');
+        $this->db->join(
+            'tb_customer c',
+            'c.kd_customer COLLATE utf8mb4_unicode_ci = f.kd_customer COLLATE utf8mb4_unicode_ci',
+            'left',
+            false
+        );
         $this->db->join('tbkeu_jurnal j', 'j.source_module = "KEUANGAN" AND (j.source_id = CAST(p.id_pembayaran AS CHAR) OR CAST(j.source_id AS UNSIGNED) = p.id_pembayaran)', 'left');
         $this->db->where('p.id_pembayaran', $id_pembayaran);
         $data = $this->db->get()->row_array();

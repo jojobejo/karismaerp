@@ -1109,7 +1109,12 @@ class M_SalesOrder extends CI_Model
             COALESCE(SUM(GREATEST(sd.qty - COALESCE(sd.qty_faktur, 0), 0)), 0)   AS total_qty_outstanding
         ');
         $this->db->from('tbso_sales_order so');
-        $this->db->join('tb_customer c', 'c.kd_customer = so.kd_customer', 'left');
+        $this->db->join(
+            'tb_customer c',
+            'c.kd_customer COLLATE utf8mb4_unicode_ci = so.kd_customer COLLATE utf8mb4_unicode_ci',
+            'left',
+            false
+        );
         $this->db->join('tbso_sales_order_detail sd', 'sd.id_so = so.id_so', 'left');
         $this->db->where("(so.so_source IS NULL OR so.so_source != 'EXTERNAL_Z')", null, false);
 
@@ -1141,7 +1146,13 @@ class M_SalesOrder extends CI_Model
         $this->db->order_by('so.tanggal_transaksi', 'DESC');
         $this->db->order_by('so.id_so', 'DESC');
 
-        return $this->db->get()->result_array();
+        $query = $this->db->get();
+        if ($query === false) {
+            log_message('error', 'Gagal memuat daftar Sales Order karena query database tidak berhasil.');
+            return [];
+        }
+
+        return $query->result_array();
     }
 
     public function get_admin_sc_ready_so($filter = [])
@@ -1180,7 +1191,12 @@ class M_SalesOrder extends CI_Model
             ) AS latest_id_faktur
         ');
         $this->db->from('tbso_sales_order so');
-        $this->db->join('tb_customer c', 'c.kd_customer = so.kd_customer', 'left');
+        $this->db->join(
+            'tb_customer c',
+            'c.kd_customer COLLATE utf8mb4_unicode_ci = so.kd_customer COLLATE utf8mb4_unicode_ci',
+            'left',
+            false
+        );
         $this->db->join('tbso_sales_order_detail sd', 'sd.id_so = so.id_so', 'left');
         $this->db->where('so.status', 'siap_faktur');
         $this->db->where("(so.so_source IS NULL OR so.so_source != 'LOBY')", null, false);
@@ -1698,7 +1714,12 @@ class M_SalesOrder extends CI_Model
             c.kd_rute AS customer_kd_rute
         ');
         $this->db->from('tbso_sales_order so');
-        $this->db->join('tb_customer c', 'c.kd_customer = so.kd_customer', 'left');
+        $this->db->join(
+            'tb_customer c',
+            'c.kd_customer COLLATE utf8mb4_unicode_ci = so.kd_customer COLLATE utf8mb4_unicode_ci',
+            'left',
+            false
+        );
         $this->db->where('so.id_so', $id_so);
         return $this->db->get()->row_array();
     }
@@ -5031,12 +5052,23 @@ class M_SalesOrder extends CI_Model
                  ->from('tbso_cancel_partial_request cr')
                  ->join('tbso_sales_order_detail sd', 'sd.id = cr.id_so_detail')
                  ->join('tbso_sales_order so', 'so.id_so = cr.id_so')
-                 ->join('tb_customer c', 'c.kd_customer = so.kd_customer', 'left')
+                 ->join(
+                     'tb_customer c',
+                     'c.kd_customer COLLATE utf8mb4_unicode_ci = so.kd_customer COLLATE utf8mb4_unicode_ci',
+                     'left',
+                     false
+                 )
                  ->where('cr.status', 'pending');
         if ($id_so) {
             $this->db->where('cr.id_so', $id_so);
         }
-        return $this->db->get()->result_array();
+        $query = $this->db->get();
+        if ($query === false) {
+            log_message('error', 'Gagal memuat permintaan pembatalan parsial Sales Order karena query database tidak berhasil.');
+            return [];
+        }
+
+        return $query->result_array();
     }
 
     public function get_request_by_id($req_id)
@@ -5165,16 +5197,27 @@ class M_SalesOrder extends CI_Model
     public function get_pending_cancel_so_requests()
     {
         $this->ensure_cancel_so_request_table();
-        return $this->db
+        $query = $this->db
             ->select("csr.*, so.tanggal_transaksi, COALESCE(NULLIF(so.customer_name, ''), c.nama_customer, '-') AS nama_customer, COALESCE(NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), '-') AS kd_rute, so.status AS so_status", false)
             ->from('tbso_cancel_so_request csr')
             ->join('tbso_sales_order so', 'so.id_so = csr.id_so', 'left')
-            ->join('tb_customer c', 'c.kd_customer = so.kd_customer', 'left')
+            ->join(
+                'tb_customer c',
+                'c.kd_customer COLLATE utf8mb4_unicode_ci = so.kd_customer COLLATE utf8mb4_unicode_ci',
+                'left',
+                false
+            )
             ->where('csr.status', 'pending')
             ->order_by('csr.request_at', 'DESC')
             ->order_by('csr.id', 'DESC')
-            ->get()
-            ->result_array();
+            ->get();
+
+        if ($query === false) {
+            log_message('error', 'Gagal memuat permintaan pembatalan SO karena query database tidak berhasil.');
+            return [];
+        }
+
+        return $query->result_array();
     }
 
     /**
