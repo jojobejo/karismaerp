@@ -16,6 +16,11 @@ $config['plafon_api_timeout'] = 5;
 $config['plafon_api_cache_ttl'] = 60;
 $config['plafon_api_max_pages'] = 100;
 
+$online_config = APPPATH . 'config/plafon_api_online.php';
+if (is_file($online_config)) {
+    include $online_config;
+}
+
 $local_config = APPPATH . 'config/plafon_api_local.php';
 if (is_file($local_config)) {
     include $local_config;

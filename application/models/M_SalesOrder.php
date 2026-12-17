@@ -1319,7 +1319,7 @@ class M_SalesOrder extends CI_Model
 
     public function get_so_rute_summary($filter = [])
     {
-        $where = "WHERE COALESCE(NULLIF(so.kd_rute, ''), '') <> '' AND so.status IN ('open', 'partial')";
+        $where = "WHERE COALESCE(NULLIF(so.kd_rute COLLATE utf8mb4_unicode_ci, ''), '') <> '' AND so.status IN ('open', 'partial')";
         $params = [];
 
         if (!empty($filter['create_by'])) {
@@ -1355,7 +1355,7 @@ class M_SalesOrder extends CI_Model
                     ROUND(COALESCE(SUM(x.total_qty_outstanding), 0), 2) AS total_qty_outstanding
                 FROM (
                     SELECT
-                        NULLIF(so.kd_rute, '') AS kd_rute,
+                        NULLIF(so.kd_rute COLLATE utf8mb4_unicode_ci, '') AS kd_rute,
                         so.id_so,
                         COALESCE(so.total_tonase, 0) AS total_tonase,
                         COALESCE(so.total_kubikasi, 0) AS total_kubikasi,
@@ -1363,7 +1363,7 @@ class M_SalesOrder extends CI_Model
                         COALESCE(d.total_qty_faktur, 0) AS total_qty_faktur,
                         COALESCE(d.total_qty_outstanding, 0) AS total_qty_outstanding
                     FROM tbso_sales_order so
-                    LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
+                    LEFT JOIN tb_customer c ON c.kd_customer COLLATE utf8mb4_unicode_ci = so.kd_customer COLLATE utf8mb4_unicode_ci
                     LEFT JOIN (
                         SELECT
                             id_so,
@@ -1376,7 +1376,7 @@ class M_SalesOrder extends CI_Model
                     {$where}
                 ) x
                 GROUP BY x.kd_rute
-            ) p ON p.kd_rute = r.kd_rute
+            ) p ON p.kd_rute COLLATE utf8mb4_unicode_ci = r.kd_rute COLLATE utf8mb4_unicode_ci
             ORDER BY
                 COALESCE(p.total_so, 0) DESC,
                 COALESCE(p.total_tonase, 0) DESC,

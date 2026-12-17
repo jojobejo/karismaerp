@@ -768,9 +768,11 @@ $lv = isset($context['lv']) ? (int)$context['lv'] : (int)$this->session->userdat
                                 $secLabelStr = implode(' · ', $menu['section_labels']);
                                 $searchKeywords = strtolower($menu['title'] . ' ' . $menu['description'] . ' ' . $menu['route'] . ' ' . implode(' ', $menu['section_labels']));
                                 $isLocked = !empty($menu['is_locked']);
+                                $openNewTab = !$isLocked && $menu['route'] === 'dashboard/plafon_sso';
                                 $menuHref = $isLocked ? '#' : (preg_match('/^https?:\/\//i', $menu['route']) ? $menu['route'] : base_url($menu['route']));
                             ?>
                                 <a href="<?= $menuHref ?>"
+                                   <?= $openNewTab ? 'target="_blank" rel="noopener noreferrer"' : '' ?>
                                    class="dashboard-menu-tile dashboard-tone-<?= html_escape($menu['tone']) ?> dashboard-search-item <?= $isLocked ? 'is-locked' : '' ?>"
                                    data-keywords="<?= html_escape($searchKeywords) ?>"
                                    data-title="<?= html_escape(strtolower($menu['title'])) ?>"
@@ -827,9 +829,11 @@ $lv = isset($context['lv']) ? (int)$context['lv'] : (int)$this->session->userdat
                             <div class="dashboard-menu-grid">
                                 <?php foreach ($section['menus'] as $menu) :
                                     $isLocked = !empty($menu['is_locked']);
+                                    $openNewTab = !$isLocked && $menu['route'] === 'dashboard/plafon_sso';
                                     $menuHref = $isLocked ? '#' : (preg_match('/^https?:\/\//i', $menu['route']) ? $menu['route'] : base_url($menu['route']));
                                 ?>
                                     <a href="<?= $menuHref ?>"
+                                       <?= $openNewTab ? 'target="_blank" rel="noopener noreferrer"' : '' ?>
                                        class="dashboard-menu-tile dashboard-tone-<?= html_escape($menu['tone']) ?> <?= $isLocked ? 'is-locked' : '' ?>"
                                        <?= $isLocked ? 'data-locked="1" data-lock-title="' . html_escape($menu['title']) . '" aria-disabled="true"' : '' ?>>
                                         <span class="dashboard-menu-content">
