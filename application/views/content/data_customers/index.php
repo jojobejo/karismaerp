@@ -202,20 +202,16 @@
                                                             <div class="form-group row mb-2">
                                                                 <label class="col-sm-5 col-form-label col-form-label-sm">Jenis :</label>
                                                                 <div class="col-sm-7">
-                                                                    <input type="text" name="jenis" id="jenis" class="form-control form-control-sm field-input" placeholder="Jenis customer" readonly>
+                                                                    <select name="jenis" id="jenis" class="form-control form-control-sm field-input" disabled>
+                                                                        <option value="">Pilih jenis</option>
+                                                                        <option value="customers">Customers</option>
+                                                                        <option value="suplier">Suplier</option>
+                                                                    </select>
                                                                 </div>
-                                                            </div>
-                                                            <div class="form-group row mb-2">
-                                                                <label class="col-sm-5 col-form-label col-form-label-sm">Klasifikasi :</label>
-                                                                <div class="col-sm-7"><input type="text" name="klasifikasi" id="klasifikasi" class="form-control form-control-sm field-input" readonly></div>
                                                             </div>
                                                             <div class="form-group row mb-2">
                                                                 <label class="col-sm-5 col-form-label col-form-label-sm">Kategori :</label>
                                                                 <div class="col-sm-7"><input type="text" name="kategori" id="kategori" class="form-control form-control-sm field-input" readonly></div>
-                                                            </div>
-                                                            <div class="form-group row mb-2">
-                                                                <label class="col-sm-5 col-form-label col-form-label-sm">Jabatan :</label>
-                                                                <div class="col-sm-7"><input type="text" name="jabatan" id="jabatan" class="form-control form-control-sm field-input" readonly></div>
                                                             </div>
                                                             <div class="form-group row mb-2">
                                                                 <label class="col-sm-5 col-form-label col-form-label-sm">NIK / Paspor :</label>
@@ -344,6 +340,14 @@
                                                         <div class="col-lg-6">
                                                             <h6 class="text-primary font-weight-bold">Alamat Utama</h6>
                                                             <div class="form-group"><label>Alamat</label><textarea name="alamat_kios" id="alamat_kios" class="form-control field-input" rows="3" readonly></textarea></div>
+                                                            <div class="form-group">
+                                                                <label for="titik_poin">Titik Poin Google Maps</label>
+                                                                <input type="text" name="titik_poin" id="titik_poin" class="form-control field-input" placeholder="Tempel tautan Google Maps atau isi latitude,longitude" readonly>
+                                                                <small class="form-text text-muted">Contoh koordinat: -6.200000,106.816666</small>
+                                                                <a href="#" id="btnBukaTitikPoin" class="btn btn-sm btn-outline-primary mt-2 d-none" target="_blank" rel="noopener noreferrer">
+                                                                    <i class="fas fa-map-marked-alt mr-1"></i> Buka lokasi di Google Maps
+                                                                </a>
+                                                            </div>
                                                             <div class="form-row"><div class="form-group col-md-8"><label>Kota</label><input name="kota" id="kota" class="form-control field-input" readonly></div><div class="form-group col-md-4"><label>ZIP</label><input name="zip" id="zip" class="form-control field-input" readonly></div></div>
                                                             <div class="form-group"><label>Negara</label><input name="negara" id="negara" class="form-control field-input" readonly></div>
                                                             <div class="form-group"><label>Alamat Pengiriman</label><textarea name="alamat_pengiriman" id="alamat_pengiriman" class="form-control field-input" rows="3" readonly></textarea></div>
@@ -726,10 +730,16 @@
         setAssignmentValue('#nama_sales', data.nama_sales || '');
         setAssignmentValue('#nama_collection', data.nama_collection || '');
         $('#nama_customer').val(data.nama_customer || '');
-        $('#jenis').val(data.jenis || '');
-        $('#klasifikasi').val(data.klasifikasi || '');
+        const jenisRaw = (data.jenis || '').toString().trim();
+        const jenisNormalized = jenisRaw.toLowerCase();
+        const jenisValue = ['customer', 'customers', 'customer/kios'].includes(jenisNormalized)
+            ? 'customers'
+            : (['supplier', 'suplier', 'suppliers', 'supliers'].includes(jenisNormalized) ? 'suplier' : jenisRaw);
+        if (jenisValue && $('#jenis option').filter(function() { return this.value === jenisValue; }).length === 0) {
+            $('#jenis').append(new Option(jenisRaw, jenisValue, false, false));
+        }
+        $('#jenis').val(jenisValue);
         $('#kategori').val(data.kategori || '');
-        $('#jabatan').val(data.jabatan || '');
         $('#nik_paspor').val(data.nik_paspor || '');
         $('#npwp').val(data.npwp || '');
         $('#brn').val(data.brn || '');
@@ -748,6 +758,8 @@
         $('#jam_buka_tutup').val(data.jam_buka_tutup || '');
         $('#karakteristik_kios').val(data.karakteristik_kios || '');
         $('#alamat_kios').val(data.alamat_kios || data.alamat || '');
+        $('#titik_poin').val(data.titik_poin || '');
+        updateTitikPoinLink(data.titik_poin || '');
         $('#kota').val(data.kota || '');
         $('#zip').val(data.zip || '');
         $('#negara').val(data.negara || '');
@@ -760,6 +772,28 @@
         $('#catatan').val(data.catatan || '');
         $('#tidak_aktif').prop('checked', data.tidak_aktif == 1);
     }
+
+    function updateTitikPoinLink(value) {
+        const rawValue = (value || '').toString().trim();
+        const link = $('#btnBukaTitikPoin');
+        let mapUrl = '';
+
+        if (/^https?:\/\//i.test(rawValue)) {
+            mapUrl = rawValue;
+        } else if (/^-?\d{1,2}(?:\.\d+)?\s*,\s*-?\d{1,3}(?:\.\d+)?$/.test(rawValue)) {
+            mapUrl = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(rawValue);
+        }
+
+        if (mapUrl) {
+            link.attr('href', mapUrl).removeClass('d-none');
+        } else {
+            link.attr('href', '#').addClass('d-none');
+        }
+    }
+
+    $('#titik_poin').on('input change', function() {
+        updateTitikPoinLink($(this).val());
+    });
 
     function setAssignmentValue(selector, value) {
         const select = $(selector);

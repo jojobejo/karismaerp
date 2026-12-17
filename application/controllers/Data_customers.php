@@ -22,7 +22,7 @@ class Data_customers extends CI_Controller
         $hasCollectionCol = $this->db->field_exists('nama_collection', 'tb_customer');
         $collectionSelect = $hasCollectionCol ? "COALESCE(nama_collection, '') AS nama_collection," : "'' AS nama_collection,";
         $optionalFields = [
-            'fax', 'mobile', 'email', 'website', 'jenis', 'klasifikasi', 'kategori', 'jabatan',
+            'fax', 'mobile', 'email', 'website', 'jenis', 'kategori',
             'nik_paspor', 'npwp', 'brn', 'alamat', 'kota', 'zip', 'negara', 'alamat_pengiriman',
             'kota_pengiriman', 'zip_pengiriman', 'negara_pengiriman', 'kontak_person2',
             'kontak_person3', 'catatan', 'tidak_aktif',
@@ -126,7 +126,7 @@ class Data_customers extends CI_Controller
         $hasCollectionCol = $this->db->field_exists('nama_collection', 'tb_customer');
         $collectionSelect = $hasCollectionCol ? "COALESCE(nama_collection, '') AS nama_collection," : "'' AS nama_collection,";
         $optionalFields = [
-            'fax', 'mobile', 'email', 'website', 'jenis', 'klasifikasi', 'kategori', 'jabatan',
+            'fax', 'mobile', 'email', 'website', 'jenis', 'kategori',
             'nik_paspor', 'npwp', 'brn', 'alamat', 'kota', 'zip', 'negara', 'alamat_pengiriman',
             'kota_pengiriman', 'zip_pengiriman', 'negara_pengiriman', 'kontak_person2',
             'kontak_person3', 'catatan', 'tidak_aktif',
@@ -156,6 +156,7 @@ class Data_customers extends CI_Controller
                 COALESCE(jam_buka_tutup, '') AS jam_buka_tutup,
                 COALESCE(karakteristik_kios, '') AS karakteristik_kios,
                 COALESCE(alamat_kios, '') AS alamat_kios,
+                " . ($this->db->field_exists('titik_poin', 'tb_customer') ? "COALESCE(titik_poin, '')" : "''") . " AS titik_poin,
                 COALESCE(plafon_aktif, 0) AS plafon_aktif
             FROM tb_customer
             WHERE id = ?
@@ -183,14 +184,19 @@ class Data_customers extends CI_Controller
             'telp2'              => $this->input->post('telp2'),
             'plafon_aktif'       => $plafon,
             'alamat_kios'        => $this->input->post('alamat_kios'),
+            'titik_poin'         => trim((string)$this->input->post('titik_poin')),
             'regional'           => $this->input->post('regional'),
             'jam_buka_tutup'     => $this->input->post('jam_buka_tutup'),
             'karakteristik_kios' => $this->input->post('karakteristik_kios'),
         ];
 
+        if (!$this->db->field_exists('titik_poin', 'tb_customer')) {
+            unset($data['titik_poin']);
+        }
+
         $fieldMap = [
-            'fax', 'mobile', 'email', 'website', 'jenis', 'klasifikasi', 'kategori',
-            'jabatan', 'npwp', 'brn', 'alamat', 'kota', 'zip', 'negara',
+            'fax', 'mobile', 'email', 'website', 'jenis', 'kategori',
+            'npwp', 'brn', 'alamat', 'kota', 'zip', 'negara',
             'alamat_pengiriman', 'kota_pengiriman', 'zip_pengiriman', 'negara_pengiriman',
             'kontak_person2', 'kontak_person3', 'catatan', 'tidak_aktif',
         ];
