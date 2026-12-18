@@ -1156,6 +1156,56 @@ class C_Logistik extends CI_Controller
         $this->load->view('partial/main/footer.php');
     }
 
+    private function _isOnlineRouteManager()
+    {
+        return strtoupper(trim((string)$this->session->userdata('jobdesk'))) === 'MT MANAGER DISTRIBUSI';
+    }
+
+    private function _requireOnlineRouteManager()
+    {
+        if ($this->_isOnlineRouteManager()) return true;
+        show_error('Fitur penentuan rute SO Sales Online hanya dapat digunakan oleh Manager Distribusi.', 403);
+        return false;
+    }
+
+    public function so_online_rute()
+    {
+        if (!$this->_requireOnlineRouteManager()) return;
+        $data['page_title'] = 'KARISMA - Penentuan Rute SO Sales Online';
+        $data['so_list'] = $this->M_Logistik->get_online_so_route_candidates();
+        $data['routes'] = $this->M_Logistik->get_online_so_route_options();
+        $this->load->view('partial/main/header.php', $data);
+        $this->load->view('content/logistik/so_online_rute.php', $data);
+        $this->load->view('partial/main/footer.php');
+    }
+
+    public function simpan_so_online_rute()
+    {
+        if (!$this->_requireOnlineRouteManager()) return;
+        if ($this->input->method() !== 'post') show_404();
+
+        $id_so = (int)$this->input->post('id_so');
+        $kd_rute = trim((string)$this->input->post('kd_rute', true));
+        $nama = $this->session->userdata('nama')
+            ?? $this->session->userdata('nm_karyawan')
+            ?? $this->session->userdata('username')
+            ?? 'system';
+        if (!$this->M_Logistik->assign_online_so_route($id_so, $kd_rute, $nama)) {
+            $this->session->set_flashdata('msg', 'Rute gagal disimpan. SO mungkin sudah diproses atau rute bukan rute truk LK/KK.');
+            redirect('logistik/so_online_rute');
+            return;
+        }
+
+        $this->load->model('M_SalesOrder');
+        $so = $this->M_SalesOrder->get_so($id_so);
+        if ($so) {
+            $this->load->model('M_ActivityLog');
+            $this->M_ActivityLog->log($so['no_so'] ?? '', '', 'PENETAPAN_RUTE_SO_ONLINE', 'Manager Distribusi menetapkan rute ' . $kd_rute . ' untuk SO Sales Online.', $nama);
+        }
+        $this->session->set_flashdata('msg', 'Rute ' . html_escape($kd_rute) . ' berhasil ditetapkan.');
+        redirect('logistik/so_online_rute');
+    }
+
     public function tambah_so_siap_loading()
     {
         $this->_ensureSoRouteColumn();

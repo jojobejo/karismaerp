@@ -26,6 +26,16 @@ class M_DeliveryTrip extends CI_Model
             ->row_array();
     }
 
+    public function get_active_by_id($id_trip)
+    {
+        return $this->db
+            ->where('id_trip', (int)$id_trip)
+            ->where_in('status', ['DRAFT', 'VERIFIKASI', 'SIAP_LOADING', self::STATUS_LOADING, self::STATUS_INVOICING, self::STATUS_READY_TO_GO, self::STATUS_WAITING_ADDITIONAL, self::STATUS_ADDITIONAL])
+            ->limit(1)
+            ->get('tb_delivery_trip')
+            ->row_array();
+    }
+
     /**
      * Mengecek apakah trip sudah memiliki DO, baik secara langsung di tb_do
      * maupun melalui relasi SO -> Faktur Penjualan -> Detail DO.

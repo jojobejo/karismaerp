@@ -167,7 +167,7 @@
                             <div class="p-3">
                                 <div id="tableSkeleton" class="skeleton mb-2"></div>
                                 <table class="table table-hover w-100 compact" id="tableUsers">
-                                    <thead><tr><th>User</th><th>NIK</th><th>Departemen</th><th>Jobdesk</th><th>Akses</th><th>Status</th><th>Aksi</th></tr></thead>
+                                    <thead><tr><th>User</th><th>NIK</th><th>Departemen</th><th>Jobdesk</th><th>Atasan</th><th>Penilai</th><th>Akses</th><th>Status</th><th>Aksi</th></tr></thead>
                                 </table>
                             </div>
                         </div>
@@ -601,10 +601,10 @@
                     <div class="col-md-6 form-group"><label>Username</label><input class="form-control" name="username" id="username" required></div>
                     <div class="col-md-6 form-group"><label>Password</label><input type="password" class="form-control" name="password" id="password" placeholder="Isi saat tambah / reset manual"></div>
                     <div class="col-md-4 form-group"><label>Departemen</label><input class="form-control" name="departemen" id="departemen" list="listDepartemen"></div>
-                    <div class="col-md-4 form-group"><label>Jobdesk</label><select class="form-control select2" name="jobdesk_id" id="jobdesk_id"><option value="">Pilih</option><?php foreach($jobdesk as $j): ?><option value="<?= html_escape($j['id_jobdesk'] ?? '') ?>" data-text="<?= html_escape($j['nama_jobdesk']) ?>"><?= html_escape($j['nama_jobdesk']) ?></option><?php endforeach ?></select><input type="hidden" name="jobdesk" id="jobdesk"></div>
-                    <div class="col-md-4 form-group"><label>Akses Level</label><select class="form-control select2" name="akses_lv_id" id="akses_lv_id"><option value="">Pilih</option><?php foreach($akses_level as $a): ?><option value="<?= html_escape($a['id_akses_level'] ?? '') ?>" data-text="<?= html_escape($a['nama_akses_level']) ?>"><?= html_escape($a['nama_akses_level']) ?></option><?php endforeach ?></select><input type="hidden" name="akses_lv" id="akses_lv"></div>
-                    <div class="col-md-4 form-group"><label>Tim</label><input type="number" class="form-control" name="tim" id="tim" value="0"></div>
-                    <div class="col-md-4 form-group"><label>Wilayah</label><input type="number" class="form-control" name="wilayah" id="wilayah" value="0"></div>
+                    <div class="col-md-4 form-group"><label>Jobdesk</label><select class="form-control select2 select2-tags" name="jobdesk_id" id="jobdesk_id"><option value="">Pilih</option><?php foreach($jobdesk as $j): ?><option value="<?= html_escape($j['id_jobdesk'] ?? '') ?>" data-text="<?= html_escape($j['nama_jobdesk']) ?>"><?= html_escape($j['nama_jobdesk']) ?></option><?php endforeach ?></select><input type="hidden" name="jobdesk" id="jobdesk"></div>
+                    <div class="col-md-4 form-group"><label>Akses Level</label><select class="form-control select2 select2-tags" name="akses_lv_id" id="akses_lv_id"><option value="">Pilih</option><?php foreach($akses_level as $a): ?><option value="<?= html_escape($a['id_akses_level'] ?? '') ?>" data-text="<?= html_escape($a['nama_akses_level']) ?>"><?= html_escape($a['nama_akses_level']) ?></option><?php endforeach ?></select><input type="hidden" name="akses_lv" id="akses_lv"></div>
+                    <div class="col-md-4 form-group"><label>Atasan</label><select class="form-control select2" name="atasan" id="atasan"><option value="">Tidak ditentukan</option><?php foreach (($approval_users ?? []) as $approver): ?><option value="<?= html_escape($approver['nama_lngkp']) ?>"><?= html_escape($approver['nama_lngkp']) ?> (<?= html_escape($approver['username']) ?>)</option><?php endforeach ?></select></div>
+                    <div class="col-md-4 form-group"><label>Penilai</label><select class="form-control select2" name="penilai" id="penilai"><option value="">Tidak ditentukan</option><?php foreach (($approval_users ?? []) as $approver): ?><option value="<?= html_escape($approver['nama_lngkp']) ?>"><?= html_escape($approver['nama_lngkp']) ?> (<?= html_escape($approver['username']) ?>)</option><?php endforeach ?></select></div>
                     <div class="col-md-4 form-group"><label>Status</label><select class="form-control" name="status" id="status"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
                     <div class="col-md-12 form-group">
                         <label class="d-block">Akses Aplikasi</label>
@@ -645,7 +645,8 @@ $(function(){
     // =========================================================
     // 1. TAB DATA USER
     // =========================================================
-    $('.select2').select2({theme:'bootstrap4', width:'100%', tags:true, dropdownParent: $('#modalUser')});
+    $('.select2').select2({theme:'bootstrap4', width:'100%', dropdownParent: $('#modalUser')});
+    $('.select2-tags').select2({theme:'bootstrap4', width:'100%', tags:true, dropdownParent: $('#modalUser')});
     $('.js-close-user-modal').on('click', function(e){
         e.preventDefault();
         $('#modalUser').modal('hide');
@@ -659,6 +660,7 @@ $(function(){
         columns:[
             {data:null, render:r=>`<div class="d-flex align-items-center" style="gap:8px;"><img class="avatar" src="${r.foto ? '<?= base_url() ?>'+r.foto : '<?= base_url('assets/images/Karisma.png') ?>'}"><div><div class="font-weight-bold">${esc(r.nm_karyawan||'-')}</div><small class="text-muted">${esc(r.username||'-')}</small></div></div>`},
             {data:'nik'}, {data:'departemen'}, {data:'jobdesk'},
+            {data:'atasan', render:v=>esc(v||'-')}, {data:'penilai', render:v=>esc(v||'-')},
             {data:'akses_lv', render:v=>`<span class="badge badge-light border">${levelLabels[parseInt(v)] || ('Lv ' + (v||1))}</span>`},
             {data:null, render:r=> r.status === undefined ? '<span class="badge badge-secondary">Legacy</span>' : (parseInt(r.status)===1 ? '<span class="badge badge-soft-success">Aktif</span>' : '<span class="badge badge-soft-danger">Nonaktif</span>')},
             {data:null, orderable:false, searchable:false, render:r=>`<div class="action-group"><button class="btn btn-sm btn-outline-primary btn-edit" data-id="${r.id}" title="Edit User"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-outline-warning btn-reset" data-id="${r.id}" title="Reset Password"><i class="fas fa-key"></i></button><button class="btn btn-sm btn-outline-secondary btn-toggle" data-id="${r.id}" title="Aktif/Nonaktifkan"><i class="fas fa-power-off"></i></button><button class="btn btn-sm btn-outline-danger btn-delete" data-id="${r.id}" title="Hapus User"><i class="fas fa-trash"></i></button></div>`}
@@ -676,6 +678,13 @@ $(function(){
         $.getJSON('<?= base_url('master/user-management/detail/') ?>'+$(this).data('id'),function(res){
             if(!res.status){toastr.error(res.message);return;}
             $.each(res.data,function(k,v){$('#'+k).val(v);});
+            ['atasan', 'penilai'].forEach(function(field){
+                const value = res.data[field] || '';
+                if (value && $('#'+field+' option').filter(function(){ return this.value === value; }).length === 0) {
+                    $('#'+field).append(new Option(value, value, true, true));
+                }
+                $('#'+field).val(value).trigger('change');
+            });
             $('#user_kpi').prop('checked', parseInt(res.data.user_kpi, 10) === 1);
             $('#user_karismaerp').prop('checked', parseInt(res.data.user_karismaerp, 10) === 1);
             const jdVal = res.data.jobdesk || res.data.jobdesk_id || '';

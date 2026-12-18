@@ -36,7 +36,7 @@ class M_Usermanagement extends CI_Model
             'k.level AS akses_lv',
             'k.level',
         ];
-        foreach (['tim', 'wilayah', 'wilayah_id', 'faktur_prefix', 'jobdesk_id', 'akses_lv_id', 'status', 'status_karyawan', 'foto', 'last_login', 'email', 'no_telp', 'user_kpi', 'user_karismaerp'] as $field) {
+        foreach (['tim', 'wilayah', 'wilayah_id', 'faktur_prefix', 'jobdesk_id', 'akses_lv_id', 'status', 'status_karyawan', 'foto', 'last_login', 'email', 'no_telp', 'user_kpi', 'user_karismaerp', 'atasan', 'penilai'] as $field) {
             if ($this->has($field)) $select[] = 'k.' . $field;
         }
         $this->db->select(implode(',', $select));
@@ -195,9 +195,8 @@ class M_Usermanagement extends CI_Model
             'bagian' => $bagian,
             'jabatan' => $this->resolve_jabatan_by_level($level, $input['jabatan'] ?? ''),
             'username' => strtolower(trim((string)($input['username'] ?? ''))),
-            'tim' => (int)($input['tim'] ?? 0),
-            'wilayah' => (int)($input['wilayah'] ?? 0),
-            'wilayah_id' => (int)($input['wilayah_id'] ?? $input['wilayah'] ?? 0),
+            'atasan' => trim((string)($input['atasan'] ?? '')) ?: null,
+            'penilai' => trim((string)($input['penilai'] ?? '')) ?: null,
             'level' => $level,
             'jobdesk_id' => is_numeric($jobdeskId) ? (int)$jobdeskId : null,
             'akses_lv_id' => $level,
@@ -283,6 +282,14 @@ class M_Usermanagement extends CI_Model
             ->order_by($actualField, 'ASC')
             ->get($this->table)
             ->result_array();
+    }
+
+    public function approval_user_options()
+    {
+        if (!$this->has('atasan') || !$this->has('penilai')) return [];
+        $this->db->select('id, username, nama_lngkp, bagian, departement, level');
+        if ($this->has('status')) $this->db->where('status', 1);
+        return $this->db->order_by('nama_lngkp', 'ASC')->get($this->table)->result_array();
     }
 
     public function bagian_options()

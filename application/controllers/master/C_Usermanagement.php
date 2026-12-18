@@ -67,9 +67,8 @@ class C_Usermanagement extends CI_Controller
         $data['can_section_menu'] = $canSectionMenu;
         $data['jobdesk'] = $this->users->bagian_options();
         $data['akses_level'] = $this->users->level_options();
+        $data['approval_users'] = $this->users->approval_user_options();
         $data['departemen'] = $this->users->distinct_options('departemen');
-        $data['tim'] = $this->users->distinct_options('tim');
-        $data['wilayah'] = $this->users->distinct_options('wilayah');
         $this->load->view('partial/main/header.php', $data);
         $this->load->view('content/master/usermanagement/index.php', $data);
         $this->load->view('partial/main/footer.php');
@@ -185,9 +184,8 @@ class C_Usermanagement extends CI_Controller
         $data = [
             'jobdesk' => $this->users->bagian_options(),
             'akses_level' => $this->users->level_options(),
+            'approval_users' => $this->users->approval_user_options(),
             'departemen' => $this->users->distinct_options('departemen'),
-            'tim' => $this->users->distinct_options('tim'),
-            'wilayah' => $this->users->distinct_options('wilayah'),
         ];
         $this->json(true, 'OK', $data);
     }

@@ -1225,7 +1225,7 @@ class C_Checker extends CI_Controller
         // Rute baru hilang dari halaman ini setelah seluruh item dibuatkan DO.
         $routes = $this->db->query("
             SELECT
-                COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') AS kd_rute,
+                COALESCE(MAX(t.kd_rute), COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE')) AS kd_rute,
                 DATE(so.tanggal_transaksi) AS tgl_transaksi,
                 MAX(COALESCE(r.keterangan, NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'Tanpa Rute')) AS nama_rute,
                 MAX(t.id_trip) AS id_trip,
@@ -1233,13 +1233,16 @@ class C_Checker extends CI_Controller
             FROM tbso_sales_order so
             LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
             LEFT JOIN tb_rutecs r ON r.kd_rute = COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute)
-            LEFT JOIN tb_delivery_trip t ON t.kd_rute = COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute)
+            LEFT JOIN tb_delivery_trip t ON t.id_trip = so.id_trip
                 AND t.status IN ('DRAFT','VERIFIKASI','SIAP_LOADING','PROSES_LOADING','PROSES_FAKTUR','SIAP_BERANGKAT','MENUNGGU_TAMBAHAN','PROSES_TAMBAHAN')
+            LEFT JOIN tb_rutecs tr ON tr.kd_rute = t.kd_rute
             WHERE so.status IN ('siap_faktur', 'partial', 'completed')
+            AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR (COALESCE(TRIM(c.nama_kios), '') <> '' AND COALESCE(so.id_trip, 0) > 0))
             AND EXISTS (
                 SELECT 1
                 FROM tbso_sales_order_detail sod
                 WHERE sod.id_so = so.id_so
+                    AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR (COALESCE(TRIM(c.nama_kios), '') <> '' AND COALESCE(so.id_trip, 0) > 0))
                     AND COALESCE(sod.qty_siap_faktur, sod.qty) > 0
                     AND NOT EXISTS (
                         SELECT 1
@@ -1248,7 +1251,7 @@ class C_Checker extends CI_Controller
                         WHERE fd.id_so_detail = sod.id
                     )
             )
-            GROUP BY COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE'), DATE(so.tanggal_transaksi)
+            GROUP BY COALESCE(t.id_trip, 0), COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE'), DATE(so.tanggal_transaksi)
             ORDER BY DATE(so.tanggal_transaksi) ASC, kd_rute ASC
         ")->result_array();
 
@@ -1364,7 +1367,7 @@ class C_Checker extends CI_Controller
                 so.status AS so_status,
                 MAX(c.nama_kios) AS nama_kios,
                 COALESCE(NULLIF(so.kd_rute, ''), MAX(c.kd_rute), 'TANPA_RUTE') AS kd_rute,
-                MAX(COALESCE(r.keterangan, NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'Tanpa Rute')) AS nama_rute,
+                MAX(COALESCE(tr.keterangan, r.keterangan, NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'Tanpa Rute')) AS nama_rute,
                 {$trip_select}
                 COUNT(DISTINCT sod.id) AS total_item,
                 COUNT(DISTINCT CASE WHEN (sod.checker_loaded = 1 OR dd.kd_do IS NOT NULL) THEN sod.id END) AS item_dimuat,
@@ -1526,10 +1529,10 @@ class C_Checker extends CI_Controller
         // Item dengan checker_loaded = 1 tidak ditampilkan karena sudah siap untuk DO
         $tgl_transaksi = $this->input->get('date', true);
         $date_filter = "";
-        $params = [$kd_rute];
+        $params = [$kd_rute, $kd_rute];
         if (!empty($tgl_transaksi)) {
             $date_filter = "AND DATE(so.tanggal_transaksi) = ?";
-            $params[] = $tgl_transaksi;
+            $params = [$kd_rute, $tgl_transaksi, $kd_rute];
         }
         $do_filter = $show_history ? '' : "AND NOT EXISTS (
             SELECT 1
@@ -1557,7 +1560,7 @@ class C_Checker extends CI_Controller
             LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
             LEFT JOIN tbpo_barang b ON b.kode_barang = sod.kd_barang
             WHERE so.status IN ('siap_faktur', 'partial', 'completed')
-              AND COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ?
+              AND (COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ? OR (so.id_trip > 0 AND COALESCE(so.so_source, 'SALES') = 'ONLINE' AND COALESCE(TRIM(c.nama_kios), '') <> '' AND so.kd_rute = ?))
               $date_filter
               AND COALESCE(sod.qty_siap_faktur, sod.qty) > 0
               $do_filter

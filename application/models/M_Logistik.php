@@ -7,6 +7,68 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 class M_Logistik extends CI_Model
 {
+    public function get_online_so_route_candidates()
+    {
+        return $this->db->query("
+            SELECT so.id_so, so.no_so, so.tanggal_transaksi, so.customer_name, so.kd_customer,
+                   so.kd_rute, so.total_tonase, so.total_kubikasi, so.create_by,
+                   c.nama_customer, c.nama_kios, c.kd_rute AS customer_kd_rute
+            FROM tbso_sales_order so
+            LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
+            WHERE so.so_source = 'ONLINE' AND so.status IN ('open', 'partial')
+              AND COALESCE(so.id_trip, 0) = 0
+              AND (UPPER(TRIM(COALESCE(so.kd_rute, ''))) = 'OL SHOP'
+                   OR (COALESCE(TRIM(so.kd_rute), '') = '' AND UPPER(TRIM(COALESCE(c.kd_rute, ''))) <> 'OL SHOP'))
+            ORDER BY so.tanggal_transaksi ASC, so.id_so ASC
+        ")->result_array();
+    }
+
+    public function get_online_so_route_options()
+    {
+        return $this->db->query("
+            SELECT kd_rute, COALESCE(NULLIF(keterangan, ''), kd_rute) AS nama_rute, jenis_rute
+            FROM tb_rutecs
+            WHERE jenis_rute IN ('LK', 'KK')
+            ORDER BY kd_rute ASC
+        ")->result_array();
+    }
+
+    public function assign_online_so_route($id_so, $kd_rute, $update_by)
+    {
+        $route = $this->db->where('kd_rute', $kd_rute)
+            ->where_in('jenis_rute', ['LK', 'KK'])
+            ->get('tb_rutecs')->row_array();
+        if (!$route) return false;
+
+        $so = $this->db->select('so.id_so, so.kd_rute, c.kd_rute AS customer_kd_rute')
+            ->from('tbso_sales_order so')
+            ->join('tb_customer c', 'c.kd_customer = so.kd_customer', 'left')
+            ->where('so.id_so', (int)$id_so)
+            ->where('so.so_source', 'ONLINE')->where_in('so.status', ['open', 'partial'])
+            ->where('(so.id_trip IS NULL OR so.id_trip = 0)', null, false)
+            ->group_start()
+                ->where("UPPER(TRIM(COALESCE(so.kd_rute, ''))) = 'OL SHOP'", null, false)
+                ->or_group_start()
+                    ->where("COALESCE(TRIM(so.kd_rute), '') = ''", null, false)
+                    ->where("UPPER(TRIM(COALESCE(c.kd_rute, ''))) <> 'OL SHOP'", null, false)
+                ->group_end()
+            ->group_end()
+            ->get()->row_array();
+        if (!$so) return false;
+
+        return $this->db->where('id_so', (int)$id_so)
+            ->group_start()
+                ->where('kd_rute IS NULL', null, false)
+                ->or_where('kd_rute', '')
+                ->or_where('kd_rute', 'OL Shop')
+            ->group_end()
+            ->update('tbso_sales_order', [
+                'kd_rute' => $kd_rute,
+                'update_by' => $update_by,
+                'update_at' => date('Y-m-d H:i:s'),
+            ]);
+    }
+
     private function _ensureSoLoadingPlanColumns()
     {
         $this->load->dbforge();
@@ -969,6 +1031,7 @@ class M_Logistik extends CI_Model
             LEFT JOIN tb_customer c
                 ON c.kd_customer = so.kd_customer
             WHERE so.status = 'sedang_verifikasi'
+            AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR COALESCE(so.id_trip, 0) > 0)
             AND COALESCE(NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'TANPA_RUTE') = ?
         ", [$kd_rute])->row_array();
 
@@ -1558,7 +1621,8 @@ class M_Logistik extends CI_Model
                 GROUP BY id_so
             ) d ON d.id_so = so.id_so
             WHERE so.status = 'sedang_verifikasi'
-            AND COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ?
+            AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR COALESCE(so.id_trip, 0) > 0)
+            AND COALESCE(NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ?
             ORDER BY COALESCE(NULLIF(so.loading_urutan, 0), 999999) ASC, so.update_at DESC, so.no_so DESC
         ", [$kd_rute])->result();
     }

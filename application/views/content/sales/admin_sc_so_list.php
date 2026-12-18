@@ -355,7 +355,11 @@
                                                 <?= number_format((int)($row['jumlah_item'] ?? 0)) ?>
                                             </td>
                                             <td class="text-center">
-                                                <span class="badge badge-info px-2 py-1">Siap Faktur</span>
+                                                <?php if (strtoupper((string)($row['so_source'] ?? '')) === 'ONLINE' && empty(trim((string)($row['nama_kios'] ?? '')))): ?>
+                                                    <span class="badge badge-primary px-2 py-1">Online - Tanpa Pengiriman</span>
+                                                <?php else: ?>
+                                                    <span class="badge badge-info px-2 py-1">Siap Faktur</span>
+                                                <?php endif; ?>
                                                 <?php if ((int)($row['jumlah_faktur'] ?? 0) > 0): ?>
                                                     <br><small class="text-success"><?= (int)$row['jumlah_faktur'] ?> faktur</small>
                                                 <?php endif; ?>

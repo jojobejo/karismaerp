@@ -687,6 +687,16 @@ class M_SalesOrder extends CI_Model
             }
         }
 
+        // Mendukung variasi ejaan Sheilla pada akun dan Sheila pada master customer.
+        foreach ($names as $name) {
+            if (strpos($name, 'sheilla') !== false) {
+                $names[] = str_replace('sheilla', 'sheila', $name);
+            }
+            if (strpos($name, 'sheila') !== false && strpos($name, 'sheilla') === false) {
+                $names[] = str_replace('sheila', 'sheilla', $name);
+            }
+        }
+
         return array_values(array_unique(array_filter($names)));
     }
 
@@ -1198,7 +1208,17 @@ class M_SalesOrder extends CI_Model
             false
         );
         $this->db->join('tbso_sales_order_detail sd', 'sd.id_so = so.id_so', 'left');
+        $this->db->group_start();
         $this->db->where('so.status', 'siap_faktur');
+        if (!empty($filter['online_direct'])) {
+            $this->db->or_group_start();
+            $this->db->where('so.status', 'open');
+            $this->db->where('so.so_source', 'ONLINE');
+            $this->db->where("COALESCE(TRIM(so.kd_rute), '') = ''", null, false);
+            $this->db->where("UPPER(TRIM(COALESCE(c.kd_rute, ''))) = 'OL SHOP'", null, false);
+            $this->db->group_end();
+        }
+        $this->db->group_end();
         $this->db->where("(so.so_source IS NULL OR so.so_source != 'LOBY')", null, false);
 
         if (!empty($filter['date1']))       $this->db->where('so.tanggal_transaksi >=', $filter['date1']);
@@ -1219,6 +1239,7 @@ class M_SalesOrder extends CI_Model
                 $this->db->where('so.create_by', $filter['create_by']);
             }
         }
+
         if (!empty($filter['kd_rute'])) {
             $this->db->where(
                 "COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute) = " . $this->db->escape($filter['kd_rute']),
@@ -1319,7 +1340,7 @@ class M_SalesOrder extends CI_Model
 
     public function get_so_rute_summary($filter = [])
     {
-        $where = "WHERE COALESCE(NULLIF(so.kd_rute COLLATE utf8mb4_unicode_ci, ''), '') <> '' AND so.status IN ('open', 'partial')";
+        $where = "WHERE COALESCE(NULLIF(so.kd_rute COLLATE utf8mb4_unicode_ci, ''), '') <> '' AND LOWER(TRIM(so.kd_rute)) <> 'ol shop' AND so.status IN ('open', 'partial') AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR COALESCE(TRIM(c.nama_kios), '') <> '' OR COALESCE(so.id_trip, 0) > 0 OR COALESCE(NULLIF(so.kd_rute, ''), '') <> '')";
         $params = [];
 
         if (!empty($filter['create_by'])) {
@@ -1395,7 +1416,7 @@ class M_SalesOrder extends CI_Model
         }
 
         $params = [$kd_rute];
-        $where = "WHERE (so.so_source IS NULL OR so.so_source != 'LOBY') AND so.kd_rute = ? AND so.status IN ('open', 'partial')";
+        $where = "WHERE (so.so_source IS NULL OR so.so_source != 'LOBY') AND so.kd_rute = ? AND LOWER(TRIM(so.kd_rute)) <> 'ol shop' AND so.status IN ('open', 'partial') AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR COALESCE(TRIM(c.nama_kios), '') <> '' OR COALESCE(so.id_trip, 0) > 0 OR COALESCE(NULLIF(so.kd_rute, ''), '') <> '')";
 
         if (!empty($filter['create_by'])) {
             $salesNames = $this->_resolveSalesNames($filter['create_by']);
@@ -1461,11 +1482,11 @@ class M_SalesOrder extends CI_Model
 
     public function get_open_so_for_routing($filter = [])
     {
-        $where = "WHERE (so.so_source IS NULL OR so.so_source != 'LOBY') AND (
+        $where = "WHERE (so.so_source IS NULL OR so.so_source != 'LOBY') AND LOWER(TRIM(COALESCE(so.kd_rute, ''))) <> 'ol shop' AND (
             (so.status = 'open' AND COALESCE(so.kd_rute, '') = '')
             OR (so.status = 'partial' AND COALESCE(so.kd_rute, '') = '')
             OR (so.status IN ('siap_faktur', 'partial') AND COALESCE(d.total_qty_tidak_terkirim, 0) > 0)
-        )";
+        ) AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR (COALESCE(NULLIF(so.kd_rute, ''), '') <> '' AND LOWER(TRIM(so.kd_rute)) <> 'ol shop'))";
         $params = [];
 
         if (!empty($filter['create_by'])) {
@@ -1539,11 +1560,11 @@ class M_SalesOrder extends CI_Model
 
     public function count_open_so_for_routing($filter = [])
     {
-        $where = "WHERE (so.so_source IS NULL OR so.so_source != 'LOBY') AND (
+        $where = "WHERE (so.so_source IS NULL OR so.so_source != 'LOBY') AND LOWER(TRIM(COALESCE(so.kd_rute, ''))) <> 'ol shop' AND (
             (so.status = 'open' AND COALESCE(so.kd_rute, '') = '')
             OR (so.status = 'partial' AND COALESCE(so.kd_rute, '') = '')
             OR (so.status IN ('siap_faktur', 'partial') AND COALESCE(d.total_qty_tidak_terkirim, 0) > 0)
-        )";
+        ) AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR (COALESCE(NULLIF(so.kd_rute, ''), '') <> '' AND LOWER(TRIM(so.kd_rute)) <> 'ol shop'))";
         $params = [];
         if (!empty($filter['create_by'])) {
             $salesNames = $this->_resolveSalesNames($filter['create_by']);
@@ -1577,11 +1598,11 @@ class M_SalesOrder extends CI_Model
 
     public function get_open_so_customer_route_options($filter = [])
     {
-        $where = "WHERE (so.so_source IS NULL OR so.so_source != 'LOBY') AND (
+        $where = "WHERE (so.so_source IS NULL OR so.so_source != 'LOBY') AND LOWER(TRIM(COALESCE(so.kd_rute, ''))) <> 'ol shop' AND (
             (so.status = 'open' AND COALESCE(so.kd_rute, '') = '')
             OR (so.status = 'partial' AND COALESCE(so.kd_rute, '') = '')
             OR (so.status IN ('siap_faktur', 'partial') AND COALESCE(d.total_qty_tidak_terkirim, 0) > 0)
-        )";
+        ) AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR (COALESCE(NULLIF(so.kd_rute, ''), '') <> '' AND LOWER(TRIM(so.kd_rute)) <> 'ol shop'))";
         $params = [];
 
         if (!empty($filter['create_by'])) {
@@ -1626,6 +1647,38 @@ class M_SalesOrder extends CI_Model
             'update_by' => $update_by,
             'update_at' => date('Y-m-d H:i:s'),
         ]);
+    }
+
+    public function get_plot_candidates_by_route($kd_rute, $filter = [])
+    {
+        $params = [trim((string)$kd_rute)];
+        if (strtoupper($kd_rute) === 'OL SHOP') return [];
+        $where = "WHERE so.status IN ('open', 'partial') AND COALESCE(so.so_source, 'SALES') = 'ONLINE' AND COALESCE(NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, '')) = ? AND COALESCE(so.id_trip, 0) = 0";
+        if (!empty($filter['create_by'])) {
+            $where .= " AND so.create_by = ?";
+            $params[] = $filter['create_by'];
+        }
+        $query = $this->db->query("SELECT so.*, c.nama_customer, c.nama_kios, c.kd_rute AS customer_kd_rute, COALESCE(so.kd_rute, c.kd_rute) AS rute_tujuan FROM tbso_sales_order so LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer {$where} ORDER BY so.tanggal_transaksi DESC, so.id_so DESC", $params);
+        return $query ? $query->result_array() : [];
+    }
+
+    public function assign_online_so_to_trip($id_so, $id_trip, $update_by)
+    {
+        $so = $this->db->select('so.id_so, so.kd_rute, so.status, so.so_source, so.id_trip, c.kd_rute AS customer_kd_rute, c.nama_kios')
+            ->from('tbso_sales_order so')->join('tb_customer c', 'c.kd_customer = so.kd_customer', 'left')
+            ->where('so.id_so', (int)$id_so)->limit(1)->get()->row_array();
+        $trip = $this->db->where('id_trip', (int)$id_trip)->get('tb_delivery_trip')->row_array();
+        if (!$so || !$trip || !in_array($so['status'], ['open', 'partial'], true)
+            || strtoupper((string)$so['so_source']) !== 'ONLINE' || strtoupper(trim((string)$trip['kd_rute'])) === 'OL SHOP'
+            || !empty($so['id_trip'])) {
+            return false;
+        }
+        $route = trim((string)($so['kd_rute'] ?: $so['customer_kd_rute']));
+        if ($route === '' || strtoupper($route) !== strtoupper(trim((string)$trip['kd_rute']))) {
+            return false;
+        }
+        return $this->db->where('id_so', (int)$id_so)->where_in('status', ['open', 'partial'])->where('id_trip IS NULL OR id_trip = 0', null, false)
+            ->update('tbso_sales_order', ['kd_rute' => $route, 'id_trip' => (int)$id_trip, 'is_additional_load' => 0, 'update_by' => $update_by, 'update_at' => date('Y-m-d H:i:s')]);
     }
 
     public function clear_so_rute($id_so, $update_by)
@@ -1842,6 +1895,9 @@ class M_SalesOrder extends CI_Model
         if ($this->db->field_exists('is_test_market', 'tbso_sales_order')) {
             $so_data['is_test_market'] = !empty($header['is_test_market']) ? 1 : 0;
         }
+        if ($this->db->field_exists('so_source', 'tbso_sales_order')) {
+            $so_data['so_source'] = strtoupper(trim((string)($header['so_source'] ?? 'SALES'))) ?: 'SALES';
+        }
 
         $this->db->insert('tbso_sales_order', $so_data);
         $id_so    = $this->db->insert_id();
@@ -1930,9 +1986,17 @@ class M_SalesOrder extends CI_Model
             }
         }
 
+        $nextStatus = 'open';
+        if (strtoupper((string)($so['so_source'] ?? '')) === 'ONLINE') {
+            $customer = $this->db->select('nama_kios')->where('kd_customer', $so['kd_customer'])->get('tb_customer')->row_array();
+            if (empty(trim((string)($customer['nama_kios'] ?? '')))) {
+                $nextStatus = 'siap_faktur';
+            }
+        }
+
         $this->db->where('id_so', $id_so);
         $this->db->update('tbso_sales_order', [
-            'status'    => 'open',
+            'status'    => $nextStatus,
             'update_by' => $update_by,
             'update_at' => date('Y-m-d H:i:s'),
         ]);
@@ -2334,7 +2398,12 @@ class M_SalesOrder extends CI_Model
     public function buat_faktur($id_so, $faktur_header, $faktur_items)
     {
         $so = $this->db->get_where('tbso_sales_order', ['id_so' => $id_so])->row_array();
-        if (!$so || !in_array($so['status'], ['siap_faktur', 'partial'], true)) return false;
+        if (!$so) return false;
+        $customer = $this->db->select('nama_kios, kd_rute')->where('kd_customer', $so['kd_customer'])->get('tb_customer')->row_array();
+        $is_online_direct = strtoupper((string)($so['so_source'] ?? '')) === 'ONLINE'
+            && empty(trim((string)($so['kd_rute'] ?? '')))
+            && strtoupper(trim((string)($customer['kd_rute'] ?? ''))) === 'OL SHOP';
+        if (!$so || (!in_array($so['status'], ['siap_faktur', 'partial'], true) && !($is_online_direct && $so['status'] === 'open'))) return false;
 
         // Validasi: qty faktur tidak boleh melebihi outstanding
         $errors = $this->_validasi_qty_faktur($id_so, $faktur_items);
@@ -2383,6 +2452,9 @@ class M_SalesOrder extends CI_Model
             if ($this->db->field_exists($field, 'tbso_faktur_penjualan')) {
                 $fh[$field] = $faktur_header[$field] ?? null;
             }
+        }
+        if ($this->db->field_exists('so_source', 'tbso_faktur_penjualan')) {
+            $fh['so_source'] = $so['so_source'] ?? 'SALES';
         }
         if ($this->db->field_exists('is_test_market', 'tbso_faktur_penjualan') && empty($fh['is_test_market'])) {
             $fh['is_test_market'] = (!empty($so['is_test_market']) || strtoupper(substr($no_faktur, 0, 1)) === 'T') ? 1 : 0;

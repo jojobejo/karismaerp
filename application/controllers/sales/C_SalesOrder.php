@@ -152,7 +152,7 @@ class C_SalesOrder extends CI_Controller
 
     private function _getCustomersForCurrentSales()
     {
-        if (!$this->_isRestrictedSalesUser()) {
+        if (!$this->_isCustomerRestrictedSalesUser()) {
             return $this->_attachPlafonToCustomers($this->M_SalesOrder->get_customers());
         }
 
@@ -501,7 +501,7 @@ class C_SalesOrder extends CI_Controller
 
     private function _validateCustomerForCurrentSales($kd_customer, $redirect_url)
     {
-        if (!$this->_isRestrictedSalesUser()) {
+        if (!$this->_isCustomerRestrictedSalesUser()) {
             return true;
         }
 
@@ -548,6 +548,28 @@ class C_SalesOrder extends CI_Controller
         return in_array(strtoupper((string)$this->session->userdata('jobdesk')), ['SC', 'SALES COUNTER', 'MT SALES COUNTER'], true);
     }
 
+    private function _isSalesOnlineUser()
+    {
+        $jobdesk = strtoupper(trim((string)$this->session->userdata('jobdesk')));
+        return strpos($jobdesk, 'SALES ONLINE') !== false;
+    }
+
+    private function _isOwnSalesOrderRestrictedUser()
+    {
+        return $this->_isRestrictedSalesUser() || $this->_isSalesOnlineUser();
+    }
+
+    private function _isCustomerRestrictedSalesUser()
+    {
+        if ($this->_canSelectSalesman()) {
+            return false;
+        }
+
+        $jobdesk = strtoupper(trim((string)$this->session->userdata('jobdesk')));
+        return $this->_isRestrictedSalesUser()
+            || strpos($jobdesk, 'SALES') !== false;
+    }
+
     private function _canAccessAdminSc()
     {
         return in_array(strtoupper((string)$this->session->userdata('jobdesk')), [
@@ -574,7 +596,7 @@ class C_SalesOrder extends CI_Controller
 
     private function _canAccessSo($so)
     {
-        if (!$this->_isRestrictedSalesUser()) return true;
+        if (!$this->_isOwnSalesOrderRestrictedUser()) return true;
         if (empty($so)) return false;
 
         $createBy = strtolower(trim((string)($so['create_by'] ?? '')));
@@ -583,7 +605,13 @@ class C_SalesOrder extends CI_Controller
         $username = strtolower(trim((string)($user['username'] ?? '')));
         $firstName = strtolower(trim(explode(' ', $fullName)[0] ?? ''));
 
-        return in_array($createBy, array_filter([$fullName, $username, $firstName]), true);
+        $allowedNames = array_filter([$fullName, $username, $firstName]);
+        foreach ($allowedNames as $name) {
+            if (strpos($name, 'sheilla') !== false) $allowedNames[] = str_replace('sheilla', 'sheila', $name);
+            if (strpos($name, 'sheila') !== false && strpos($name, 'sheilla') === false) $allowedNames[] = str_replace('sheila', 'sheilla', $name);
+        }
+
+        return in_array($createBy, array_unique($allowedNames), true);
     }
 
     private function _denySoAccess()
@@ -1117,7 +1145,7 @@ class C_SalesOrder extends CI_Controller
         if (!$show_completed && empty($filter['status'])) {
             $filter['exclude_status'] = ['completed'];
         }
-        if ($this->_isRestrictedSalesUser()) {
+        if ($this->_isOwnSalesOrderRestrictedUser()) {
             $filter['create_by'] = $this->_getUsername();
         }
 
@@ -1190,7 +1218,7 @@ class C_SalesOrder extends CI_Controller
         $params = [];
 
         // Batasi data sesuai hak akses user SC biasa (hanya SO miliknya)
-        if ($this->_isRestrictedSalesUser()) {
+        if ($this->_isOwnSalesOrderRestrictedUser()) {
             $user = $this->_getCurrentUser();
             $allowedNames = array_values(array_unique(array_filter([
                 strtolower(trim((string)($user['nm_karyawan'] ?? ''))),
@@ -1431,6 +1459,7 @@ class C_SalesOrder extends CI_Controller
         }
 
         $summary_filter = $filter;
+        $summary_filter['online_direct'] = true;
         $all_ready_so = $this->M_SalesOrder->get_admin_sc_ready_so($summary_filter);
         $route_summary = [];
         foreach ($all_ready_so as $row) {
@@ -1473,6 +1502,7 @@ class C_SalesOrder extends CI_Controller
         });
 
         $so_filter = $filter;
+        $so_filter['online_direct'] = true;
         if ($selected_rute !== '') {
             $so_filter['kd_rute'] = $selected_rute;
         }
@@ -1695,7 +1725,10 @@ class C_SalesOrder extends CI_Controller
         $this->_ensureSoDetailTempoColumn();
 
         $so = $this->M_SalesOrder->get_so($id_so);
-        if (!$so || !in_array(($so['status'] ?? ''), ['siap_faktur', 'partial'], true)) {
+        $isOnlineDirect = !empty($so) && strtoupper((string)($so['so_source'] ?? '')) === 'ONLINE'
+            && empty(trim((string)($so['kd_rute'] ?? '')))
+            && strtoupper(trim((string)($so['customer_kd_rute'] ?? ''))) === 'OL SHOP';
+        if (!$so || (!in_array(($so['status'] ?? ''), ['siap_faktur', 'partial'], true) && !($isOnlineDirect && ($so['status'] ?? '') === 'open'))) {
             $this->session->set_flashdata('error', 'SO belum siap difakturkan atau harus diverifikasi ulang oleh logistik.');
             redirect('sales_order/admin_sc');
             return;
@@ -1750,7 +1783,10 @@ class C_SalesOrder extends CI_Controller
         }
 
         $so = $this->M_SalesOrder->get_so($id_so);
-        if (!$so || !in_array(($so['status'] ?? ''), ['siap_faktur', 'partial'], true)) {
+        $isOnlineDirect = !empty($so) && strtoupper((string)($so['so_source'] ?? '')) === 'ONLINE'
+            && empty(trim((string)($so['kd_rute'] ?? '')))
+            && strtoupper(trim((string)($so['customer_kd_rute'] ?? ''))) === 'OL SHOP';
+        if (!$so || (!in_array(($so['status'] ?? ''), ['siap_faktur', 'partial'], true) && !($isOnlineDirect && ($so['status'] ?? '') === 'open'))) {
             echo json_encode(['msg' => 'error', 'message' => 'SO tidak valid atau belum siap difakturkan.']);
             exit;
         }
@@ -1991,6 +2027,8 @@ class C_SalesOrder extends CI_Controller
             'is_test_market'    => !empty($post['is_test_market']) ? 1 : 0,
             'create_by'         => ($canSelectSalesman && $selectedSalesman !== '') ? $selectedSalesman : $this->_getUsername(),
         ];
+
+        $header['so_source'] = $this->_isSalesOnlineUser() ? 'ONLINE' : 'SALES';
 
         $id_so = $this->M_SalesOrder->simpan_so($header, $details);
 
@@ -2421,15 +2459,20 @@ class C_SalesOrder extends CI_Controller
         $result = $this->M_SalesOrder->rekam_so($id_so, $this->_getUsername());
 
         if ($result) {
+            $isOnlineDirect = strtoupper((string)($so['so_source'] ?? '')) === 'ONLINE'
+                && empty(trim((string)($so['kd_rute'] ?? '')))
+                && strtoupper(trim((string)($so['customer_kd_rute'] ?? ''))) === 'OL SHOP';
             $this->M_ActivityLog->log(
                 $so['no_so'] ?? '', '', 'REKAM_SO',
-                'SO direkam. Status berubah dari Draft menjadi Open. SO siap dibuatkan Faktur Penjualan.',
+                $isOnlineDirect
+                    ? 'SO Sales Online customer OL Shop diteruskan langsung ke Admin SC untuk difakturkan.'
+                    : 'SO direkam. Status berubah dari Draft menjadi Open dan siap diproses sesuai alur pengiriman.',
                 $this->_getUsername(),
                 implode("\n", $detail_str)
             );
-            $this->session->set_flashdata('success',
-                'SO <b>' . htmlspecialchars($so['no_so']) . '</b> berhasil direkam. Status: <b>Open</b>. '
-                . 'Faktur Penjualan dapat dibuat sekarang.');
+            $this->session->set_flashdata('success', $isOnlineDirect
+                ? 'SO Sales Online <b>' . htmlspecialchars($so['no_so']) . '</b> berhasil direkam dan masuk antrean Admin SC untuk difakturkan.'
+                : 'SO <b>' . htmlspecialchars($so['no_so']) . '</b> berhasil direkam. Status: <b>Open</b>. SO siap diproses sesuai alur pengiriman.');
         } else {
             $this->session->set_flashdata('error', 'Gagal merekam SO.');
         }
@@ -2678,11 +2721,14 @@ class C_SalesOrder extends CI_Controller
         $this->_ensureSoDetailTempoColumn();
 
         $so = $this->M_SalesOrder->get_so($id_so);
+        $isOnlineDirect = !empty($so) && strtoupper((string)($so['so_source'] ?? '')) === 'ONLINE'
+            && empty(trim((string)($so['kd_rute'] ?? '')))
+            && strtoupper(trim((string)($so['customer_kd_rute'] ?? ''))) === 'OL SHOP';
         if ($so && !$this->_canAccessSo($so)) {
             $this->_denySoAccess();
             return;
         }
-        if (!$so || !in_array(($so['status'] ?? ''), ['siap_faktur', 'partial'], true)) {
+        if (!$so || (!in_array(($so['status'] ?? ''), ['siap_faktur', 'partial'], true) && !($isOnlineDirect && ($so['status'] ?? '') === 'open'))) {
             $this->session->set_flashdata('error', 'Faktur hanya dapat dibuat dari SO yang sudah melewati verifikasi logistik.');
             redirect('sales_order/admin_sc');
             return;
@@ -2802,7 +2848,10 @@ class C_SalesOrder extends CI_Controller
         $this->_ensureSoDetailTempoColumn();
 
         $so = $this->M_SalesOrder->get_so($id_so);
-        if (!$so || !in_array(($so['status'] ?? ''), ['siap_faktur', 'partial'], true)) {
+        $isOnlineDirect = !empty($so) && strtoupper((string)($so['so_source'] ?? '')) === 'ONLINE'
+            && empty(trim((string)($so['kd_rute'] ?? '')))
+            && strtoupper(trim((string)($so['customer_kd_rute'] ?? ''))) === 'OL SHOP';
+        if (!$so || (!in_array(($so['status'] ?? ''), ['siap_faktur', 'partial'], true) && !($isOnlineDirect && ($so['status'] ?? '') === 'open'))) {
             $this->session->set_flashdata('error', 'SO tidak valid atau harus diverifikasi ulang oleh logistik sebelum difakturkan.');
             redirect($this->_isAdminScOnlyUser() ? 'sales_order/admin_sc' : 'sales_order/detail/' . $id_so);
             return;
@@ -6442,7 +6491,9 @@ class C_SalesOrder extends CI_Controller
         $sales_orders = $selected_rute !== ''
             ? $this->M_SalesOrder->get_so_by_rute($selected_rute, $filter)
             : $this->M_SalesOrder->get_open_so_for_routing($filter);
-
+        $online_plot_candidates = $selected_rute !== ''
+            ? $this->M_SalesOrder->get_plot_candidates_by_route($selected_rute)
+            : [];
         $total_tonase = 0;
         $total_kubikasi = 0;
         $total_qty_order = 0;
@@ -6455,6 +6506,10 @@ class C_SalesOrder extends CI_Controller
             $total_qty_faktur += (float)($so['total_qty_faktur'] ?? 0);
             $total_qty_outstanding += (float)($so['total_qty_outstanding'] ?? 0);
         }
+        foreach ($online_plot_candidates as $candidate) {
+            $total_tonase += (float)($candidate['total_tonase'] ?? 0);
+            $total_kubikasi += (float)($candidate['total_kubikasi'] ?? 0);
+        }
 
         $data['page_title']            = 'KARISMA - SO per Rute';
         $data['routes']                = $routes;
@@ -6464,6 +6519,7 @@ class C_SalesOrder extends CI_Controller
         $data['is_all_so_mode']        = ($selected_rute === '');
         $data['all_so_count']          = $this->M_SalesOrder->count_open_so_for_routing($base_filter);
         $data['sales_orders']          = $sales_orders;
+        $data['online_plot_candidates'] = $online_plot_candidates;
         $data['batas_tonase']          = M_SalesOrder::BATAS_TONASE;
         $data['batas_kubikasi']        = M_SalesOrder::BATAS_KUBIKASI;
         $data['total_tonase']          = round($total_tonase, 3);
@@ -6512,6 +6568,10 @@ class C_SalesOrder extends CI_Controller
                 $skipped++;
                 continue;
             }
+            if (strtoupper((string)($so['so_source'] ?? '')) === 'ONLINE') {
+                $skipped++;
+                continue;
+            }
             if (!$this->_canAccessSo($so)) {
                 $this->_denySoAccess();
                 return;
@@ -6543,6 +6603,125 @@ class C_SalesOrder extends CI_Controller
         redirect('sales_order/so_rute?rute=' . rawurlencode($target_rute));
     }
 
+    public function plot_online_to_trip()
+    {
+        if ($this->input->method() !== 'post') show_404();
+        $kd_rute = trim((string)$this->input->post('kd_rute', true));
+        $id_trip = (int)$this->input->post('id_trip');
+        $ids = $this->input->post('id_so');
+        $ids = is_array($ids) ? array_values(array_unique(array_filter(array_map('intval', $ids)))) : [];
+        $redirect = 'sales_order/so_rute?rute=' . rawurlencode($kd_rute);
+        $this->load->model('M_DeliveryTrip');
+        $trip = $this->M_DeliveryTrip->get_active_by_id($id_trip);
+        if (!$trip || strtoupper(trim((string)$trip['kd_rute'])) !== strtoupper($kd_rute) || empty($ids)) {
+            $this->session->set_flashdata('error', 'Trip aktif tidak valid untuk rute ini atau SO belum dipilih.');
+            redirect($redirect);
+            return;
+        }
+        if ($this->M_DeliveryTrip->check_has_do($id_trip)
+            && !in_array($trip['status'], ['MENUNGGU_TAMBAHAN', 'PROSES_TAMBAHAN'], true)) {
+            $this->session->set_flashdata('error', 'Trip sudah memiliki DO. Minta Checker atau Admin Logistik membuka Tambahan Muatan sebelum plotting SO Online.');
+            redirect($redirect);
+            return;
+        }
+        $summary = $this->M_DeliveryTrip->capacity_summary($id_trip);
+        $added = 0;
+        $this->db->trans_begin();
+        foreach ($ids as $id_so) {
+            $so = $this->M_SalesOrder->get_so($id_so);
+            if (!$so || !$this->_canAccessSo($so)) {
+                $this->db->trans_rollback();
+                $this->session->set_flashdata('error', 'Anda tidak memiliki akses ke salah satu SO yang dipilih.');
+                redirect($redirect);
+                return;
+            }
+            if (strtoupper((string)($so['so_source'] ?? '')) !== 'ONLINE' || strtoupper(trim((string)($so['kd_rute'] ?? ''))) === 'OL SHOP') continue;
+            $tonase = (float)($so['total_tonase'] ?? 0);
+            $kubikasi = (float)($so['total_kubikasi'] ?? 0);
+            if (!$summary || ($summary['loaded_tonase'] + $summary['reserved_tonase'] + $tonase) > (float)$summary['kapasitas_tonase'] + 0.000001
+                || ($summary['loaded_kubikasi'] + $summary['reserved_kubikasi'] + $kubikasi) > (float)$summary['kapasitas_kubikasi'] + 0.000001) {
+                $this->db->trans_rollback();
+                $this->session->set_flashdata('error', 'Muatan SO terpilih melebihi sisa kapasitas trip.');
+                redirect($redirect);
+                return;
+            }
+            if ($this->M_SalesOrder->assign_online_so_to_trip($id_so, $id_trip, $this->_getUsername())) {
+                $added++;
+                $this->M_ActivityLog->log($so['no_so'] ?? '', '', 'PLOT_SO_ONLINE', 'SO Sales Online kios ditambahkan ke trip ' . ($trip['kode_trip'] ?? $id_trip) . ' rute ' . $kd_rute . '.', $this->_getUsername());
+                $summary['reserved_tonase'] += $tonase;
+                $summary['reserved_kubikasi'] += $kubikasi;
+            }
+        }
+        if ($this->db->trans_status()) {
+            $this->db->trans_commit();
+        } else {
+            $this->db->trans_rollback();
+            $added = 0;
+        }
+        $this->session->set_flashdata($added > 0 ? 'success' : 'warning', $added > 0
+            ? $added . ' SO Sales Online berhasil ditambahkan ke trip ' . htmlspecialchars($trip['kode_trip'] ?? (string)$id_trip) . '.'
+            : 'Tidak ada SO Sales Online yang dapat ditambahkan.');
+        redirect($redirect);
+    }
+
+    public function confirm_online_trip_loading()
+    {
+        if ($this->input->method() !== 'post') show_404();
+        while (ob_get_level()) ob_end_clean();
+        header('Content-Type: application/json; charset=utf-8');
+        $id_trip = (int)$this->input->post('id_trip');
+        $note = trim((string)$this->input->post('note', true));
+        $ids = $this->input->post('id_so');
+        $ids = is_array($ids) ? array_values(array_unique(array_filter(array_map('intval', $ids)))) : [];
+        $trip = $this->M_DeliveryTrip->get_active_by_id($id_trip);
+        if (!$trip || empty($ids)) {
+            echo json_encode(['msg' => 'error', 'message' => 'Trip atau daftar SO tidak valid.']);
+            exit;
+        }
+        $soRows = [];
+        $totalTonase = 0;
+        $totalKubikasi = 0;
+        foreach ($ids as $id_so) {
+            $so = $this->M_SalesOrder->get_so($id_so);
+            if (!$so || strtoupper((string)($so['so_source'] ?? '')) !== 'ONLINE' || strtoupper(trim((string)($so['kd_rute'] ?? ''))) === 'OL SHOP' || (int)($so['id_trip'] ?? 0) !== $id_trip || !in_array($so['status'], ['open', 'partial'], true)) {
+                echo json_encode(['msg' => 'error', 'message' => 'SO yang dipilih bukan order online kios pada trip ini atau statusnya berubah.']);
+                exit;
+            }
+            $soRows[] = $so;
+            $totalTonase += (float)($so['total_tonase'] ?? 0);
+            $totalKubikasi += (float)($so['total_kubikasi'] ?? 0);
+        }
+        $summary = $this->M_DeliveryTrip->capacity_summary($id_trip);
+        if (!$summary || $totalTonase > M_SalesOrder::BATAS_TONASE || $totalKubikasi > M_SalesOrder::BATAS_KUBIKASI
+            || ($summary['loaded_tonase'] + $summary['reserved_tonase'] + $totalTonase) > (float)$summary['kapasitas_tonase'] + 0.000001
+            || ($summary['loaded_kubikasi'] + $summary['reserved_kubikasi'] + $totalKubikasi) > (float)$summary['kapasitas_kubikasi'] + 0.000001) {
+            echo json_encode(['msg' => 'error', 'message' => 'SO terpilih melebihi kapasitas trip.']);
+            exit;
+        }
+        $hasDo = $this->M_DeliveryTrip->check_has_do($id_trip);
+        $isAdditional = in_array($trip['status'], ['MENUNGGU_TAMBAHAN', 'PROSES_TAMBAHAN'], true);
+        if ($hasDo && !$isAdditional) {
+            echo json_encode(['msg' => 'error', 'message' => 'Trip sudah memiliki DO. Buka Tambahan Muatan terlebih dahulu.']);
+            exit;
+        }
+        $this->db->trans_begin();
+        foreach ($soRows as $so) {
+            $this->M_DeliveryTrip->attach_so($id_trip, $so['id_so'], $isAdditional);
+            $this->M_SalesOrder->update_status($so['id_so'], 'sedang_verifikasi', $this->_getUsername());
+            $this->M_ActivityLog->log($so['no_so'], '', 'SO_ONLINE_SIAP_LOADING', 'SO Sales Online kios dikonfirmasi untuk trip ' . $trip['kode_trip'] . ' rute ' . $trip['kd_rute'] . ($note !== '' ? '. Catatan: ' . $note : '.'), $this->_getUsername());
+        }
+        if (!$this->db->trans_status()) {
+            $this->db->trans_rollback();
+            echo json_encode(['msg' => 'error', 'message' => 'Gagal mengubah status SO ke verifikasi loading.']);
+            exit;
+        }
+        $this->db->trans_commit();
+        $this->M_Checker->sync_route_activity($trip['kd_rute'], 'siap_loading', $this->_getUsername(), $id_trip);
+        if ($isAdditional) $this->M_DeliveryTrip->set_status($id_trip, 'PROSES_TAMBAHAN');
+        echo json_encode(['msg' => 'success', 'message' => count($soRows) . ' SO Online masuk ke antrean loading trip ' . $trip['kode_trip'] . '.']);
+        exit;
+    }
+
     public function reset_so_rute()
     {
         if ($this->input->method() !== 'post') show_404();
@@ -6566,6 +6745,11 @@ class C_SalesOrder extends CI_Controller
         }
         if (!$this->_canAccessSo($so)) {
             $this->_denySoAccess();
+            return;
+        }
+        if (strtoupper((string)($so['so_source'] ?? '')) === 'ONLINE') {
+            $this->session->set_flashdata('error', 'Rute SO Sales Online hanya dapat ditetapkan atau diubah oleh Manager Distribusi.');
+            redirect($redirect);
             return;
         }
 
@@ -6602,6 +6786,12 @@ class C_SalesOrder extends CI_Controller
 
         $kd_rute = trim((string)$this->input->post('kd_rute', true));
         $note = trim((string)$this->input->post('note', true));
+        $selected_ids = $this->input->post('id_so');
+        $selected_ids = is_array($selected_ids) ? array_values(array_unique(array_filter(array_map('intval', $selected_ids)))) : [];
+        if (empty($selected_ids)) {
+            echo json_encode(['msg' => 'error', 'message' => 'Pilih SO yang akan dikonfirmasi untuk loading.']);
+            exit;
+        }
         if ($kd_rute === '' || !$this->M_SalesOrder->rute_exists($kd_rute)) {
             echo json_encode(['msg' => 'error', 'message' => 'Rute tidak valid.']);
             exit;
@@ -6624,6 +6814,11 @@ class C_SalesOrder extends CI_Controller
         }
 
         $sales_orders = $this->M_SalesOrder->get_so_by_rute($kd_rute, $filter);
+        if (!empty($selected_ids)) {
+            $sales_orders = array_values(array_filter($sales_orders, function ($so) use ($selected_ids) {
+                return in_array((int)$so['id_so'], $selected_ids, true);
+            }));
+        }
         if (empty($sales_orders)) {
             echo json_encode(['msg' => 'error', 'message' => 'Tidak ada SO Open pada rute ini.']);
             exit;

@@ -293,6 +293,58 @@
                     <?php endif; ?>
                 </div>
 
+                <?php if (!empty($selected_rute) && !empty($online_plot_candidates)): ?>
+                <div class="card card-outline card-info">
+                    <div class="card-header py-2">
+                        <h3 class="card-title"><i class="fas fa-store mr-1"></i> Order Sales Online Kios yang Dapat Diikutkan ke Rute <?= htmlspecialchars($selected_rute) ?></h3>
+                    </div>
+                    <div class="card-body">
+                        <?php if (empty($active_trip)): ?>
+                            <div class="alert alert-warning mb-0">Belum ada trip aktif untuk rute ini. Buat/aktifkan trip melalui proses SO rute biasa terlebih dahulu.</div>
+                        <?php else: ?>
+                            <p class="text-muted">Pilih order kios Sales Online untuk ditambahkan ke <b><?= htmlspecialchars($active_trip['kode_trip']) ?></b>. Sales pemilik order tetap tercatat pada SO.</p>
+                            <form method="post" action="<?= base_url('sales_order/plot_online_to_trip') ?>">
+                                <input type="hidden" name="kd_rute" value="<?= htmlspecialchars($selected_rute, ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="id_trip" value="<?= (int)$active_trip['id_trip'] ?>">
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered mb-2">
+                                        <thead><tr><th>Pilih</th><th>No SO</th><th>Customer / Kios</th><th>Sales Pemilik</th><th class="text-right">Tonase</th><th class="text-right">Kubikasi</th></tr></thead>
+                                        <tbody>
+                                        <?php foreach ($online_plot_candidates as $candidate): ?>
+                                            <tr>
+                                                <td class="text-center"><input type="checkbox" name="id_so[]" value="<?= (int)$candidate['id_so'] ?>"></td>
+                                                <td><a href="<?= base_url('sales_order/detail/' . (int)$candidate['id_so']) ?>"><?= htmlspecialchars($candidate['no_so']) ?></a></td>
+                                                <td><?= htmlspecialchars($candidate['nama_customer'] ?: $candidate['customer_name']) ?><br><small class="text-muted"><?= htmlspecialchars($candidate['nama_kios']) ?></small></td>
+                                                <td><?= htmlspecialchars($candidate['create_by']) ?> <span class="badge badge-info">Online</span></td>
+                                                <td class="text-right"><?= number_format((float)$candidate['total_tonase'], 3, ',', '.') ?></td>
+                                                <td class="text-right"><?= number_format((float)$candidate['total_kubikasi'], 4, ',', '.') ?></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <button type="submit" class="btn btn-info btn-sm"><i class="fas fa-truck mr-1"></i> Plot SO ke Trip</button>
+                            </form>
+                            <?php $plottedOnlineSos = array_values(array_filter($sales_orders, function ($row) use ($active_trip) {
+                                return strtoupper((string)($row['so_source'] ?? '')) === 'ONLINE' && (int)($row['id_trip'] ?? 0) === (int)$active_trip['id_trip'] && in_array(($row['status'] ?? ''), ['open', 'partial'], true);
+                            })); ?>
+                            <?php if (!empty($plottedOnlineSos)): ?>
+                                <hr>
+                                <h6><i class="fas fa-check-circle text-success mr-1"></i>SO Online pada Trip yang Menunggu Konfirmasi Loading</h6>
+                                <form id="confirmOnlineTripForm" method="post" action="<?= base_url('sales_order/confirm_online_trip_loading') ?>">
+                                    <input type="hidden" name="id_trip" value="<?= (int)$active_trip['id_trip'] ?>">
+                                    <?php foreach ($plottedOnlineSos as $plotted): ?>
+                                        <input type="hidden" name="id_so[]" value="<?= (int)$plotted['id_so'] ?>">
+                                    <?php endforeach; ?>
+                                    <div class="small mb-2"><?php foreach ($plottedOnlineSos as $plotted): ?><span class="badge badge-light border mr-1"><?= htmlspecialchars($plotted['no_so']) ?></span><?php endforeach; ?></div>
+                                    <button type="submit" class="btn btn-success btn-sm"><i class="fas fa-check mr-1"></i>Konfirmasi SO Online Siap Loading</button>
+                                </form>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
                 <div class="row">
                     <div class="col-12">
                         <div class="card card-outline card-primary">
@@ -301,7 +353,7 @@
                                     <i class="fas fa-map-marked-alt mr-1"></i> Rute Loading
                                 </h3>
                             </div>
-                            <div class="card-body p-0 route-strip">
+                    <div class="card-body p-0 route-strip">
                                 <a href="<?= base_url('sales_order/so_rute') ?>" class="route-card <?= $is_all_so_mode ? 'active' : '' ?>">
                                     <div class="route-code"><i class="fas fa-list"></i></div>
                                     <div class="route-meta text-truncate" title="Semua SO Open/Partial">
@@ -676,6 +728,26 @@ $(document).ready(function () {
         }
     });
 
+    $('#confirmOnlineTripForm').on('submit', function (e) {
+        e.preventDefault();
+        var form = this;
+        var submit = $(form).find('button[type="submit"]');
+        var request = window.Swal
+            ? Swal.fire({ title:'Konfirmasi loading SO Online?', text:'SO terpilih masuk ke proses verifikasi checker untuk trip ini.', icon:'question', showCancelButton:true, confirmButtonText:'Ya, konfirmasi', cancelButtonText:'Batal' }).then(function (r) { return r.isConfirmed; })
+            : Promise.resolve(confirm('Konfirmasi SO Online terpilih masuk proses loading?'));
+        request.then(function (ok) {
+            if (!ok) return;
+            submit.prop('disabled', true);
+            $.ajax({ url: form.action, type:'POST', data:$(form).serialize(), dataType:'json' })
+                .done(function (res) {
+                    salesToast(res.msg === 'success' ? 'success' : 'error', res.message || 'Selesai');
+                    if (res.msg === 'success') setTimeout(function () { window.location.reload(); }, 800);
+                })
+                .fail(function () { salesToast('error', 'Terjadi kesalahan koneksi.'); })
+                .always(function () { submit.prop('disabled', false); });
+        });
+    });
+
     $('.resetRouteForm').on('submit', function (e) {
         var ok = confirm('Kembalikan SO ini ke Semua SO Open/Partial?');
         if (!ok) e.preventDefault();
@@ -686,11 +758,16 @@ $(document).ready(function () {
         if (!rute) return;
 
         var btn = this;
+        var selectedSoIds = $('.check-so-route:checked').map(function () { return $(this).val(); }).get();
+        if (selectedSoIds.length === 0) {
+            salesToast('warning', 'Pilih SO yang akan dikonfirmasi untuk loading.');
+            return;
+        }
         var askNote;
         if (window.Swal) {
             askNote = Swal.fire({
                 title: 'Siap Loading Rute ' + rute + '?',
-                text: 'Semua SO Open pada rute ini akan berubah menjadi Verifikasi.',
+                text: selectedSoIds.length + ' SO terpilih pada rute ini akan berubah menjadi Verifikasi.',
                 input: 'textarea',
                 inputLabel: 'Catatan Sales',
                 inputPlaceholder: 'Catatan untuk verifikasi (opsional)',
@@ -717,7 +794,7 @@ $(document).ready(function () {
                 url: '<?= base_url("sales_order/confirm_so_rute_loading") ?>',
                 type: 'POST',
                 dataType: 'json',
-                data: { kd_rute: rute, note: result.note || '' },
+                data: { kd_rute: rute, note: result.note || '', id_so: selectedSoIds },
                 success: function (res) {
                     salesToast(res.msg === 'success' ? 'success' : 'error', res.message || 'Selesai');
                     if (res.msg === 'success') {
