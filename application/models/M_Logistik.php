@@ -5210,10 +5210,11 @@ FROM (
                         THEN {$detailAlias}.qty_kecil / {$detailAlias}.qty
                     ELSE 1
                 END)";
-        $isiExpr = "COALESCE(NULLIF({$barangAlias}.isi, 0), NULLIF({$detailAlias}.isi, 0), 0)";
-        $kemasanExpr = "COALESCE(NULLIF({$barangAlias}.kemasan, 0), NULLIF({$detailAlias}.kemasan, 0), 0)";
+        $isiExpr = "COALESCE(NULLIF({$detailAlias}.isi, 0), NULLIF({$barangAlias}.isi, 0), 0)";
+        $kemasanExpr = "COALESCE(NULLIF({$detailAlias}.kemasan, 0), NULLIF({$barangAlias}.kemasan, 0), 0)";
 
         return "(CASE
+                    WHEN COALESCE({$detailAlias}.qty_kecil, 0) > 0 AND COALESCE({$detailAlias}.qty, 0) > 0 THEN {$storedFactorExpr}
                     WHEN {$unitKeyExpr} = 'box'
                         THEN CASE WHEN {$isiExpr} > 0 THEN {$isiExpr} ELSE {$storedFactorExpr} END
                     WHEN {$unitKeyExpr} IN ('ltr', 'kg')
@@ -5251,8 +5252,8 @@ FROM (
     {
         $dimensiExpr = $this->po_conversion_factor_expr('a', 'pb');
         $unitKeyExpr = $this->po_unit_key_expr('a');
-        $isiExpr = "COALESCE(NULLIF(pb.isi, 0), NULLIF(a.isi, 0), 0)";
-        $kemasanExpr = "COALESCE(NULLIF(pb.kemasan, 0), NULLIF(a.kemasan, 0), 0)";
+        $isiExpr = "COALESCE(NULLIF(a.isi, 0), NULLIF(pb.isi, 0), 0)";
+        $kemasanExpr = "COALESCE(NULLIF(a.kemasan, 0), NULLIF(pb.kemasan, 0), 0)";
         $taxRateExpr = "COALESCE(NULLIF(po.tax, 0), 11)";
         $qtyOrderKecilExpr = "(CASE
                     WHEN COALESCE(a.qty_kecil, 0) > 0 THEN COALESCE(a.qty_kecil, 0)

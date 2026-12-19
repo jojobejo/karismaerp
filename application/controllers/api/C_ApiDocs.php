@@ -121,7 +121,7 @@ class C_ApiDocs extends CI_Controller
     private function get_environment_profiles()
     {
         $localBaseUrl = rtrim(base_url('api/v1'), '/');
-        $prodBaseUrl  = 'https://api.karismaerp.com/api/v1';
+        $prodBaseUrl  = 'https://kiuaccounting.karismaerp.com/api/v1';
 
         return [
             'local' => [
@@ -134,11 +134,11 @@ class C_ApiDocs extends CI_Controller
             ],
             'production' => [
                 'key'         => 'production',
-                'label'       => 'Production (api.karismaerp.com)',
+                'label'       => 'Production (kiuaccounting.karismaerp.com)',
                 'short_label' => 'Production',
                 'base_url'    => $prodBaseUrl,
                 'badge_class' => 'badge-danger',
-                'description' => 'Server live production pada subdomain https://api.karismaerp.com.',
+                'description' => 'Server live production pada subdomain https://kiuaccounting.karismaerp.com.',
             ],
         ];
     }
@@ -160,7 +160,7 @@ class C_ApiDocs extends CI_Controller
         }
 
         $httpHost = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
-        if (strpos($httpHost, 'api.karismaerp.com') !== false || (defined('ENVIRONMENT') && ENVIRONMENT === 'production')) {
+        if (strpos($httpHost, 'kiuaccounting.karismaerp.com') !== false || (defined('ENVIRONMENT') && ENVIRONMENT === 'production')) {
             return 'production';
         }
 

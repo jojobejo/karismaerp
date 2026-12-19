@@ -18,6 +18,9 @@ class C_Ics extends CI_Controller
         date_default_timezone_set('Asia/Jakarta');
 
         $method = $this->router->fetch_method();
+        if (in_array($method, ['ajax_save_tmp_po_received','ajax_finalize_tmp_po_received','ajax_delete_tmp_po_received_row','store_lpb'], true)) {
+            $this->guard_po_sync_write($method);
+        }
         if ($this->is_retur_method($method)) {
             $this->require_retur_access(strpos($method, 'ajax_') === 0);
         }
@@ -27,6 +30,36 @@ class C_Ics extends CI_Controller
     {
         return in_array($method, ['dash_retur', 'detail_retur', 'retur_pembelian', 'retur_pembelian_adjustment', 'retur_pembelian_monitoring'], true)
             || strpos((string)$method, 'ajax_retur') === 0;
+    }
+
+    private function guard_po_sync_write($method)
+    {
+        // Kunci yang sama menjaga penerimaan dan sinkronisasi tidak menulis PO bersamaan.
+        $lockName = 'ics_po_sync_' . sha1($this->db->database);
+        $lock = $this->db->query('SELECT GET_LOCK(?, 0) acquired', [$lockName])->row_array();
+        if (empty($lock['acquired'])) {
+            $this->output->set_status_header(409)->set_content_type('application/json')->set_output(json_encode([
+                'status'=>'error','message'=>'Sinkronisasi PO sedang berjalan. Coba simpan kembali setelah selesai.'
+            ]))->_display();
+            exit;
+        }
+        register_shutdown_function(function() use ($lockName) { $this->db->query('SELECT RELEASE_LOCK(?)', [$lockName]); });
+        // Menghapus draft tetap diizinkan agar konflik dapat direkonsiliasi.
+        if ($method === 'ajax_delete_tmp_po_received_row' || !$this->db->table_exists('tbpo_sync_records')) return;
+        $code = trim((string)$this->input->post('kd_po', true));
+        $noPo = trim((string)$this->input->post('no_po', true));
+        $header = null;
+        if ($code !== '') $header = $this->db->get_where('tbpo_po', ['kd_po'=>$code])->row_array();
+        elseif ($noPo !== '') $header = $this->db->get_where('tbpo_po', ['no_po'=>$noPo,'kd_suplier'=>$this->input->post('kd_suplier',true)])->row_array();
+        if (!$header || empty($header['source_system'])) return;
+        $pending = $this->db->where('kd_po',$header['kd_po'])->where_in('state',['CONFLICT','SOURCE_MISSING','NEEDS_MAPPING'])
+            ->count_all_results('tbpo_sync_records') > 0;
+        if ($pending || strtoupper(trim($header['status'])) !== 'DONE') {
+            $this->output->set_status_header(409)->set_content_type('application/json')->set_output(json_encode([
+                'status'=>'error','message'=>'PO memiliki perubahan sumber/identitas supplier yang perlu direkonsiliasi. Periksa Log PO sebelum melanjutkan penerimaan.'
+            ]))->_display();
+            exit;
+        }
     }
 
     private function require_retur_access($json = false)

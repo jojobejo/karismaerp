@@ -1,0 +1,103 @@
+<?php
+defined('BASEPATH') or exit('No direct script access allowed');
+
+class C_PoSync extends CI_Controller
+{
+    public function verify()
+    {
+        if (!is_cli()) { show_404(); return; }
+        set_time_limit(0);
+        $this->load->model('Api/M_PoSync');
+        require APPPATH . '../scripts/po_sync_test_suite.php';
+        try { (new PoSyncTestSuite($this))->run($this->M_PoSync); }
+        catch (Throwable $e) { fwrite(STDERR,$e->getMessage().PHP_EOL.$e->getTraceAsString().PHP_EOL); exit(1); }
+    }
+
+    public function run()
+    {
+        if (!is_cli()) { show_404(); return; }
+        set_time_limit(0);
+        $this->load->model('Api/M_PoSync');
+        $result=$this->M_PoSync->run(false,'scheduler/cli');
+        echo json_encode($result,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT).PHP_EOL;
+        if (!$result['status']) exit(1);
+    }
+
+    public function history()
+    {
+        $this->load->library('permission');
+        if (!$this->permission->guard_menu('data_po','view')) return;
+        $recordId=max(0,(int)$this->input->get('record_id'));
+        $code=trim((string)$this->input->get('kd_po'));
+        $state=trim((string)$this->input->get('state'));
+        $offset=max(0,(int)$this->input->get('offset'));
+        $this->db->from('tbpo_sync_records');
+        if ($recordId) $this->db->where('id',$recordId);
+        if ($code!=='') $this->db->where('kd_po',$code);
+        if ($state!=='') $this->db->where('state',$state);
+        $records=$this->db->order_by('id','DESC')->limit(50,$offset)->get()->result_array();
+        $changes=[];
+        if ($recordId) $changes=$this->db->where('record_id',$recordId)->order_by('id','DESC')->limit(50,$offset)->get('tbpo_sync_changes')->result_array();
+        $runs=$this->db->order_by('id','DESC')->limit(20)->get('tbpo_sync_runs')->result_array();
+        $canSync=$this->permission->can_menu('data_po','edit');
+        $canReconcile=$canSync && $this->canReconcile();
+        if (!$this->canViewNominal()) {
+            foreach ($records as &$record) {
+                foreach (['payload','applied_payload'] as $key) $record[$key]=$this->maskJson($record[$key]);
+            }
+            unset($record);
+            foreach ($changes as &$change) {
+                foreach (['before_data','after_data'] as $key) $change[$key]=$this->maskJson($change[$key]);
+            }
+            unset($change);
+        }
+        $this->load->view('partial/main/header',['page_title'=>'Riwayat Sinkronisasi PO']);
+        $this->load->view('content/logistik/ics/po_sync_history',compact('records','changes','runs','recordId','code','state','offset','canSync','canReconcile'));
+        $this->load->view('partial/main/footer');
+    }
+
+    public function reconcile()
+    {
+        $this->load->library('permission');
+        if (!$this->permission->guard_menu('data_po','edit')) return;
+        if (strtoupper($this->input->method())!=='POST' || !$this->canReconcile()) {
+            $this->output->set_status_header(403)->set_content_type('application/json')->set_output(json_encode(['status'=>false,'message'=>'Rekonsiliasi hanya untuk pengguna Purchasing, Keuangan, atau IT yang berwenang.'])); return;
+        }
+        $this->load->model('Api/M_PoSync');
+        $result=$this->M_PoSync->reconcile((string)$this->input->post('source_id'),(string)$this->input->post('reason'),(string)$this->session->userdata('username'));
+        $this->output->set_status_header($result['http_code'])->set_content_type('application/json')->set_output(json_encode($result,JSON_UNESCAPED_UNICODE));
+    }
+
+    private function canViewNominal()
+    {
+        $job=strtoupper(trim((string)$this->session->userdata('jobdesk')));
+        $username=strtolower(trim((string)$this->session->userdata('username')));
+        $restricted=in_array($job,['ADMLPB','ADMINLOGLPB','ADMLPB2'],true)||in_array($username,['admlpb','adminloglpb','admlpb2'],true);
+        return $this->permission->facility('lpb.view_nominal',!$restricted);
+    }
+
+    private function canReconcile()
+    {
+        if (!$this->canViewNominal()) return false;
+        $username=strtolower(trim((string)$this->session->userdata('username')));
+        if ($username==='admin' || $this->session->userdata('is_admin_dashboard')) return true;
+        $department=strtoupper((string)($this->session->userdata('departemen')?:$this->session->userdata('departement')));
+        $job=strtoupper(trim((string)$this->session->userdata('jobdesk')));
+        return preg_match('/PURCHASING|KEUANGAN|ACCOUNTING|FINANCE/',$department)
+            || $department==='IT' || in_array($job,['ADMIN PO','ADMINPO','ADMIN PO ERP','ADMINPURCHASING','ADMINKEU','ADMINIT','IT','PROGRAMMER','DEVELOPMENT'],true);
+    }
+
+    private function maskJson($json)
+    {
+        $data=json_decode((string)$json,true);
+        if (!is_array($data)) return $json;
+        $mask=function(array $values) use (&$mask) {
+            foreach ($values as $key=>&$value) {
+                if (is_string($key) && preg_match('/harga|hrg|tax|pajak|diskon|nominal|hpp|margin|rekening|source_payload/i',$key)) $value='[Disembunyikan]';
+                elseif (is_array($value)) $value=$mask($value);
+            }
+            unset($value); return $values;
+        };
+        return json_encode($mask($data),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+    }
+}

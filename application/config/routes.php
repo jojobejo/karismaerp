@@ -1251,6 +1251,10 @@ $route['retur_penjualan/setting_approval/save']              = 'sales/C_ReturPen
 // COBA API
 $route['getdata_kiupo']                             = 'api/C_Api';
 $route['sync_pre_po_erp']                          = 'api/C_Api/sync_pre_po_erp';
+$route['po-sync/run']                              = 'api/C_PoSync/run';
+$route['po-sync/verify']                           = 'api/C_PoSync/verify';
+$route['ics/po-sync-history']                       = 'api/C_PoSync/history';
+$route['ics/po-sync-reconcile']                     = 'api/C_PoSync/reconcile';
 
 //SCHEDULE DIREKTUR
 $route['schedule_direktur']                         = 'schedule/C_Schedule';

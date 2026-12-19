@@ -1,13 +1,13 @@
 # Dokumentasi Modul Environment Switch (`api_docs`)
 
 ## Ringkasan
-Modul **Environment Switch** pada Portal Dokumentasi API (`/api_docs`) memungkinkan Administrator dan Developer untuk beralih secara dinamis antara environment **Lokal (Development)** dan **Production (`https://api.karismaerp.com/api/v1`)** tanpa mengubah konfigurasi kode secara manual.
+Modul **Environment Switch** pada Portal Dokumentasi API (`/api_docs`) memungkinkan Administrator dan Developer untuk beralih secara dinamis antara environment **Lokal (Development)** dan **Production (`https://kiuaccounting.karismaerp.com/api/v1`)** tanpa mengubah konfigurasi kode secara manual.
 
 ## Profil Environment
 | Key | Label | Base URL |
 | :--- | :--- | :--- |
 | `local` | Lokal (Development) | `base_url('api/v1')` (dinamis sesuai host lokal aktif) |
-| `production` | Production (`api.karismaerp.com`) | `https://api.karismaerp.com/api/v1` |
+| `production` | Production (`kiuaccounting.karismaerp.com`) | `https://kiuaccounting.karismaerp.com/api/v1` |
 
 ## File yang Dimodifikasi
 1. **Routing** — [routes.php](file:///c:/xampp/htdocs/karismaerp/application/config/routes.php#L618)
@@ -32,3 +32,10 @@ Modul **Environment Switch** pada Portal Dokumentasi API (`/api_docs`) memungkin
    - Target request saat menekan tombol **Jalankan** pada **Live API Tester**.
    - Target `{{base_url}}` pada file hasil **Download Postman Collection**.
 4. Pilihan environment terakhir tersimpan otomatis di browser (`localStorage`) dan session server.
+
+## Catatan Development — 19 Desember 2026
+- Mengubah Base URL production menjadi `https://kiuaccounting.karismaerp.com/api/v1` pada profil environment, deteksi host, label tombol, dan banner production.
+- Contoh kode, Live API Tester, serta ekspor Postman menggunakan URL baru melalui profil environment yang sama.
+- Cara penggunaan: buka `/api_docs`, pilih **Production**, lalu periksa Base URL sebelum menggunakan contoh kode atau mengunduh koleksi Postman.
+- Tidak ada perubahan skema atau data database; tidak diperlukan migrasi database.
+- Validasi: pemeriksaan sintaks PHP dan diff perubahan. Koneksi endpoint production tidak diuji.
