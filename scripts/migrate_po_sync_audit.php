@@ -7,6 +7,11 @@ require __DIR__ . '/../application/config/database.php';
 $connection = $db['default'];
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 $database = new mysqli($connection['hostname'], $connection['username'], $connection['password'], $connection['database']);
+$lockName='ics_po_sync_'.sha1($connection['database']);
+$lock=$database->prepare('SELECT GET_LOCK(?,30) acquired');
+$lock->bind_param('s',$lockName); $lock->execute();
+if (empty($lock->get_result()->fetch_assoc()['acquired'])) throw new RuntimeException('Sinkronisasi/penerimaan masih berjalan. Ulangi migrasi setelah selesai.');
+try {
 foreach (['tb_po_sync_runs','tb_po_sync_records','tb_po_sync_changes'] as $legacyTable) {
     $legacy=$database->prepare('SELECT COUNT(*) n FROM information_schema.TABLES WHERE TABLE_SCHEMA=? AND TABLE_NAME=?');
     $legacy->bind_param('ss',$connection['database'],$legacyTable);$legacy->execute();
@@ -14,6 +19,19 @@ foreach (['tb_po_sync_runs','tb_po_sync_records','tb_po_sync_changes'] as $legac
 }
 $apply = in_array('--apply', $argv, true);
 $statements = [];
+// Dump hasil impor lama dapat kehilangan primary key/AUTO_INCREMENT yang dibutuhkan importer.
+foreach (['tbpo_po'=>'id_po','tbpo_detail_po'=>'id_det_po','tbpo_barang'=>'id_barang',
+          'tbpo_suplier'=>'id','tb_pre_po'=>'id_pre_po','tb_pre_po_diskon_history'=>'id',
+          'tb_pre_po_invoice_adjustment'=>'id'] as $table=>$identity) {
+    $check=$database->query("SELECT COUNT(*) n, COUNT(DISTINCT `$identity`) uniq FROM `$table`")->fetch_assoc();
+    if ($check['n'] !== $check['uniq']) throw new RuntimeException("ID ganda pada $table; rekonsiliasi manual diperlukan.");
+    $indexes=$database->query("SHOW INDEX FROM `$table`")->fetch_all(MYSQLI_ASSOC);
+    $primary=array_values(array_filter($indexes,function($index){return $index['Key_name']==='PRIMARY';}));
+    if ($primary && (count($primary)!==1 || $primary[0]['Column_name']!==$identity)) throw new RuntimeException("Primary key $table berbeda dari kontrak integrasi; periksa manual.");
+    if (!$primary) $statements[]="ALTER TABLE `$table` ADD PRIMARY KEY (`$identity`)";
+    $column=$database->query("SHOW COLUMNS FROM `$table` LIKE '$identity'")->fetch_assoc();
+    if (strpos($column['Extra'],'auto_increment')===false) $statements[]="ALTER TABLE `$table` MODIFY `$identity` ".$column['Type'].' NOT NULL AUTO_INCREMENT';
+}
 foreach (['tbpo_po' => 'kd_po', 'tbpo_barang' => 'kode_barang', 'tbpo_suplier' => 'kd_suplier'] as $table => $key) {
     $duplicates = $database->query("SELECT `$key` FROM `$table` GROUP BY `$key` HAVING COUNT(*)>1 LIMIT 1");
     if ($duplicates->num_rows) throw new RuntimeException("Kunci $key pada $table ganda. Rekonsiliasi manual diperlukan.");
@@ -65,7 +83,8 @@ foreach (explode(';', $ddl) as $sql) if (trim($sql) !== '') $statements[] = trim
 if ($apply) {
     $directory = __DIR__ . '/../backups/po_sync_' . date('Ymd_His');
     if (!is_dir($directory)) mkdir($directory, 0700, true);
-    $args = ['C:/xampp/mysql/bin/mysqldump.exe', '--host=' . $connection['hostname'], '--user=' . $connection['username'],
+    $dumpBinary = getenv('MYSQLDUMP_BINARY') ?: (PHP_OS_FAMILY === 'Windows' ? 'C:/xampp/mysql/bin/mysqldump.exe' : 'mysqldump');
+    $args = [$dumpBinary, '--host=' . $connection['hostname'], '--user=' . $connection['username'],
         '--single-transaction', '--routines', '--result-file=' . $directory . '/before.sql', $connection['database'],
         'tbpo_po', 'tbpo_detail_po', 'tbpo_barang', 'tbpo_suplier', 'tb_pre_po', 'tb_pre_po_diskon_history',
         'tb_pre_po_invoice_adjustment', 'tb_tmp_po_received', 'tb_lpb', 'tb_lpb_detail'];
@@ -84,3 +103,7 @@ foreach ($statements as $sql) {
     if ($apply) $database->query($sql);
 }
 echo 'Migrasi audit ' . ($apply ? 'selesai.' : 'belum diterapkan.') . PHP_EOL;
+} finally {
+    $release=$database->prepare('SELECT RELEASE_LOCK(?)');
+    $release->bind_param('s',$lockName); $release->execute();
+}

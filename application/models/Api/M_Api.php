@@ -62,7 +62,7 @@ class M_Api extends CI_Model
             $last = $this->db->order_by('id', 'DESC')->get('tbpo_sync_runs', 1)->row_array();
             if ($last) {
                 return array_merge(json_decode($last['summary'] ?: '{}', true) ?: [], [
-                    'sync_time' => $last['finished_at'] ?: $last['started_at'], 'run_status' => $last['status']
+                    'sync_time' => $last['finished_at'] ?: $last['started_at'], 'run_status' => $last['status'], 'run_id'=>(int)$last['id']
                 ]);
             }
         }

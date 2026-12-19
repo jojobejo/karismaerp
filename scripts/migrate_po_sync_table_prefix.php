@@ -37,7 +37,8 @@ try {
     if(!$apply){echo "RENCANA:\n".$sql.PHP_EOL.json_encode($before,JSON_PRETTY_PRINT).PHP_EOL;exit(0);}
     $directory=__DIR__.'/../backups/po_sync_prefix_'.date('Ymd_His');
     if(!mkdir($directory,0700,true))throw new RuntimeException('Folder backup tidak dapat dibuat.');
-    $args=['C:/xampp/mysql/bin/mysqldump.exe','--host='.$connection['hostname'],'--user='.$connection['username'],
+    $dumpBinary=getenv('MYSQLDUMP_BINARY') ?: (PHP_OS_FAMILY === 'Windows' ? 'C:/xampp/mysql/bin/mysqldump.exe' : 'mysqldump');
+    $args=[$dumpBinary,'--host='.$connection['hostname'],'--user='.$connection['username'],
         '--single-transaction','--result-file='.$directory.'/before.sql',$connection['database']];
     $args=array_merge($args,array_keys($mapping));
     $environment=getenv();$environment['MYSQL_PWD']=$connection['password'];

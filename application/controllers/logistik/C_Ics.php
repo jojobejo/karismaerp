@@ -444,21 +444,10 @@ class C_Ics extends CI_Controller
         $date1 = $this->input->post('date1');
         $date2 = $this->input->post('date2');
         $this->load->model('Api/M_Api', 'apiPo');
-        // Sinkronkan sebelum seluruh query layar agar PO baru langsung tersedia.
+        // Sinkronisasi berjalan lewat permintaan bertahap setelah halaman siap.
         $this->config->load('po_integration');
         $data['po_sync_error'] = '';
-        if ($this->config->item('po_auto_sync')) {
-            try {
-                $syncResult = $this->apiPo->sync_configured_pre_po(true);
-                if (empty($syncResult['status'])) {
-                    $data['po_sync_error'] = 'Data PO terbaru belum dapat dimuat. Data tersimpan tetap ditampilkan.';
-                    log_message('error', 'Sinkronisasi ICS PO: ' . $syncResult['message']);
-                }
-            } catch (Throwable $e) {
-                $data['po_sync_error'] = 'Data PO terbaru belum dapat dimuat. Data tersimpan tetap ditampilkan.';
-                log_message('error', 'Sinkronisasi ICS PO: ' . $e->getMessage());
-            }
-        }
+        $data['po_auto_sync_enabled'] = (bool) $this->config->item('po_auto_sync');
         $isAdminPo = $this->is_admin_po_jobdesk();
         $lpbPanelMode = $this->resolve_ics_po_panel_mode();
         $showLogistikPanel = $lpbPanelMode !== 'purchasing';

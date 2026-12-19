@@ -256,8 +256,9 @@ $formatDate = function ($dateStr) {
                     <?php endif; ?>
                     <div class="mb-3">
                         <a class="btn btn-outline-info" href="<?= base_url('ics/po-sync-history') ?>">Riwayat sinkronisasi PO dan konflik</a>
-                        <small class="text-muted ml-2">Sinkronisasi terjadwal setiap 5 menit saat layanan aktif. Perubahan PO yang sudah diterima tercatat untuk rekonsiliasi.</small>
+                        <small class="text-muted ml-2">PO DONE diperiksa otomatis selama halaman terbuka. Cron hosting diperlukan untuk pemeriksaan saat halaman ditutup.</small>
                     </div>
+                    <?php if (!empty($po_auto_sync_enabled)) $this->load->view('content/logistik/ics/po_sync_auto'); ?>
                     <div class="card">
                         <div class="card-header bg-primary text-white">
                             <h3 class="card-title">

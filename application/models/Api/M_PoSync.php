@@ -10,30 +10,73 @@ class M_PoSync extends M_Api
     private $fieldCache = [];
     private $statistics;
 
-    public function run($automatic = false, $actor = 'system')
+    public function checkReadiness()
+    {
+        $required = [
+            'tbpo_sync_runs'=>['summary','status','source_system'],
+            'tbpo_sync_records'=>['source_id','last_seen_run','applied_payload'],
+            'tbpo_sync_changes'=>['record_id','run_id','changed_fields'],
+            'tbpo_po'=>['source_system','source_po_id','id_suplier'],
+            'tbpo_detail_po'=>['source_system','source_detail_id'],
+            'tb_pre_po'=>['source_system','source_detail_id'],
+            'tb_pre_po_diskon_history'=>[], 'tb_pre_po_invoice_adjustment'=>[]
+        ];
+        $missing = [];
+        foreach ($required as $table=>$columns) {
+            if (!$this->db->table_exists($table)) { $missing[]=$table; continue; }
+            foreach ($columns as $column) {
+                if (!$this->db->field_exists($column,$table)) $missing[]=$table.'.'.$column;
+            }
+        }
+        return $missing;
+    }
+
+    public function run($automatic = false, $actor = 'system', $batchSeconds = null)
     {
         set_time_limit(0);
         $this->config->load('po_integration');
         $this->source = (string) $this->config->item('po_source_system');
         $this->actor = substr($actor, 0, 100);
         $lockName = 'ics_po_sync_' . sha1($this->db->database);
-        $lock = $this->db->query('SELECT GET_LOCK(?, 0) acquired', [$lockName])->row_array();
-        if (empty($lock['acquired'])) return ['status'=>false,'message'=>'Sinkronisasi sedang berjalan.','http_code'=>409,'skipped'=>0];
         $debug = $this->db->db_debug;
         $this->db->db_debug = false;
         $this->statistics = ['inserted'=>0,'updated'=>0,'skipped'=>0,'conflicts'=>0,'failed'=>0,'total_fetched'=>0,'detail_count'=>0];
         $this->runId = null;
         try {
-            if (!$this->db->table_exists('tbpo_sync_runs')) throw new RuntimeException('Migrasi audit PO belum diterapkan.');
-            if ($automatic) {
+            $lockResult=$this->db->query('SELECT GET_LOCK(?, 0) acquired', [$lockName]);
+            $this->must($lockResult);
+            $lock=$lockResult->row_array();
+            if (empty($lock['acquired'])) return ['status'=>false,'message'=>'Sinkronisasi sedang berjalan.','http_code'=>409,'skipped'=>0];
+            $missing=$this->checkReadiness();
+            if ($missing) throw new RuntimeException('Skema integrasi belum siap: '.implode(', ',$missing).'. Terapkan migrasi audit/prefix sesuai panduan upload.');
+            $active=$this->db->where('source_system',$this->source)->where('status','RUNNING')->order_by('id','DESC')->get('tbpo_sync_runs',1)->row_array();
+            $progress=$active ? json_decode($active['summary'] ?: '{}',true) : null;
+            $resumable=$active && isset($progress['next_cursor'],$progress['statistics']) && array_key_exists('upper_id',$progress);
+            if ($automatic && !$resumable) {
                 $last = $this->db->where('source_system',$this->source)->where('status','SUCCESS')->order_by('id','DESC')->get('tbpo_sync_runs',1)->row_array();
                 if ($last && time()-strtotime($last['finished_at']) < (int)$this->config->item('po_sync_interval')) {
-                    return array_merge($this->statistics,['status'=>true,'message'=>'Menunggu interval pemeriksaan berikutnya.','http_code'=>200,'sync_time'=>$last['finished_at']]);
+                    $summary=json_decode($last['summary'] ?: '{}',true) ?: [];
+                    return array_merge($this->statistics,$summary,['status'=>true,'pending'=>false,'run_id'=>(int)$last['id'],
+                        'message'=>'Data PO sudah diperiksa. Pemeriksaan berikutnya mengikuti interval lima menit.','http_code'=>200,'sync_time'=>$last['finished_at']]);
                 }
             }
-            $this->must($this->db->insert('tbpo_sync_runs',['source_system'=>$this->source,'actor'=>$this->actor,'status'=>'RUNNING','started_at'=>date('Y-m-d H:i:s')]));
-            $this->runId = $this->db->insert_id();
             $cursor = 0; $upper = null;
+            if ($resumable) {
+                $this->runId=(int)$active['id'];
+                $this->actor=$active['actor'];
+                $this->statistics=array_merge($this->statistics,$progress['statistics']);
+                $cursor=(int)$progress['next_cursor']; $upper=$progress['upper_id'];
+            } else {
+                if ($active) {
+                    $this->must($this->db->where('id',$active['id'])->update('tbpo_sync_runs',[
+                        'status'=>'FAILED','finished_at'=>date('Y-m-d H:i:s'),'message'=>'Eksekusi lama terputus tanpa checkpoint; pemindaian dimulai ulang.'
+                    ]));
+                }
+                $this->must($this->db->insert('tbpo_sync_runs',['source_system'=>$this->source,'actor'=>$this->actor,'status'=>'RUNNING','started_at'=>date('Y-m-d H:i:s')]));
+                $this->runId = $this->db->insert_id();
+            }
+            $started=microtime(true);
+            $timeBudget=$batchSeconds === null ? (is_cli() ? 0 : max(1,(int)$this->config->item('po_web_batch_seconds'))) : (float)$batchSeconds;
             do {
                 $page = $this->fetchPage($cursor, $upper);
                 foreach ($page['data'] as $document) {
@@ -60,6 +103,15 @@ class M_PoSync extends M_Api
                 $next = (int)$page['next_cursor'];
                 if ($page['has_more'] && $next <= $cursor) throw new RuntimeException('Cursor API tidak bergerak.');
                 $cursor = $next; $upper = (int)$page['upper_id'];
+                // Checkpoint hanya setelah satu halaman selesai; scan belum lengkap tidak menandai sumber hilang.
+                $checkpoint=['next_cursor'=>$cursor,'upper_id'=>$upper,'statistics'=>$this->statistics];
+                $this->must($this->db->where('id',$this->runId)->update('tbpo_sync_runs',[
+                    'summary'=>$this->encode($checkpoint),'message'=>'Pemindaian berjalan; cursor '.$cursor
+                ]));
+                if ($timeBudget != 0 && $page['has_more'] && microtime(true)-$started >= $timeBudget) {
+                    return array_merge($this->statistics,['status'=>true,'pending'=>true,'run_id'=>$this->runId,
+                        'http_code'=>200,'sync_time'=>date('Y-m-d H:i:s'),'message'=>'PO sedang disinkronkan bertahap. Pemindaian akan dilanjutkan otomatis.']);
+                }
             } while ($page['has_more']);
             // Ketidakhadiran pada satu halaman tidak dianggap penghapusan; tunggu pemindaian penuh.
             $missing = $this->db->where('source_system',$this->source)->where('entity','po')
@@ -80,7 +132,10 @@ class M_PoSync extends M_Api
         } catch (Throwable $e) {
             $this->db->trans_rollback();
             $result = array_merge($this->statistics,['status'=>false,'http_code'=>502,'message'=>$e->getMessage(),'run_id'=>$this->runId]);
-            if ($this->runId) $this->finish('FAILED',$result);
+            if ($this->runId) {
+                try { $this->finish('FAILED',$result); }
+                catch (Throwable $logError) { log_message('error','Audit sinkronisasi PO gagal: '.$logError->getMessage()); }
+            }
             return $result;
         } finally {
             $this->db->db_debug = $debug;
@@ -92,6 +147,7 @@ class M_PoSync extends M_Api
     {
         $url = $this->config->item('po_source_url');
         $query = ['format'=>'sync','cursor'=>$cursor,'limit'=>(int)$this->config->item('po_page_size')];
+        if (!is_cli()) $query['limit']=max(1,(int)$this->config->item('po_web_page_size'));
         if ($upper !== null) $query['upper_id']=$upper;
         $url .= (strpos($url,'?')===false?'?':'&').http_build_query($query);
         $token = (string)$this->config->item('po_sync_token');

@@ -98,6 +98,7 @@ class C_Api extends CI_Controller
             return $this->_json_response([
                 'status'        => true,
                 'message'       => $result['message'],
+                'pending'       => !empty($result['pending']),
                 'conflicts'     => (int) ($result['conflicts'] ?? 0),
                 'needs_mapping'=> (int) ($result['needs_mapping'] ?? 0),
                 'source_missing'=> (int) ($result['source_missing'] ?? 0),

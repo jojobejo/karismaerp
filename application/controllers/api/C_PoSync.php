@@ -3,6 +3,28 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 class C_PoSync extends CI_Controller
 {
+    public function poll()
+    {
+        $this->load->library('permission');
+        if (!$this->permission->guard_menu('data_po','view')) return;
+        if (strtoupper($this->input->method())!=='POST') {
+            $this->output->set_status_header(405)->set_content_type('application/json')
+                ->set_output(json_encode(['status'=>false,'message'=>'Gunakan POST.']));
+            return;
+        }
+        $this->config->load('po_integration');
+        if (!$this->config->item('po_auto_sync')) {
+            $result=['status'=>true,'message'=>'Sinkronisasi otomatis dinonaktifkan.','http_code'=>200];
+        } else {
+            $this->load->model('Api/M_PoSync');
+            $result=$this->M_PoSync->run(true,'auto/'.(string)$this->session->userdata('username'));
+        }
+        $result['csrf_name']=$this->security->get_csrf_token_name();
+        $result['csrf_hash']=$this->security->get_csrf_hash();
+        $this->output->set_status_header($result['http_code'])->set_content_type('application/json')
+            ->set_output(json_encode($result,JSON_UNESCAPED_UNICODE));
+    }
+
     public function verify()
     {
         if (!is_cli()) { show_404(); return; }
@@ -11,6 +33,15 @@ class C_PoSync extends CI_Controller
         require APPPATH . '../scripts/po_sync_test_suite.php';
         try { (new PoSyncTestSuite($this))->run($this->M_PoSync); }
         catch (Throwable $e) { fwrite(STDERR,$e->getMessage().PHP_EOL.$e->getTraceAsString().PHP_EOL); exit(1); }
+    }
+
+    public function verify_hosting()
+    {
+        if (!is_cli()) { show_404(); return; }
+        $this->load->model('Api/M_PoSync');
+        require APPPATH.'../scripts/po_hosting_test_suite.php';
+        try { (new PoHostingTestSuite($this))->run($this->M_PoSync); }
+        catch (Throwable $error) { fwrite(STDERR,$error->getMessage().PHP_EOL); exit(1); }
     }
 
     public function run()
@@ -31,6 +62,15 @@ class C_PoSync extends CI_Controller
         $code=trim((string)$this->input->get('kd_po'));
         $state=trim((string)$this->input->get('state'));
         $offset=max(0,(int)$this->input->get('offset'));
+        $this->load->model('Api/M_PoSync');
+        $this->config->load('po_integration');
+        $po_auto_sync_enabled=(bool)$this->config->item('po_auto_sync');
+        $syncError=''; $records=[]; $changes=[]; $runs=[];
+        $debug=$this->db->db_debug;
+        $this->db->db_debug=false;
+        try {
+        $missing=$this->M_PoSync->checkReadiness();
+        if ($missing) throw new RuntimeException('Skema integrasi belum siap: '.implode(', ',$missing).'. Terapkan migrasi audit/prefix sesuai panduan upload.');
         $this->db->from('tbpo_sync_records');
         if ($recordId) $this->db->where('id',$recordId);
         if ($code!=='') $this->db->where('kd_po',$code);
@@ -39,6 +79,11 @@ class C_PoSync extends CI_Controller
         $changes=[];
         if ($recordId) $changes=$this->db->where('record_id',$recordId)->order_by('id','DESC')->limit(50,$offset)->get('tbpo_sync_changes')->result_array();
         $runs=$this->db->order_by('id','DESC')->limit(20)->get('tbpo_sync_runs')->result_array();
+        } catch (Throwable $error) {
+            log_message('error','Riwayat sinkronisasi PO: '.$error->getMessage());
+            $syncError=isset($missing) && $missing ? $error->getMessage() : 'Riwayat PO belum dapat dimuat. Periksa log PHP dan kesiapan migrasi database integrasi.';
+            $records=[]; $changes=[]; $runs=[];
+        } finally { $this->db->db_debug=$debug; }
         $canSync=$this->permission->can_menu('data_po','edit');
         $canReconcile=$canSync && $this->canReconcile();
         if (!$this->canViewNominal()) {
@@ -52,7 +97,7 @@ class C_PoSync extends CI_Controller
             unset($change);
         }
         $this->load->view('partial/main/header',['page_title'=>'Riwayat Sinkronisasi PO']);
-        $this->load->view('content/logistik/ics/po_sync_history',compact('records','changes','runs','recordId','code','state','offset','canSync','canReconcile'));
+        $this->load->view('content/logistik/ics/po_sync_history',compact('records','changes','runs','recordId','code','state','offset','canSync','canReconcile','syncError','po_auto_sync_enabled'));
         $this->load->view('partial/main/footer');
     }
 

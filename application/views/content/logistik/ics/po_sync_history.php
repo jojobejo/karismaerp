@@ -5,6 +5,8 @@ $pretty=function($value){$json=json_decode((string)$value,true);return $json===n
 ?>
 <div class="content-wrapper"><section class="content p-3">
     <h1 class="h4">Riwayat Sinkronisasi PO</h1>
+    <?php if (!empty($syncError)): ?><div class="alert alert-warning" role="alert"><?= $escape($syncError) ?></div><?php endif; ?>
+    <?php if (!empty($po_auto_sync_enabled)) $this->load->view('content/logistik/ics/po_sync_auto'); ?>
     <a href="<?= base_url('ics/icspo') ?>" class="btn btn-secondary mb-3">Kembali ke Data PO</a>
     <?php if ($canSync): ?><button id="syncPoNow" type="button" class="btn btn-primary mb-3">Sinkronkan sekarang</button><?php endif; ?>
     <p id="syncPoResult" role="status"></p>
