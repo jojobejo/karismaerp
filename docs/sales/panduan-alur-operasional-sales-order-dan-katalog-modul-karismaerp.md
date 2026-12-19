@@ -98,7 +98,7 @@ Proses bisnis pesanan penjualan di KARISMA ERP terintegrasi lintas departemen de
      * **Kode Q**: Faktur BKP Pajak (PPN 11%/12%).
      * **Kode A**: Faktur Dagangan Non-Pajak.
      * **Faktur Promosi / Hadiah**.
-     * **Faktur Z**: Faktur dagang konsinyasi/induk khusus.
+     * **Faktur Z**: Faktur induk khusus distribusi yang dapat dipecah menjadi Faktur H; berbeda dari faktur konsinyasi berkode K.
   4. **Pecah Faktur Z (Split Faktur)**: Jika menggunakan Faktur Z induk, Admin SC memecah faktur ke beberapa kios turunan sesuai kuota tanpa mengubah total kuantitas induk.
   5. **Cetak Dokumen Pengiriman**:
      * Menerbitkan dan mencetak **Delivery Order (DO) / Surat Jalan** resmi logistik.
