@@ -292,6 +292,12 @@
                     <a href="<?= base_url('logistik/so_siap_loading/tambah') ?>" class="btn btn-success btn-sm">
                         <i class="fas fa-plus mr-1"></i>Tambah SO
                     </a>
+                    <?php if (!empty($is_online_route_manager)): ?>
+                    <a href="<?= base_url('logistik/so_online_rute') ?>" class="btn btn-warning btn-sm">
+                        <i class="fas fa-route mr-1"></i>SO Online
+                        <span class="badge badge-light ml-1"><?= (int)($total_so_online_menunggu_plot ?? 0) ?></span>
+                    </a>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>

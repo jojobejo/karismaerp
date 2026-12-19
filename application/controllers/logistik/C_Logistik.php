@@ -1142,14 +1142,34 @@ class C_Logistik extends CI_Controller
             $selected_rute = $routes[0]->kd_rute;
         }
 
+        $active_trip = null;
+        if ($selected_rute !== '') {
+            $active_trip = $this->M_Logistik->get_active_loading_trip_for_route($selected_rute);
+        }
+        $loadingOrders = $active_trip
+            ? $this->M_Logistik->get_so_siap_loading_by_trip($active_trip['id_trip'])
+            : [];
+        $routeOrders = $this->M_Logistik->get_so_siap_loading_by_rute($selected_rute);
+        $orderMap = [];
+        foreach (array_merge($routeOrders, $loadingOrders) as $order) {
+            $orderMap[(int)$order->id_so] = $order;
+        }
+
         $data['page_title']    = 'KARISMA - LOGISTIK - SO Siap Loading';
+        $data['total_so_online_menunggu_plot'] = count($this->M_Logistik->get_online_so_route_candidates());
         $data['routes']        = $routes;
         $data['selected_rute'] = $selected_rute;
-        $data['so_list']       = $this->M_Logistik->get_so_siap_loading_by_rute($selected_rute);
-        $data['loading_plan']  = $this->M_Logistik->get_so_siap_loading_plan_by_rute($selected_rute);
-        $data['is_additional_loading'] = $this->M_Logistik->is_additional_loading_route($selected_rute);
+        $data['active_trip'] = $active_trip;
+        $data['so_list'] = array_values($orderMap);
+        $data['loading_plan'] = !empty($active_trip)
+            ? $this->M_Logistik->get_so_siap_loading_plan_by_trip($active_trip['id_trip'])
+            : $this->M_Logistik->get_so_siap_loading_plan_by_rute($selected_rute);
+        $data['is_additional_loading'] = !empty($active_trip)
+            ? $this->M_Logistik->is_additional_loading_trip($active_trip['id_trip'])
+            : $this->M_Logistik->is_additional_loading_route($selected_rute);
         $data['driver']        = $this->M_Logistik->getalldriver();
         $data['truck']         = $this->M_Logistik->getallplat();
+        $data['is_online_route_manager'] = $this->_isOnlineRouteManager();
 
         $this->load->view('partial/main/header.php', $data);
         $this->load->view('content/logistik/so_siap_loading.php', $data);
@@ -1171,11 +1191,13 @@ class C_Logistik extends CI_Controller
     public function so_online_rute()
     {
         if (!$this->_requireOnlineRouteManager()) return;
-        $data['page_title'] = 'KARISMA - Penentuan Rute SO Sales Online';
+        $this->load->model('M_DeliveryTrip');
+        $data['page_title'] = 'KARISMA - Plot SO Online';
         $data['so_list'] = $this->M_Logistik->get_online_so_route_candidates();
-        $data['routes'] = $this->M_Logistik->get_online_so_route_options();
+        $data['total_so_online_menunggu_plot'] = count($data['so_list']);
+        $data['trips'] = $this->M_DeliveryTrip->get_active_trips_for_online();
         $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/logistik/so_online_rute.php', $data);
+        $this->load->view('content/logistik/so_online_plot.php', $data);
         $this->load->view('partial/main/footer.php');
     }
 
@@ -1183,27 +1205,89 @@ class C_Logistik extends CI_Controller
     {
         if (!$this->_requireOnlineRouteManager()) return;
         if ($this->input->method() !== 'post') show_404();
-
-        $id_so = (int)$this->input->post('id_so');
-        $kd_rute = trim((string)$this->input->post('kd_rute', true));
+        $id_trip = (int)$this->input->post('id_trip');
+        $ids_so = array_values(array_unique(array_filter(array_map('intval', (array)$this->input->post('id_so')))));
         $nama = $this->session->userdata('nama')
             ?? $this->session->userdata('nm_karyawan')
             ?? $this->session->userdata('username')
             ?? 'system';
-        if (!$this->M_Logistik->assign_online_so_route($id_so, $kd_rute, $nama)) {
-            $this->session->set_flashdata('msg', 'Rute gagal disimpan. SO mungkin sudah diproses atau rute bukan rute truk LK/KK.');
+        $this->load->model('M_DeliveryTrip');
+        $this->load->model('M_SalesOrder');
+        $trip = $this->M_DeliveryTrip->get_active_by_id($id_trip);
+        if (!$trip || empty($ids_so)) {
+            $this->session->set_flashdata('msg', 'Pilih trip aktif dan minimal satu SO Online.');
             redirect('logistik/so_online_rute');
             return;
         }
-
-        $this->load->model('M_SalesOrder');
-        $so = $this->M_SalesOrder->get_so($id_so);
-        if ($so) {
-            $this->load->model('M_ActivityLog');
-            $this->M_ActivityLog->log($so['no_so'] ?? '', '', 'PENETAPAN_RUTE_SO_ONLINE', 'Manager Distribusi menetapkan rute ' . $kd_rute . ' untuk SO Sales Online.', $nama);
+        $tripHasDo = $this->M_DeliveryTrip->check_has_do($id_trip);
+        $isAdditional = in_array($trip['status'], ['MENUNGGU_TAMBAHAN', 'PROSES_TAMBAHAN'], true);
+        if ($tripHasDo && !$isAdditional) {
+            $this->session->set_flashdata('msg', 'Trip sudah memiliki DO dan tidak sedang menerima muatan tambahan.');
+            redirect('logistik/so_online_rute');
+            return;
         }
-        $this->session->set_flashdata('msg', 'Rute ' . html_escape($kd_rute) . ' berhasil ditetapkan.');
-        redirect('logistik/so_online_rute');
+        if (!$isAdditional && in_array($trip['status'], ['PROSES_LOADING', 'PROSES_FAKTUR', 'SIAP_BERANGKAT'], true)) {
+            $this->session->set_flashdata('msg', 'Trip sedang diproses. SO baru hanya dapat ditambahkan melalui alur Tambahan Muatan.');
+            redirect('logistik/so_online_rute');
+            return;
+        }
+        $capacity = $this->M_DeliveryTrip->capacity_summary($id_trip);
+        $addedTonase = 0;
+        $addedKubikasi = 0;
+        $orders = [];
+        foreach ($ids_so as $id_so) {
+            $so = $this->M_SalesOrder->get_so($id_so);
+            if (!$so) {
+                $this->session->set_flashdata('msg', 'Ada SO yang sudah diproses atau tidak lagi tersedia. Tidak ada SO yang dipindahkan.');
+                redirect('logistik/so_online_rute');
+                return;
+            }
+            $effectiveRoute = strtoupper(trim((string)($so['kd_rute'] ?: ($so['customer_kd_rute'] ?? ''))));
+            if (strtoupper((string)($so['so_source'] ?? '')) !== 'ONLINE'
+                || !in_array($so['status'] ?? '', ['open', 'partial'], true) || !empty($so['id_trip'])
+                || $effectiveRoute === 'OL SHOP') {
+                $this->session->set_flashdata('msg', 'Ada SO yang sudah diproses atau tidak lagi tersedia. Tidak ada SO yang dipindahkan.');
+                redirect('logistik/so_online_rute');
+                return;
+            }
+            $orders[] = $so;
+            $addedTonase += (float)($so['total_tonase'] ?? 0);
+            $addedKubikasi += (float)($so['total_kubikasi'] ?? 0);
+        }
+        if ($capacity && (((float)$capacity['loaded_tonase'] + (float)$capacity['reserved_tonase'] + $addedTonase) > (float)$capacity['kapasitas_tonase'] + 0.000001
+            || ((float)$capacity['loaded_kubikasi'] + (float)$capacity['reserved_kubikasi'] + $addedKubikasi) > (float)$capacity['kapasitas_kubikasi'] + 0.000001)) {
+            $this->session->set_flashdata('msg', 'Total muatan SO melebihi kapasitas trip yang dipilih.');
+            redirect('logistik/so_online_rute');
+            return;
+        }
+        $this->db->trans_begin();
+        $failed = false;
+        foreach ($orders as $so) {
+            $id_so = (int)$so['id_so'];
+            if (!$this->M_SalesOrder->assign_online_so_to_trip($id_so, $id_trip, $nama, $isAdditional)
+                || !$this->M_DeliveryTrip->attach_so($id_trip, $id_so, $isAdditional)
+                || !$this->M_SalesOrder->update_status($id_so, 'sedang_verifikasi', $nama)) {
+                $failed = true;
+                break;
+            }
+        }
+        if (!$failed && $isAdditional) {
+            $this->M_DeliveryTrip->set_status($id_trip, 'PROSES_TAMBAHAN');
+            $trip['status'] = 'PROSES_TAMBAHAN';
+        }
+        if ($failed || !$this->db->trans_status()) {
+            $this->db->trans_rollback();
+            $this->session->set_flashdata('msg', 'SO Online gagal ditambahkan ke trip. Periksa kembali status SO dan trip.');
+            redirect('logistik/so_online_rute');
+            return;
+        }
+        $this->db->trans_commit();
+        $this->load->model('M_ActivityLog');
+        foreach ($orders as $so) {
+            $this->M_ActivityLog->log($so['no_so'] ?? '', '', 'PLOT_SO_ONLINE', 'SO Online dimasukkan ke trip ' . ($trip['kode_trip'] ?? $id_trip) . ' rute ' . $trip['kd_rute'] . '.', $nama);
+        }
+        $this->session->set_flashdata('msg', count($orders) . ' SO Online berhasil dimasukkan ke trip ' . html_escape($trip['kode_trip'] ?? $trip['kd_rute']) . ' dan antrean loading.');
+        redirect('logistik/so_siap_loading?rute=' . rawurlencode($trip['kd_rute']));
     }
 
     public function tambah_so_siap_loading()
@@ -1376,7 +1460,8 @@ class C_Logistik extends CI_Controller
             return;
         }
 
-        $is_additional_loading = $this->M_Logistik->is_additional_loading_route($kd_rute);
+        $trip_for_route = $this->M_Logistik->get_active_loading_trip_for_route($kd_rute);
+        $is_additional_loading = $trip_for_route && in_array($trip_for_route['status'], ['MENUNGGU_TAMBAHAN', 'PROSES_TAMBAHAN'], true);
         $inherited_plan = $is_additional_loading
             ? $this->M_Logistik->get_so_siap_loading_plan_by_rute($kd_rute)
             : null;
@@ -1396,11 +1481,21 @@ class C_Logistik extends CI_Controller
             redirect('logistik/so_siap_loading?rute=' . rawurlencode($kd_rute));
             return;
         }
-        $this->M_Logistik->save_so_siap_loading_plan_by_rute($kd_rute, $plan);
+        if ($trip_for_route) {
+            $saved = $this->M_Logistik->save_so_siap_loading_plan_by_trip($trip_for_route['id_trip'], $plan);
+            if (!$saved) {
+                $this->session->set_flashdata('msg', 'Gagal menyimpan plan trip.');
+                redirect('logistik/so_siap_loading?rute=' . rawurlencode($kd_rute));
+                return;
+            }
+        } else {
+            $this->M_Logistik->save_so_siap_loading_plan_by_rute($kd_rute, $plan);
+        }
 
         $result = $this->M_Logistik->mark_so_siap_loading_route_ready_for_faktur(
             $kd_rute,
-            $this->session->userdata('username') ?? ''
+            $this->session->userdata('username') ?? '',
+            $trip_for_route['id_trip'] ?? null
         );
 
         if (!empty($result['errors'])) {

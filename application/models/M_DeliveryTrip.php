@@ -19,21 +19,38 @@ class M_DeliveryTrip extends CI_Model
     {
         return $this->db
             ->where('kd_rute', strtoupper(trim((string)$kd_rute)))
-            ->where_in('status', ['DRAFT', 'VERIFIKASI', 'SIAP_LOADING', self::STATUS_LOADING, self::STATUS_INVOICING, self::STATUS_READY_TO_GO, self::STATUS_WAITING_ADDITIONAL, self::STATUS_ADDITIONAL])
+            ->where_in('status', ['DRAFT', 'VERIFIKASI', 'SIAP_LOADING', self::STATUS_WAITING_ADDITIONAL, self::STATUS_ADDITIONAL])
             ->order_by('id_trip', 'DESC')
             ->limit(1)
             ->get('tb_delivery_trip')
             ->row_array();
     }
 
+    public function get_active_trips_for_online()
+    {
+        return $this->db->query("
+            SELECT t.id_trip, t.kode_trip, t.kd_rute, t.tgl_pengiriman, t.status,
+                   t.kapasitas_tonase, t.kapasitas_kubikasi,
+                   COALESCE(NULLIF(r.keterangan, ''), r.kd_rute) AS nama_rute
+            FROM tb_delivery_trip t
+            JOIN tb_rutecs r ON r.kd_rute = t.kd_rute
+            WHERE UPPER(TRIM(r.jenis_rute)) IN ('LK', 'KK')
+              AND t.status IN ('DRAFT', 'VERIFIKASI', 'SIAP_LOADING', 'MENUNGGU_TAMBAHAN', 'PROSES_TAMBAHAN')
+            ORDER BY t.tgl_pengiriman DESC, t.id_trip DESC
+        ")->result_array();
+    }
+
     public function get_active_by_id($id_trip)
     {
-        return $this->db
+        $trip = $this->db
             ->where('id_trip', (int)$id_trip)
-            ->where_in('status', ['DRAFT', 'VERIFIKASI', 'SIAP_LOADING', self::STATUS_LOADING, self::STATUS_INVOICING, self::STATUS_READY_TO_GO, self::STATUS_WAITING_ADDITIONAL, self::STATUS_ADDITIONAL])
+            ->where_in('status', ['DRAFT', 'VERIFIKASI', 'SIAP_LOADING', self::STATUS_WAITING_ADDITIONAL, self::STATUS_ADDITIONAL])
             ->limit(1)
             ->get('tb_delivery_trip')
             ->row_array();
+        if (!$trip) return null;
+        $route = $this->db->where('kd_rute', $trip['kd_rute'])->where_in('jenis_rute', ['LK', 'KK'])->limit(1)->get('tb_rutecs')->row_array();
+        return $route ? $trip : null;
     }
 
     /**

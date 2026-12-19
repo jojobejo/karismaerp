@@ -14,59 +14,13 @@ class M_Logistik extends CI_Model
                    so.kd_rute, so.total_tonase, so.total_kubikasi, so.create_by,
                    c.nama_customer, c.nama_kios, c.kd_rute AS customer_kd_rute
             FROM tbso_sales_order so
+            LEFT JOIN tb_delivery_trip t ON t.id_trip = so.id_trip
             LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
-            WHERE so.so_source = 'ONLINE' AND so.status IN ('open', 'partial')
+            WHERE UPPER(TRIM(COALESCE(so.so_source, ''))) = 'ONLINE' AND so.status IN ('open', 'partial')
               AND COALESCE(so.id_trip, 0) = 0
-              AND (UPPER(TRIM(COALESCE(so.kd_rute, ''))) = 'OL SHOP'
-                   OR (COALESCE(TRIM(so.kd_rute), '') = '' AND UPPER(TRIM(COALESCE(c.kd_rute, ''))) <> 'OL SHOP'))
+              AND UPPER(TRIM(COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, ''))) <> 'OL SHOP'
             ORDER BY so.tanggal_transaksi ASC, so.id_so ASC
         ")->result_array();
-    }
-
-    public function get_online_so_route_options()
-    {
-        return $this->db->query("
-            SELECT kd_rute, COALESCE(NULLIF(keterangan, ''), kd_rute) AS nama_rute, jenis_rute
-            FROM tb_rutecs
-            WHERE jenis_rute IN ('LK', 'KK')
-            ORDER BY kd_rute ASC
-        ")->result_array();
-    }
-
-    public function assign_online_so_route($id_so, $kd_rute, $update_by)
-    {
-        $route = $this->db->where('kd_rute', $kd_rute)
-            ->where_in('jenis_rute', ['LK', 'KK'])
-            ->get('tb_rutecs')->row_array();
-        if (!$route) return false;
-
-        $so = $this->db->select('so.id_so, so.kd_rute, c.kd_rute AS customer_kd_rute')
-            ->from('tbso_sales_order so')
-            ->join('tb_customer c', 'c.kd_customer = so.kd_customer', 'left')
-            ->where('so.id_so', (int)$id_so)
-            ->where('so.so_source', 'ONLINE')->where_in('so.status', ['open', 'partial'])
-            ->where('(so.id_trip IS NULL OR so.id_trip = 0)', null, false)
-            ->group_start()
-                ->where("UPPER(TRIM(COALESCE(so.kd_rute, ''))) = 'OL SHOP'", null, false)
-                ->or_group_start()
-                    ->where("COALESCE(TRIM(so.kd_rute), '') = ''", null, false)
-                    ->where("UPPER(TRIM(COALESCE(c.kd_rute, ''))) <> 'OL SHOP'", null, false)
-                ->group_end()
-            ->group_end()
-            ->get()->row_array();
-        if (!$so) return false;
-
-        return $this->db->where('id_so', (int)$id_so)
-            ->group_start()
-                ->where('kd_rute IS NULL', null, false)
-                ->or_where('kd_rute', '')
-                ->or_where('kd_rute', 'OL Shop')
-            ->group_end()
-            ->update('tbso_sales_order', [
-                'kd_rute' => $kd_rute,
-                'update_by' => $update_by,
-                'update_at' => date('Y-m-d H:i:s'),
-            ]);
     }
 
     private function _ensureSoLoadingPlanColumns()
@@ -1453,8 +1407,8 @@ class M_Logistik extends CI_Model
                 so.loading_driver,
                 so.loading_nolambung,
                 so.loading_urutan,
-                COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') AS kd_rute,
-                COALESCE(r.keterangan, NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'Tanpa Rute') AS nama_rute,
+                COALESCE(NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') AS kd_rute,
+                COALESCE(r.keterangan, NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'Tanpa Rute') AS nama_rute,
                 COALESCE(d.jumlah_item, 0) AS jumlah_item,
                 COALESCE(d.jumlah_item_terverifikasi, 0) AS jumlah_item_terverifikasi,
                 COALESCE(d.total_qty_order, 0) AS total_qty_order,
@@ -1465,8 +1419,10 @@ class M_Logistik extends CI_Model
             FROM tbso_sales_order so
             LEFT JOIN tb_customer c
                 ON c.kd_customer = so.kd_customer
+            LEFT JOIN tb_delivery_trip t
+                ON t.id_trip = so.id_trip
             LEFT JOIN tb_rutecs r
-                ON r.kd_rute = COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute)
+                ON r.kd_rute = COALESCE(NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), c.kd_rute)
             LEFT JOIN (
                 SELECT
                     id_so,
@@ -1481,6 +1437,7 @@ class M_Logistik extends CI_Model
                 GROUP BY id_so
             ) d ON d.id_so = so.id_so
             WHERE so.status = 'sedang_verifikasi'
+            AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR COALESCE(so.id_trip, 0) > 0)
             ORDER BY kd_rute ASC, COALESCE(NULLIF(so.loading_urutan, 0), 999999) ASC, so.update_at DESC, so.no_so DESC
         ")->result();
     }
@@ -1488,7 +1445,7 @@ class M_Logistik extends CI_Model
     public function get_so_siap_loading_rute_summary()
     {
         $this->_ensureSoLoadingPlanColumns();
-        return $this->db->query("
+        $base = $this->db->query("
             SELECT
                 g.kd_rute,
                 g.nama_rute,
@@ -1518,8 +1475,8 @@ class M_Logistik extends CI_Model
                 FROM (
                     SELECT
                         so.id_so,
-                        COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') AS kd_rute,
-                        COALESCE(r.keterangan, NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'Tanpa Rute') AS nama_rute,
+                        COALESCE(NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') AS kd_rute,
+                        COALESCE(r.keterangan, NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'Tanpa Rute') AS nama_rute,
                         COALESCE(so.total_tonase, 0) AS total_tonase,
                         COALESCE(so.total_kubikasi, 0) AS total_kubikasi,
                         COALESCE(d.jumlah_item, 0) AS jumlah_item,
@@ -1531,8 +1488,10 @@ class M_Logistik extends CI_Model
                     FROM tbso_sales_order so
                     LEFT JOIN tb_customer c
                         ON c.kd_customer = so.kd_customer
+                    LEFT JOIN tb_delivery_trip t
+                        ON t.id_trip = so.id_trip
                     LEFT JOIN tb_rutecs r
-                        ON r.kd_rute = COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute)
+                        ON r.kd_rute = COALESCE(NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), c.kd_rute)
                     LEFT JOIN (
                         SELECT
                             id_so,
@@ -1546,6 +1505,7 @@ class M_Logistik extends CI_Model
                         GROUP BY id_so
                     ) d ON d.id_so = so.id_so
                     WHERE so.status = 'sedang_verifikasi'
+                    AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR COALESCE(so.id_trip, 0) > 0)
                 ) x
                 GROUP BY x.kd_rute
             ) g
@@ -1560,6 +1520,8 @@ class M_Logistik extends CI_Model
                 )
             ORDER BY g.total_tonase DESC, g.total_so DESC, g.kd_rute ASC
         ")->result();
+
+        return $base;
     }
 
     public function get_so_siap_loading_by_rute($kd_rute)
@@ -1593,8 +1555,8 @@ class M_Logistik extends CI_Model
                 so.loading_driver,
                 so.loading_nolambung,
                 so.loading_urutan,
-                COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') AS kd_rute,
-                COALESCE(r.keterangan, NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'Tanpa Rute') AS nama_rute,
+                COALESCE(NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') AS kd_rute,
+                COALESCE(r.keterangan, NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'Tanpa Rute') AS nama_rute,
                 COALESCE(d.jumlah_item, 0) AS jumlah_item,
                 COALESCE(d.jumlah_item_terverifikasi, 0) AS jumlah_item_terverifikasi,
                 COALESCE(d.total_qty_order, 0) AS total_qty_order,
@@ -1605,8 +1567,10 @@ class M_Logistik extends CI_Model
             FROM tbso_sales_order so
             LEFT JOIN tb_customer c
                 ON c.kd_customer = so.kd_customer
+            LEFT JOIN tb_delivery_trip t
+                ON t.id_trip = so.id_trip
             LEFT JOIN tb_rutecs r
-                ON r.kd_rute = COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute)
+                ON r.kd_rute = COALESCE(NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), c.kd_rute)
             LEFT JOIN (
                 SELECT
                     id_so,
@@ -1622,9 +1586,46 @@ class M_Logistik extends CI_Model
             ) d ON d.id_so = so.id_so
             WHERE so.status = 'sedang_verifikasi'
             AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR COALESCE(so.id_trip, 0) > 0)
-            AND COALESCE(NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ?
+            AND (COALESCE(NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ? OR (so.id_trip = 0 AND COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ?))
             ORDER BY COALESCE(NULLIF(so.loading_urutan, 0), 999999) ASC, so.update_at DESC, so.no_so DESC
-        ", [$kd_rute])->result();
+        ", [$kd_rute, $kd_rute])->result();
+    }
+
+    public function get_so_siap_loading_by_trip($id_trip)
+    {
+        $this->_ensureSoLoadingPlanColumns();
+        $id_trip = (int)$id_trip;
+        if ($id_trip <= 0) return [];
+        return $this->db->query("
+            SELECT so.id_so, so.no_so, so.tanggal_transaksi, so.status, so.customer_name, so.catatan,
+                   so.create_by, so.update_by, so.update_at, so.total_tonase, so.total_kubikasi,
+                   c.nama_customer, c.nama_kios, c.regional, c.kd_rute AS customer_kd_rute,
+                   so.kd_rute AS so_kd_rute, so.loading_tgl_pengiriman, so.loading_jenis_pengiriman,
+                   so.loading_driver, so.loading_nolambung, so.loading_urutan,
+                   t.kd_rute AS kd_rute, COALESCE(r.keterangan, t.kd_rute) AS nama_rute,
+                   COALESCE(d.jumlah_item, 0) AS jumlah_item,
+                   COALESCE(d.jumlah_item_terverifikasi, 0) AS jumlah_item_terverifikasi,
+                   COALESCE(d.total_qty_order, 0) AS total_qty_order,
+                   COALESCE(d.total_qty_faktur, 0) AS total_qty_faktur,
+                   COALESCE(d.total_qty_outstanding, 0) AS total_qty_outstanding,
+                   COALESCE(d.total_qty_siap_faktur, 0) AS total_qty_siap_faktur,
+                   COALESCE(d.total_qty_tidak_terkirim, 0) AS total_qty_tidak_terkirim
+            FROM tbso_sales_order so
+            JOIN tb_delivery_trip t ON t.id_trip = so.id_trip
+            LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
+            LEFT JOIN tb_rutecs r ON r.kd_rute = t.kd_rute
+            LEFT JOIN (
+                SELECT id_so, COUNT(id) AS jumlah_item,
+                       SUM(CASE WHEN verifikasi_loading_status = 'verified' THEN 1 ELSE 0 END) AS jumlah_item_terverifikasi,
+                       SUM(qty) AS total_qty_order, SUM(COALESCE(qty_faktur, 0)) AS total_qty_faktur,
+                       SUM(GREATEST(qty - COALESCE(qty_faktur, 0), 0)) AS total_qty_outstanding,
+                       SUM(COALESCE(qty_siap_faktur, 0)) AS total_qty_siap_faktur,
+                       SUM(COALESCE(qty_tidak_terkirim, 0)) AS total_qty_tidak_terkirim
+                FROM tbso_sales_order_detail GROUP BY id_so
+            ) d ON d.id_so = so.id_so
+            WHERE so.status = 'sedang_verifikasi' AND so.id_trip = ?
+            ORDER BY COALESCE(NULLIF(so.loading_urutan, 0), 999999) ASC, so.update_at DESC, so.no_so DESC
+        ", [$id_trip])->result();
     }
 
     public function get_so_siap_loading_plan_by_rute($kd_rute)
@@ -1646,14 +1647,25 @@ class M_Logistik extends CI_Model
             JOIN tbso_sales_order awal
                 ON awal.id_trip = tambahan.id_trip
                 AND awal.is_additional_load = 0
+            JOIN tb_delivery_trip t ON t.id_trip = tambahan.id_trip
             WHERE tambahan.status = 'sedang_verifikasi'
               AND tambahan.is_additional_load = 1
-              AND tambahan.kd_rute = ?
+              AND t.kd_rute = ?
               AND awal.loading_tgl_pengiriman IS NOT NULL
             ORDER BY awal.id_so ASC
             LIMIT 1
         ", [$kd_rute])->row();
         if ($trip_plan) return $trip_plan;
+
+        $active_trip_plan = $this->db->query("
+            SELECT t.tgl_pengiriman AS loading_tgl_pengiriman,
+                   'expedisi_kantor' AS loading_jenis_pengiriman,
+                   t.driver AS loading_driver, t.nolambung AS loading_nolambung
+            FROM tb_delivery_trip t
+            WHERE t.kd_rute = ? AND t.status IN ('DRAFT','VERIFIKASI','SIAP_LOADING','PROSES_LOADING','MENUNGGU_TAMBAHAN','PROSES_TAMBAHAN')
+            ORDER BY t.id_trip DESC LIMIT 1
+        ", [$kd_rute])->row();
+        if ($active_trip_plan) return $active_trip_plan;
 
         // Hanya ambil plan dari SO yang BELUM masuk DO.
         // SO yang sudah jadi DO (fakturnya ada di tb_detail_do) tidak boleh dijadikan
@@ -1668,7 +1680,8 @@ class M_Logistik extends CI_Model
             FROM tbso_sales_order so
             LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
             WHERE so.status IN ('sedang_verifikasi', 'siap_faktur', 'partial')
-            AND COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ?
+            AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR COALESCE(so.id_trip, 0) > 0)
+            AND COALESCE(NULLIF((SELECT t.kd_rute FROM tb_delivery_trip t WHERE t.id_trip = so.id_trip LIMIT 1), ''), NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ?
             AND (
                 so.loading_tgl_pengiriman IS NOT NULL
                 OR NULLIF(so.loading_driver, '') IS NOT NULL
@@ -1687,9 +1700,39 @@ class M_Logistik extends CI_Model
 
     public function is_additional_loading_route($kd_rute)
     {
-        return $this->db->where('kd_rute', trim((string)$kd_rute))
+        $row = $this->db->query(
+            "SELECT COUNT(*) AS total FROM tbso_sales_order so JOIN tb_delivery_trip t ON t.id_trip = so.id_trip WHERE t.kd_rute = ? AND so.status = 'sedang_verifikasi' AND so.is_additional_load = 1",
+            [trim((string)$kd_rute)]
+        )->row_array();
+        return (int)($row['total'] ?? 0) > 0;
+    }
+
+    public function is_additional_loading_trip($id_trip)
+    {
+        return $this->db->where('id_trip', (int)$id_trip)
             ->where('status', 'sedang_verifikasi')->where('is_additional_load', 1)
             ->count_all_results('tbso_sales_order') > 0;
+    }
+
+    public function get_active_loading_trip_for_route($kd_rute)
+    {
+        return $this->db->query("
+            SELECT t.*
+            FROM tb_delivery_trip t
+            JOIN tbso_sales_order so ON so.id_trip = t.id_trip
+            WHERE t.kd_rute = ? AND so.status = 'sedang_verifikasi'
+            ORDER BY t.id_trip DESC LIMIT 1
+        ", [strtoupper(trim((string)$kd_rute))])->row_array();
+    }
+
+    public function get_so_siap_loading_plan_by_trip($id_trip)
+    {
+        return $this->db->query("
+            SELECT loading_tgl_pengiriman, loading_jenis_pengiriman, loading_driver, loading_nolambung
+            FROM tbso_sales_order
+            WHERE id_trip = ? AND status = 'sedang_verifikasi'
+            ORDER BY is_additional_load ASC, id_so ASC LIMIT 1
+        ", [(int)$id_trip])->row();
     }
 
     public function save_so_siap_loading_plan_by_rute($kd_rute, array $plan)
@@ -1709,21 +1752,36 @@ class M_Logistik extends CI_Model
         ];
 
         $this->db->where('status', 'sedang_verifikasi');
-        $this->db->where("COALESCE(NULLIF(kd_rute, ''), (SELECT c.kd_rute FROM tb_customer c WHERE c.kd_customer = tbso_sales_order.kd_customer LIMIT 1), 'TANPA_RUTE') = " . $this->db->escape($kd_rute), null, false);
-        $updated = $this->db->update('tbso_sales_order', $data);
-        if ($updated && $this->db->table_exists('tb_delivery_trip')) {
-            $trip = $this->db->where('kd_rute', strtoupper($kd_rute))
-                ->where_in('status', ['DRAFT','VERIFIKASI','SIAP_LOADING','PROSES_LOADING','MENUNGGU_TAMBAHAN','PROSES_TAMBAHAN'])
-                ->order_by('id_trip', 'DESC')->limit(1)->get('tb_delivery_trip')->row_array();
-            if ($trip) {
-                $this->db->where('id_trip', $trip['id_trip'])->update('tb_delivery_trip', [
-                    'tgl_pengiriman' => $plan['tgl_pengiriman'] ?: $trip['tgl_pengiriman'],
-                    'driver' => $plan['driver'] ?: null,
-                    'nolambung' => $plan['nolambung'] ?: null,
-                ]);
-            }
+        $this->db->where("(COALESCE(tbso_sales_order.so_source, 'SALES') <> 'ONLINE' OR COALESCE(tbso_sales_order.id_trip, 0) > 0)", null, false);
+        $this->db->where("COALESCE(NULLIF(tbso_sales_order.kd_rute, ''), (SELECT c.kd_rute FROM tb_customer c WHERE c.kd_customer = tbso_sales_order.kd_customer LIMIT 1), 'TANPA_RUTE') = " . $this->db->escape($kd_rute), null, false);
+        return $this->db->update('tbso_sales_order', $data);
+    }
+
+    public function save_so_siap_loading_plan_by_trip($id_trip, array $plan)
+    {
+        $this->_ensureSoLoadingPlanColumns();
+        $id_trip = (int)$id_trip;
+        if ($id_trip <= 0) return false;
+        $data = [
+            'loading_tgl_pengiriman' => $plan['tgl_pengiriman'] ?: null,
+            'loading_jenis_pengiriman' => $plan['jenis_pengiriman'] ?: 'expedisi_kantor',
+            'loading_driver' => $plan['driver'] ?: null,
+            'loading_nolambung' => $plan['nolambung'] ?: null,
+            'update_at' => date('Y-m-d H:i:s'),
+        ];
+        $this->db->trans_begin();
+        $this->db->where('id_trip', $id_trip)->update('tb_delivery_trip', [
+            'tgl_pengiriman' => $data['loading_tgl_pengiriman'],
+            'driver' => $data['loading_driver'],
+            'nolambung' => $data['loading_nolambung'],
+        ]);
+        $this->db->where('id_trip', $id_trip)->where('status', 'sedang_verifikasi')->update('tbso_sales_order', $data);
+        if (!$this->db->trans_status()) {
+            $this->db->trans_rollback();
+            return false;
         }
-        return $updated;
+        $this->db->trans_commit();
+        return true;
     }
 
     public function update_urutan_so_siap_loading($kd_rute, array $urutan_so)
@@ -1738,8 +1796,10 @@ class M_Logistik extends CI_Model
             SELECT so.id_so
             FROM tbso_sales_order so
             LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
+            LEFT JOIN tb_delivery_trip t ON t.id_trip = so.id_trip
             WHERE so.status = 'sedang_verifikasi'
-            AND COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ?
+            AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR COALESCE(so.id_trip, 0) > 0)
+            AND COALESCE(NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ?
         ", [$kd_rute])->result_array();
 
         $existing_ids = array_map('intval', array_column($existing, 'id_so'));
@@ -1782,8 +1842,8 @@ class M_Logistik extends CI_Model
                 c.regional,
                 c.kd_rute AS customer_kd_rute,
                 so.kd_rute AS so_kd_rute,
-                COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') AS kd_rute,
-                COALESCE(r.keterangan, NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'Tanpa Rute') AS nama_rute,
+                COALESCE(NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') AS kd_rute,
+                COALESCE(r.keterangan, NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'Tanpa Rute') AS nama_rute,
                 COALESCE(d.jumlah_item, 0) AS jumlah_item,
                 COALESCE(d.total_qty_order, 0) AS total_qty_order,
                 COALESCE(d.total_qty_faktur, 0) AS total_qty_faktur,
@@ -1792,8 +1852,10 @@ class M_Logistik extends CI_Model
             FROM tbso_sales_order so
             LEFT JOIN tb_customer c
                 ON c.kd_customer = so.kd_customer
+            LEFT JOIN tb_delivery_trip t
+                ON t.id_trip = so.id_trip
             LEFT JOIN tb_rutecs r
-                ON r.kd_rute = COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute)
+                ON r.kd_rute = COALESCE(NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), c.kd_rute)
             LEFT JOIN (
                 SELECT
                     id_so,
@@ -1822,10 +1884,11 @@ class M_Logistik extends CI_Model
                 so.id_so,
                 so.no_so,
                 so.status,
-                COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') AS kd_rute,
+                COALESCE(NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') AS kd_rute,
                 COALESCE(d.total_qty_outstanding, 0) AS total_qty_outstanding
             FROM tbso_sales_order so
             LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
+            LEFT JOIN tb_delivery_trip t ON t.id_trip = so.id_trip
             LEFT JOIN (
                 SELECT id_so, SUM(GREATEST(qty - COALESCE(qty_faktur, 0), 0)) AS total_qty_outstanding
                 FROM tbso_sales_order_detail
@@ -1833,6 +1896,7 @@ class M_Logistik extends CI_Model
             ) d ON d.id_so = so.id_so
             WHERE so.id_so = ?
             AND so.status IN ('open', 'partial')
+            AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR COALESCE(so.id_trip, 0) > 0)
             LIMIT 1
         ", [(int)$id_so])->row_array();
 
@@ -1999,9 +2063,11 @@ class M_Logistik extends CI_Model
         return $this->db->trans_status() ? ['success' => true] : ['errors' => ['Gagal menyimpan verifikasi barang.']];
     }
 
-    public function mark_so_siap_loading_route_ready_for_faktur($kd_rute, $update_by)
+    public function mark_so_siap_loading_route_ready_for_faktur($kd_rute, $update_by, $id_trip = null)
     {
-        $so_list = $this->get_so_siap_loading_by_rute($kd_rute);
+        $so_list = $id_trip
+            ? $this->get_so_siap_loading_by_trip($id_trip)
+            : $this->get_so_siap_loading_by_rute($kd_rute);
         if (empty($so_list)) {
             return ['errors' => ['Tidak ada SO Sedang Verifikasi pada rute ini.']];
         }
@@ -2038,6 +2104,10 @@ class M_Logistik extends CI_Model
     {
         return (int)$this->db
             ->where('status', 'sedang_verifikasi')
+            ->group_start()
+                ->where("COALESCE(so_source, 'SALES') <> 'ONLINE'", null, false)
+                ->or_where('id_trip >', 0, false)
+            ->group_end()
             ->count_all_results('tbso_sales_order');
     }
 

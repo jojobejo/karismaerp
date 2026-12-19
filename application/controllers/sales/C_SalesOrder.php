@@ -554,6 +554,11 @@ class C_SalesOrder extends CI_Controller
         return strpos($jobdesk, 'SALES ONLINE') !== false;
     }
 
+    private function _isOnlineRouteManager()
+    {
+        return strtoupper(trim((string)$this->session->userdata('jobdesk'))) === 'MT MANAGER DISTRIBUSI';
+    }
+
     private function _isOwnSalesOrderRestrictedUser()
     {
         return $this->_isRestrictedSalesUser() || $this->_isSalesOnlineUser();
@@ -6478,6 +6483,7 @@ class C_SalesOrder extends CI_Controller
 
         $selected_rute = trim((string)($this->input->get('rute', true) ?? ''));
         $selected_customer_rute = trim((string)($this->input->get('customer_rute', true) ?? ''));
+        $canManageOnlineRouting = $this->_isOnlineRouteManager();
         $filter = [];
         if ($this->_isRestrictedSalesUser()) {
             $filter['create_by'] = $this->_getUsername();
@@ -6491,7 +6497,12 @@ class C_SalesOrder extends CI_Controller
         $sales_orders = $selected_rute !== ''
             ? $this->M_SalesOrder->get_so_by_rute($selected_rute, $filter)
             : $this->M_SalesOrder->get_open_so_for_routing($filter);
-        $online_plot_candidates = $selected_rute !== ''
+        if (!$canManageOnlineRouting) {
+            $sales_orders = array_values(array_filter($sales_orders, function ($so) {
+                return strtoupper((string)($so['so_source'] ?? '')) !== 'ONLINE';
+            }));
+        }
+        $online_plot_candidates = $canManageOnlineRouting && $selected_rute !== ''
             ? $this->M_SalesOrder->get_plot_candidates_by_route($selected_rute)
             : [];
         $total_tonase = 0;
@@ -6520,6 +6531,7 @@ class C_SalesOrder extends CI_Controller
         $data['all_so_count']          = $this->M_SalesOrder->count_open_so_for_routing($base_filter);
         $data['sales_orders']          = $sales_orders;
         $data['online_plot_candidates'] = $online_plot_candidates;
+        $data['can_manage_online_routing'] = $canManageOnlineRouting;
         $data['batas_tonase']          = M_SalesOrder::BATAS_TONASE;
         $data['batas_kubikasi']        = M_SalesOrder::BATAS_KUBIKASI;
         $data['total_tonase']          = round($total_tonase, 3);
@@ -6606,6 +6618,11 @@ class C_SalesOrder extends CI_Controller
     public function plot_online_to_trip()
     {
         if ($this->input->method() !== 'post') show_404();
+        if (!$this->_isOnlineRouteManager()) {
+            $this->session->set_flashdata('error', 'Plotting SO Sales Online ke trip hanya dapat dilakukan oleh Manager Distribusi.');
+            redirect('sales_order/so_rute');
+            return;
+        }
         $kd_rute = trim((string)$this->input->post('kd_rute', true));
         $id_trip = (int)$this->input->post('id_trip');
         $ids = $this->input->post('id_so');
@@ -6669,6 +6686,10 @@ class C_SalesOrder extends CI_Controller
         if ($this->input->method() !== 'post') show_404();
         while (ob_get_level()) ob_end_clean();
         header('Content-Type: application/json; charset=utf-8');
+        if (!$this->_isOnlineRouteManager()) {
+            echo json_encode(['msg' => 'error', 'message' => 'Konfirmasi loading SO Sales Online hanya dapat dilakukan oleh Manager Distribusi.']);
+            exit;
+        }
         $id_trip = (int)$this->input->post('id_trip');
         $note = trim((string)$this->input->post('note', true));
         $ids = $this->input->post('id_so');
@@ -6822,6 +6843,15 @@ class C_SalesOrder extends CI_Controller
         if (empty($sales_orders)) {
             echo json_encode(['msg' => 'error', 'message' => 'Tidak ada SO Open pada rute ini.']);
             exit;
+        }
+        if (!$this->_isOnlineRouteManager()) {
+            $hasOnlineOrder = count(array_filter($sales_orders, function ($so) {
+                return strtoupper((string)($so['so_source'] ?? '')) === 'ONLINE';
+            })) > 0;
+            if ($hasOnlineOrder) {
+                echo json_encode(['msg' => 'error', 'message' => 'SO Sales Online hanya dapat dikonfirmasi untuk loading oleh Manager Distribusi.']);
+                exit;
+            }
         }
 
         $total_tonase_loading = 0;

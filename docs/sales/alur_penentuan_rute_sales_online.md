@@ -1,16 +1,17 @@
-# Alur Penentuan Rute Sales Online
+﻿# Alur Penanganan SO Sales Online
 
 ## Tujuan
 
-SO Sales Online dibuat oleh sales tanpa menentukan rute. Manager Distribusi menetapkan tujuan pengiriman setelah SO tercatat.
+SO Sales Online dibuat oleh sales. Manager Distribusi menentukan apakah order masuk pengiriman truk perusahaan dengan memilih trip aktif yang sesuai.
 
-## Penentuan rute dan tujuan faktur
+## Penanganan OL Shop
 
-- Jika `tb_customer.kd_rute` adalah `OL Shop` dan `tbso_sales_order.kd_rute` masih kosong, SO langsung masuk daftar Admin SC untuk difakturkan. SO ini tidak masuk antrean Manager Distribusi.
-- Jika `tbso_sales_order.kd_rute` sudah berisi `OL Shop` atau customer memiliki rute lain, SO masuk antrean **Logistik → Tentukan Rute SO Online**. Manager Distribusi memilih rute truk dari `tb_rutecs` yang `jenis_rute`-nya `LK` atau `KK`.
-- Setelah rute truk ditetapkan, SO dapat diplot ke trip dan mengikuti alur loading truk perusahaan.
-- Akses menu dan penyimpanan penetapan rute dibatasi untuk jobdesk `MT MANAGER DISTRIBUSI`.
+Jika rute efektif SO/customer adalah `OL Shop`, SO langsung diproses Admin SC untuk difakturkan. SO ini tidak masuk antrean plotting Manager Distribusi.
 
-## Perilaku halaman
+## Plot ke trip aktif
 
-Antrean Manager menampilkan SO Online `open`/`partial` yang belum masuk trip dan membutuhkan plotting. Penetapan tujuan truk disimpan pada `tbso_sales_order.kd_rute` dan activity log. Customer dengan rute default `OL Shop` tanpa rute penugasan SO dikecualikan dari antrean ini agar langsung diproses Admin SC.
+SO Online berstatus `open` atau `partial`, belum memiliki trip, dan rute efektifnya bukan `OL Shop` tersedia pada tombol **SO Online** di halaman **Logistik → SO Siap Loading**. Manager Distribusi memilih trip aktif berjenis rute LK/KK, seperti trip SBY, kemudian menandai SO yang akan digabungkan.
+
+Saat disimpan, sistem memeriksa status trip dan kapasitas, mengisi `tbso_sales_order.kd_rute` dengan rute trip, mengikat `tbso_sales_order.id_trip`, dan mengubah status menjadi `sedang_verifikasi`. Order kemudian terlihat bersama SO lain pada antrean loading trip terpilih.
+
+Trip yang sudah memiliki DO hanya menerima SO tambahan jika sedang berada dalam status `MENUNGGU_TAMBAHAN` atau `PROSES_TAMBAHAN`. Order tambahan mengikuti plan pengiriman trip tersebut.

@@ -293,7 +293,7 @@
                     <?php endif; ?>
                 </div>
 
-                <?php if (!empty($selected_rute) && !empty($online_plot_candidates)): ?>
+                <?php if (!empty($can_manage_online_routing) && !empty($selected_rute) && !empty($online_plot_candidates)): ?>
                 <div class="card card-outline card-info">
                     <div class="card-header py-2">
                         <h3 class="card-title"><i class="fas fa-store mr-1"></i> Order Sales Online Kios yang Dapat Diikutkan ke Rute <?= htmlspecialchars($selected_rute) ?></h3>

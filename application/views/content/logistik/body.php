@@ -58,9 +58,6 @@
                             </div>
                             <?php if ($jobdeskLog === 'MT MANAGER DISTRIBUSI') : ?>
                                 <div class="col-auto">
-                                    <a href="<?= base_url('logistik/so_online_rute') ?>" class="btn btn-warning mb-2">
-                                        <i class="fas fa-route mr-1"></i>Tentukan Rute SO Online
-                                    </a>
                                 </div>
                             <?php endif; ?>
                             <div class="col-auto">

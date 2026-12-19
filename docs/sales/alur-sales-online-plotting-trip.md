@@ -1,4 +1,4 @@
-# Alur Sales Online dan Plotting Trip
+﻿# Alur Sales Online dan Plotting Trip
 
 ## Tujuan
 
@@ -6,20 +6,18 @@ SO Sales Online dimiliki oleh sales yang membuatnya. Jobdesk `MT SALES ONLINE` o
 
 ## Order customer dengan rute OL Shop
 
-Jika `tb_customer.kd_rute = 'OL Shop'` dan `tbso_sales_order.kd_rute` masih kosong, SO langsung masuk antrean Admin SC untuk difakturkan. SO ini tidak perlu ditetapkan oleh Manager Distribusi.
+Jika rute efektif SO/customer adalah `OL Shop`, SO langsung masuk antrean Admin SC untuk difakturkan. SO ini tidak perlu ditetapkan atau diplot oleh Manager Distribusi.
 
-## Order yang perlu plotting truk
+## Order Online untuk pengiriman truk
 
-SO Online dengan customer selain rute OL Shop, atau SO yang secara eksplisit memiliki `tbso_sales_order.kd_rute = 'OL Shop'`, masuk ke menu **Logistik → Tentukan Rute SO Online**. Manager Distribusi memilih rute tujuan dari `tb_rutecs` berjenis `LK` atau `KK`.
+SO Online berstatus `open` atau `partial`, belum terikat trip, dan rute efektifnya bukan `OL Shop` tampil melalui tombol **SO Online** pada halaman **Logistik → SO Siap Loading**. Tombol tersebut hanya tersedia untuk Manager Distribusi.
 
-Setelah rute ditetapkan:
+Amar memilih trip aktif LK/KK yang sudah ada, misalnya trip SBY, lalu memilih satu atau beberapa SO Online. Sistem memeriksa status trip serta kapasitas tonase dan kubikasi. Jika berhasil, sistem menetapkan rute SO sesuai rute trip, mengikat SO ke `id_trip`, mencatat activity log, dan memindahkannya ke status `sedang_verifikasi` agar langsung tampil di antrean loading trip tersebut.
 
-1. SO tersedia di halaman Penentuan Rute untuk plotting.
-2. SO dapat ditambahkan ke trip aktif pada rute yang sama atau dikonfirmasi untuk loading sesuai alur rute.
-3. Kapasitas trip diperiksa dan perubahan dicatat pada activity log.
+SO pada trip yang sudah memiliki DO hanya bisa ditambahkan saat trip berada pada status `MENUNGGU_TAMBAHAN` atau `PROSES_TAMBAHAN`. Setelah trip dipilih, order mengikuti plan pengiriman trip yang sama.
 
 ## Catatan teknis
 
 - Pemilik SO disimpan di `create_by`; sumber order disimpan di `so_source`.
-- Rute customer default disimpan di `tb_customer.kd_rute`; rute penugasan/plotting SO disimpan di `tbso_sales_order.kd_rute`.
+- Rute customer default disimpan di `tb_customer.kd_rute`; rute trip menjadi rute pengiriman untuk SO yang diplot.
 - Relasi trip tersimpan di `tbso_sales_order.id_trip`.

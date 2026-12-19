@@ -1662,23 +1662,21 @@ class M_SalesOrder extends CI_Model
         return $query ? $query->result_array() : [];
     }
 
-    public function assign_online_so_to_trip($id_so, $id_trip, $update_by)
+    public function assign_online_so_to_trip($id_so, $id_trip, $update_by, $is_additional = false)
     {
         $so = $this->db->select('so.id_so, so.kd_rute, so.status, so.so_source, so.id_trip, c.kd_rute AS customer_kd_rute, c.nama_kios')
             ->from('tbso_sales_order so')->join('tb_customer c', 'c.kd_customer = so.kd_customer', 'left')
             ->where('so.id_so', (int)$id_so)->limit(1)->get()->row_array();
         $trip = $this->db->where('id_trip', (int)$id_trip)->get('tb_delivery_trip')->row_array();
+        $route = $trip ? $this->db->where('kd_rute', $trip['kd_rute'])->where_in('jenis_rute', ['LK', 'KK'])->get('tb_rutecs')->row_array() : null;
+        $effectiveRoute = strtoupper(trim((string)($so['kd_rute'] ?: ($so['customer_kd_rute'] ?? ''))));
         if (!$so || !$trip || !in_array($so['status'], ['open', 'partial'], true)
-            || strtoupper((string)$so['so_source']) !== 'ONLINE' || strtoupper(trim((string)$trip['kd_rute'])) === 'OL SHOP'
+            || strtoupper((string)$so['so_source']) !== 'ONLINE' || !$route || $effectiveRoute === 'OL SHOP'
             || !empty($so['id_trip'])) {
             return false;
         }
-        $route = trim((string)($so['kd_rute'] ?: $so['customer_kd_rute']));
-        if ($route === '' || strtoupper($route) !== strtoupper(trim((string)$trip['kd_rute']))) {
-            return false;
-        }
         return $this->db->where('id_so', (int)$id_so)->where_in('status', ['open', 'partial'])->where('id_trip IS NULL OR id_trip = 0', null, false)
-            ->update('tbso_sales_order', ['kd_rute' => $route, 'id_trip' => (int)$id_trip, 'is_additional_load' => 0, 'update_by' => $update_by, 'update_at' => date('Y-m-d H:i:s')]);
+            ->update('tbso_sales_order', ['kd_rute' => $trip['kd_rute'], 'id_trip' => (int)$id_trip, 'is_additional_load' => $is_additional ? 1 : 0, 'update_by' => $update_by, 'update_at' => date('Y-m-d H:i:s')]);
     }
 
     public function clear_so_rute($id_so, $update_by)
