@@ -254,6 +254,11 @@ $formatDate = function ($dateStr) {
                     <?php if (!empty($po_sync_error)) : ?>
                         <div class="alert alert-warning" role="alert"><?= htmlspecialchars($po_sync_error, ENT_QUOTES, 'UTF-8') ?></div>
                     <?php endif; ?>
+                    <div class="mb-3">
+                        <a class="btn btn-outline-info" href="<?= base_url('ics/po-sync-history') ?>">Riwayat sinkronisasi PO dan konflik</a>
+                        <small class="text-muted ml-2">PO DONE diperiksa otomatis selama halaman terbuka. Cron hosting diperlukan untuk pemeriksaan saat halaman ditutup.</small>
+                    </div>
+                    <?php if (!empty($po_auto_sync_enabled)) $this->load->view('content/logistik/ics/po_sync_auto'); ?>
                     <div class="card">
                         <div class="card-header bg-primary text-white">
                             <h3 class="card-title">
@@ -474,6 +479,7 @@ $formatDate = function ($dateStr) {
                                                             <a href="<?= base_url('ics/detail_po?no_po=' . urlencode($row['no_po']) . '&kd_suplier=' . urlencode($row['kdsupp'] ?? '')) ?>" class="btn btn-info btn-sm" target="_blank">
                                                                 <i class="fas fa-eye"></i> Detail
                                                             </a>
+                                                            <a class="btn btn-outline-secondary btn-sm" href="<?= base_url('ics/po-sync-history').'?kd_po='.urlencode($row['kd_po']) ?>">Log PO</a>
                                                         </td>
                                                     </tr>
                                                 <?php endforeach; ?>
@@ -1123,6 +1129,7 @@ $formatDate = function ($dateStr) {
                             var actionHtml = '<a href="' + detailUrl + '" class="btn btn-info btn-sm" target="_blank">' +
                                 '<i class="fas fa-eye"></i> Detail' +
                             '</a>';
+                            actionHtml += ' <a class="btn btn-outline-secondary btn-sm" href="<?= base_url('ics/po-sync-history') ?>?kd_po=' + encodeURIComponent(r.kd_po || '') + '">Log PO</a>';
 
                             var namaBarangHtml = '<div class="font-weight-bold">' + escapeHtmlStr(namaBarang) + '</div>' +
                                 (kdBarang ? '<small class="text-muted">' + escapeHtmlStr(kdBarang) + '</small>' : '');

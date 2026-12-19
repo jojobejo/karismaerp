@@ -890,6 +890,10 @@ $route['detail_tonase/(:any)']                      = 'logistik/C_Distribusi/det
 $route['final_result']                              = 'logistik/C_Logistik/final_result_opname';
 $route['ics/print_lpb_record/(:num)']               = 'logistik/C_Ics/print_lpb_record/$1';
 $route['ics/print_lpb_records_all']                 = 'logistik/C_Ics/print_lpb_records_all';
+// Route khusus sinkronisasi harus mendahului wildcard ICS.
+$route['ics/po-sync-history']                       = 'api/C_PoSync/history';
+$route['ics/po-sync-auto']                          = 'api/C_PoSync/poll';
+$route['ics/po-sync-reconcile']                     = 'api/C_PoSync/reconcile';
 $route['ics/(:any)']                                = 'logistik/C_Logistik/ics/$1';
 $route['stockopname']                               = 'logistik/C_Logistik/stockopname';
 $route['gudang']                                    = 'logistik/C_Logistik/module_gudang';
@@ -1251,6 +1255,9 @@ $route['retur_penjualan/setting_approval/save']              = 'sales/C_ReturPen
 // COBA API
 $route['getdata_kiupo']                             = 'api/C_Api';
 $route['sync_pre_po_erp']                          = 'api/C_Api/sync_pre_po_erp';
+$route['po-sync/run']                              = 'api/C_PoSync/run';
+$route['po-sync/verify']                           = 'api/C_PoSync/verify';
+$route['po-sync/verify-hosting']                   = 'api/C_PoSync/verify_hosting';
 
 //SCHEDULE DIREKTUR
 $route['schedule_direktur']                         = 'schedule/C_Schedule';

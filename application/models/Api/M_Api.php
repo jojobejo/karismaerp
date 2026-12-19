@@ -58,6 +58,14 @@ class M_Api extends CI_Model
 
     public function get_last_sync_info()
     {
+        if ($this->db->table_exists('tbpo_sync_runs')) {
+            $last = $this->db->order_by('id', 'DESC')->get('tbpo_sync_runs', 1)->row_array();
+            if ($last) {
+                return array_merge(json_decode($last['summary'] ?: '{}', true) ?: [], [
+                    'sync_time' => $last['finished_at'] ?: $last['started_at'], 'run_status' => $last['status'], 'run_id'=>(int)$last['id']
+                ]);
+            }
+        }
         if (!is_file($this->syncCacheFile)) {
             return null;
         }
@@ -132,8 +140,9 @@ class M_Api extends CI_Model
 
     public function sync_configured_pre_po($skipUnchanged = false)
     {
-        $this->config->load('po_integration');
-        return $this->sync_pre_po_from_remote($this->config->item('po_source_url'), $skipUnchanged);
+        $this->load->model('Api/M_PoSync', 'poSync');
+        $actor = is_cli() ? 'cli' : (string) ($this->session->userdata('username') ?: 'system');
+        return $this->poSync->run($skipUnchanged, $actor);
     }
 
     protected function perform_pre_po_sync(array $rows, $sourceUrl = '')
@@ -399,8 +408,8 @@ class M_Api extends CI_Model
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
             curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, min(5, $timeout));
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Accept: application/json']);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Accept: application/json', 'X-Integration-Token: ' . (string)$this->config->item('po_sync_token')]);
 
             $response = curl_exec($ch);
             $curlError = curl_error($ch);

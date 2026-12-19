@@ -32,3 +32,6 @@ application/config/plafon_api_local.php
 *.sublime-project
 /tests/tests/
 /tests/results/
+
+/application/config/po_sync_local.php
+/backups/po_sync_*

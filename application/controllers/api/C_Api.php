@@ -70,6 +70,8 @@ class C_Api extends CI_Controller
 
     public function sync_pre_po_erp()
     {
+        $this->load->library('permission');
+        if (!$this->permission->guard_menu('data_po', 'edit')) return;
         if (strtoupper($this->input->method(true)) !== 'POST') {
             return $this->_json_response([
                 'status'  => false,
@@ -84,15 +86,23 @@ class C_Api extends CI_Controller
                 return $this->_json_response([
                     'status'   => false,
                     'message'  => $result['message'],
-                    'inserted' => 0,
-                    'updated'  => 0,
+                    'inserted' => (int) ($result['inserted'] ?? 0),
+                    'updated'  => (int) ($result['updated'] ?? 0),
+                    'failed'   => (int) ($result['failed'] ?? 0),
+                    'conflicts'=> (int) ($result['conflicts'] ?? 0),
+                    'run_id'   => $result['run_id'] ?? null,
                     'skipped'  => (int) ($result['skipped'] ?? 0)
                 ], $result['http_code']);
             }
 
             return $this->_json_response([
                 'status'        => true,
-                'message'       => 'Sinkronisasi berhasil',
+                'message'       => $result['message'],
+                'pending'       => !empty($result['pending']),
+                'conflicts'     => (int) ($result['conflicts'] ?? 0),
+                'needs_mapping'=> (int) ($result['needs_mapping'] ?? 0),
+                'source_missing'=> (int) ($result['source_missing'] ?? 0),
+                'run_id'        => $result['run_id'] ?? null,
                 'inserted'      => (int) $result['inserted'],
                 'updated'       => (int) $result['updated'],
                 'skipped'       => (int) $result['skipped'],
@@ -103,7 +113,7 @@ class C_Api extends CI_Controller
                 'rows'          => $this->apiModel->get_recent_pre_po(100),
                 'last_sync'     => $this->apiModel->get_last_sync_info()
             ]);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             log_message('error', 'sync_pre_po_erp exception: ' . $e->getMessage());
 
             return $this->_json_response([

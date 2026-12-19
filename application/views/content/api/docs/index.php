@@ -183,7 +183,7 @@ $actorDefault = isset($actor_default_name) ? (string)$actor_default_name : 'Deve
                                         <button type="button" class="env-switch-btn <?= $activeEnv === 'local' ? 'active' : '' ?>" data-env="local" title="Gunakan endpoint Lokal (Development)">
                                             <span class="env-dot"></span> Lokal
                                         </button>
-                                        <button type="button" class="env-switch-btn <?= $activeEnv === 'production' ? 'active' : '' ?>" data-env="production" title="Gunakan endpoint Production (api.karismaerp.com)">
+                                        <button type="button" class="env-switch-btn <?= $activeEnv === 'production' ? 'active' : '' ?>" data-env="production" title="Gunakan endpoint Production (kiuaccounting.karismaerp.com)">
                                             <span class="env-dot"></span> Production
                                         </button>
                                     </div>
@@ -219,7 +219,7 @@ $actorDefault = isset($actor_default_name) ? (string)$actor_default_name : 'Deve
                             <small class="mb-0">
                                 <i class="fas fa-exclamation-triangle mr-1"></i>
                                 <strong>Mode Production Aktif:</strong> Seluruh contoh kode, Postman Collection, dan Live API Tester saat ini mengarah ke server live
-                                (<code>https://api.karismaerp.com/api/v1</code>). Berhati-hatilah saat menjalankan metode <code>POST</code>, <code>PATCH</code>, atau <code>DELETE</code>.
+                                (<code>https://kiuaccounting.karismaerp.com/api/v1</code>). Berhati-hatilah saat menjalankan metode <code>POST</code>, <code>PATCH</code>, atau <code>DELETE</code>.
                             </small>
                             <button type="button" class="btn btn-xs btn-outline-light text-white border-white env-switch-btn-inline" data-env="local">
                                 Kembali ke Lokal
