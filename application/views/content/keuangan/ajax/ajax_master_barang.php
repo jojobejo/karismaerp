@@ -719,34 +719,21 @@
                     }
                 },
                 error: function(xhr) {
-                    let message = 'Import gagal';
-                    if (xhr.responseJSON && xhr.responseJSON.message) {
-                        message = xhr.responseJSON.message;
-                    } else {
-                        const responseText = String(xhr.responseText || '')
-                            .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-                            .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-                            .replace(/<[^>]*>/g, ' ')
-                            .replace(/\s+/g, ' ')
-                            .trim()
-                            .slice(0, 500);
-                        if (responseText) {
-                            message += ' (HTTP ' + (xhr.status || 0) + '): ' + responseText;
-                        } else if (xhr.status === 0) {
-                            message += ': koneksi terputus atau waktu tunggu server habis.';
-                        } else {
-                            message += ' (HTTP ' + xhr.status + ' ' + (xhr.statusText || '') + ').';
+                    $btn.prop('disabled', false).html(originalHtml);
+                    let message = 'Terjadi kesalahan saat mengunggah atau memproses file Master Barang.';
+                    if (xhr.responseJSON && (xhr.responseJSON.message || xhr.responseJSON.html_message)) {
+                        message = xhr.responseJSON.message || xhr.responseJSON.html_message;
+                    } else if (xhr.responseText) {
+                        try {
+                            const response = JSON.parse(xhr.responseText);
+                            message = response.message || response.html_message || message;
+                        } catch (e) {
+                            if (xhr.status) {
+                                message += ' (HTTP ' + xhr.status + ').';
+                            }
                         }
                     }
-                    $('#importCsvResultBox').removeClass('d-none');
-                    $('#importCsvResultAlert')
-                        .removeClass('alert-success alert-warning')
-                        .addClass('alert-danger')
-                        .text(message);
-                    notify('error', 'Gagal', message);
-                },
-                complete: function() {
-                    $btn.prop('disabled', false).html(originalHtml);
+                    notify('error', 'Import Master Barang Gagal', message);
                 }
             });
         });

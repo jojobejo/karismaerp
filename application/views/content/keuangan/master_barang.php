@@ -1099,39 +1099,12 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                     </div>
                     <form id="formImportCsvMasterBarang" enctype="multipart/form-data">
                         <div class="modal-body">
-                            <div class="alert alert-info py-2 px-3 mb-3">
-                                <small>
-                                    <strong>Petunjuk:</strong>
-                                    <ul class="mb-0 pl-3">
-                                        <li>Unduh <strong>Template CSV</strong> ringkas atau <strong>Template Import Detail</strong> sebelum menyiapkan data yang akan diimpor.</li>
-                                        <li>Mode update mencocokkan data berdasarkan <code>kode_barang</code>; mode tambah memasukkan barang baru yang belum ada.</li>
-                                        <li>Pembaruan hanya berlaku untuk kolom yang diizinkan sesuai hak akses akun anda.</li>
-                                    </ul>
-                                </small>
-                            </div>
-                            <div class="form-group">
-                                <label for="importCsvMode" class="font-weight-bold">Jenis Import</label>
-                                <select class="form-control" id="importCsvMode" name="mode">
-                                    <option value="update">Update barang yang sudah ada</option>
-                                    <?php if (!empty($access['can_full_edit'])) : ?>
-                                        <option value="create">Tambah barang baru</option>
-                                    <?php endif; ?>
-                                </select>
-                                <small class="form-text text-danger d-none" id="importCsvCreateWarning">Mode ini akan menambahkan baris baru. Kode barang yang sudah ada akan ditandai gagal.</small>
-                            </div>
-                            <div class="form-group">
-                                <label for="importCsvFile" class="font-weight-bold">Pilih File CSV (.csv)</label>
-                                <input type="file" class="form-control-file border rounded p-2" id="importCsvFile" name="file_csv" accept=".csv,text/csv" required>
-                            </div>
-                            <div class="form-group form-check mb-0">
-                                <input type="checkbox" class="form-check-input" id="importCsvIgnoreEmpty" name="ignore_empty" value="1" checked>
-                                <label class="form-check-label" for="importCsvIgnoreEmpty">
-                                    Abaikan sel kosong (kolom yang dikosongkan tidak menimpa data lama)
-                                </label>
-                            </div>
-                            <div id="importCsvResultBox" class="mt-3 d-none">
-                                <div class="alert mb-2" id="importCsvResultAlert"></div>
-                                <div id="importCsvErrorList" class="border rounded bg-light p-2 d-none" style="max-height: 200px; overflow-y: auto; font-size: 12px;"></div>
+                            <div class="form-group mb-0">
+                                <label for="fileImportMasterBarang" class="font-weight-bold">File Excel / CSV (.xlsx, .xls, atau .csv)</label>
+                                <div class="custom-file">
+                                    <input type="file" name="file_master_barang" id="fileImportMasterBarang" class="custom-file-input" accept=".xlsx,.xls,.csv" required>
+                                    <label class="custom-file-label" for="fileImportMasterBarang">Pilih file template Master Barang yang telah diisi</label>
+                                </div>
                             </div>
                         </div>
                         <div class="modal-footer justify-content-between">

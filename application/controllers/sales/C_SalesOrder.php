@@ -25,6 +25,10 @@ class C_SalesOrder extends CI_Controller
             $allowedAdmkeuMethods = [
                 'pecah_faktur',
                 'export_customer_acak', // Export master customer acak
+                'template_import_customer_acak',
+                'import_customer_acak',
+                'import_master_barang',
+                'template_import_master_barang',
                 'pecah_faktur_kios',
                 'auto_split_kios',
                 'split_faktur',
@@ -36,6 +40,7 @@ class C_SalesOrder extends CI_Controller
                 'cetak_faktur_pecah',
                 'cetak_semua_faktur_pecah',
                 'cetak_faktur',
+                'hapus_faktur_z',
                 'hapus_faktur_pecah',
                 'unpost_faktur_pecah_batch',
                 'ubah_customer_faktur_z',
@@ -54,8 +59,28 @@ class C_SalesOrder extends CI_Controller
                 'ajax_search_kios',
                 'admin_sc_activity_log',
                 'get_faktur_activity_log_json',
+                // Modul Faktur H Import (Cetak Nota & Pelunasan)
+                'faktur_h_import',
+                'faktur_h_import_datatable',
+                'import_faktur_h',
+                'template_import_faktur_h',
+                'cetak_faktur_h_import',
+                'cetak_semua_faktur_h_import',
+                'detail_faktur_h_import_json',
+                'hapus_faktur_h_import',
+                'hapus_faktur_h_import_batch',
+                'template_import_pelunasan_faktur_h',
+                'import_pelunasan_faktur_h',
+                'lunasi_faktur_h_import',
+                'lunasi_faktur_h_import_batch',
+                'unpost_pelunasan_faktur_h_import',
+                'unpost_pelunasan_faktur_h_import_batch',
+                'jurnal_pelunasan_faktur_h_import_json',
+                'export_faktur_h_lunas',
                 'template_import_pelunasan_faktur_z_pecah',
                 'import_pelunasan_faktur_z_pecah',
+                'lunasi_faktur_z_pecah',
+                'lunasi_faktur_z_pecah_batch',
                 'unpost_pelunasan_faktur_z_pecah',
                 'unpost_pelunasan_faktur_z_pecah_batch',
                 'jurnal_pelunasan_faktur_z_pecah_json',
@@ -124,18 +149,19 @@ class C_SalesOrder extends CI_Controller
             return ['nm_karyawan' => $nama, 'wilayah' => $wil, 'username' => $usn ?? $nama];
         }
 
+        // Gunakan query terpisah agar kondisi Query Builder dari proses lain tidak ikut terbawa.
         $row = null;
-        if (!empty($id) && $this->db->table_exists('tb_users')) {
-            $row = $this->db->get_where('tb_users', ['id' => $id])->row_array();
+        if (!empty($id)) {
+            $query = $this->db->query('SELECT * FROM `tb_karyawan` WHERE `id` = ? LIMIT 1', [$id]);
+            if ($query !== false) {
+                $row = $query->row_array();
+            }
         }
-        if (!$row && !empty($usn) && $this->db->table_exists('tb_users')) {
-            $row = $this->db->get_where('tb_users', ['username' => $usn])->row_array();
-        }
-        if (!$row && !empty($id) && $this->db->table_exists('tb_karyawan')) {
-            $row = $this->db->get_where('tb_karyawan', ['id' => $id])->row_array();
-        }
-        if (!$row && !empty($usn) && $this->db->table_exists('tb_karyawan')) {
-            $row = $this->db->get_where('tb_karyawan', ['username' => $usn])->row_array();
+        if (!$row && !empty($usn)) {
+            $query = $this->db->query('SELECT * FROM `tb_karyawan` WHERE `username` = ? LIMIT 1', [$usn]);
+            if ($query !== false) {
+                $row = $query->row_array();
+            }
         }
 
         if ($row) {
@@ -3218,8 +3244,11 @@ class C_SalesOrder extends CI_Controller
             return;
         }
 
-        $this->_ensureFakturStatusEnum();
-        $this->_ensureFakturPaymentInfoColumns();
+        // Tentukan tab aktif agar hanya memuat 1 jenis data per request (optimasi kecepatan)
+        $active_tab = $this->input->get('tab', true) ?: 'belum_dipecah';
+        if (!in_array($active_tab, ['belum_dipecah', 'sudah_dipecah', 'hasil_pecah'], true)) {
+            $active_tab = 'belum_dipecah';
+        }
 
         $filter = [
             'date1'         => $this->input->post('date1') ?: $this->input->get('date1', true),
@@ -3227,89 +3256,90 @@ class C_SalesOrder extends CI_Controller
             'status_pecah'  => $this->input->post('status_pecah') ?: $this->input->get('status_pecah', true) ?: 'all',
             'status_faktur' => $this->input->post('status_faktur') ?: $this->input->get('status_faktur', true) ?: 'all',
             'search'        => $this->input->post('search') ?: $this->input->get('search', true),
+            'bulan'         => $this->input->get('bulan', true),
         ];
+        if (!in_array($filter['bulan'], ['10', '11'], true)) {
+            $filter['bulan'] = '';
+        }
 
         if ($this->_isRestrictedSalesUser()) {
             $filter['create_by'] = $this->_getUsername();
         }
 
-        $fakturs = $this->M_SalesOrder->get_faktur_z_list($filter);
-        $fakturs_h = $this->M_SalesOrder->get_all_faktur_pecah_h($filter);
+        // Hitung statistik ringkasan secara ringan tanpa menarik seluruh baris detail
+        $stat = $this->M_SalesOrder->get_faktur_z_stats($filter);
 
-        // Ringkasan statistik untuk widget
-        $stat = [
-            'total'          => count($fakturs),
-            'belum_dipecah'  => 0,
-            'sudah_dipecah'  => 0,
-            'turunan'        => count($fakturs_h),
-            'total_nilai'    => 0,
-        ];
-
-        // Pisahkan Faktur Z belum dipecah vs sudah dipecah
+        $fakturs = [];
+        $fakturs_h = [];
         $fakturs_belum_dipecah = [];
         $fakturs_sudah_dipecah = [];
-
-        // Kelompokkan Faktur Z berdasarkan Nama Kios
         $kios_grouped = [];
-        foreach ($fakturs as $f) {
-            $stat['total_nilai'] += (float)($f['grand_total'] ?? 0);
-            if ($f['tipe_faktur'] === 'belum_dipecah') {
-                $stat['belum_dipecah']++;
-                $fakturs_belum_dipecah[] = $f;
-            } else {
-                $stat['sudah_dipecah']++;
-                $fakturs_sudah_dipecah[] = $f;
-            }
-
-            // Penentuan nama kios
-            $kios_name = !empty($f['nama_kios']) ? trim($f['nama_kios']) : (!empty($f['display_customer_name']) ? trim($f['display_customer_name']) : (!empty($f['customer_name']) ? trim($f['customer_name']) : 'Tanpa Kios'));
-            if (!isset($kios_grouped[$kios_name])) {
-                $kios_grouped[$kios_name] = [
-                    'nama_kios'          => $kios_name,
-                    'kd_customer'        => $f['kd_customer'] ?? '-',
-                    'nama_customer'      => $f['display_customer_name'] ?? $f['customer_name'] ?? '-',
-                    'kd_rute'            => $f['customer_kd_rute'] ?? $f['so_kd_rute'] ?? '',
-                    'total_faktur'       => 0,
-                    'total_nilai'        => 0,
-                    'total_qty'          => 0,
-                    'total_barang'       => 0,
-                    'belum_dipecah'      => 0,
-                    'sudah_dipecah'      => 0,
-                    'total_nilai_belum'  => 0,
-                    'total_qty_belum'    => 0,
-                    'total_barang_belum' => 0,
-                    'fakturs'            => []
-                ];
-            }
-
-            $kios_grouped[$kios_name]['total_faktur']++;
-            $kios_grouped[$kios_name]['total_nilai'] += (float)($f['grand_total'] ?? 0);
-            $kios_grouped[$kios_name]['total_qty']   += (float)($f['total_qty'] ?? 0);
-            $kios_grouped[$kios_name]['total_barang']+= (int)($f['total_barang'] ?? 0);
-            if ($f['tipe_faktur'] === 'belum_dipecah') {
-                $kios_grouped[$kios_name]['belum_dipecah']++;
-                $kios_grouped[$kios_name]['total_nilai_belum']  += (float)($f['grand_total'] ?? 0);
-                $kios_grouped[$kios_name]['total_qty_belum']    += (float)($f['total_qty'] ?? 0);
-                $kios_grouped[$kios_name]['total_barang_belum'] += (int)($f['total_barang'] ?? 0);
-            } else {
-                $kios_grouped[$kios_name]['sudah_dipecah']++;
-            }
-            $kios_grouped[$kios_name]['fakturs'][] = $f;
-        }
-
-        // Filter kios yang masih memiliki Faktur Z belum dipecah
         $kios_grouped_belum = [];
-        foreach ($kios_grouped as $kn => $kg) {
-            if ($kg['belum_dipecah'] > 0) {
-                $kios_grouped_belum[$kn] = $kg;
-            }
-        }
 
-        // Urutkan grup kios berdasarkan nama kios secara alfabetis
-        ksort($kios_grouped, SORT_NATURAL | SORT_FLAG_CASE);
-        ksort($kios_grouped_belum, SORT_NATURAL | SORT_FLAG_CASE);
+        if ($active_tab === 'hasil_pecah') {
+            $fakturs_h = $this->M_SalesOrder->get_all_faktur_pecah_h($filter);
+            $stat['turunan'] = count($fakturs_h);
+        } else {
+            $query_filter = $filter;
+            $query_filter['status_pecah'] = $active_tab;
+            $fakturs = $this->M_SalesOrder->get_faktur_z_list($query_filter);
+
+            foreach ($fakturs as $f) {
+                if ($f['tipe_faktur'] === 'belum_dipecah') {
+                    $fakturs_belum_dipecah[] = $f;
+                } else {
+                    $fakturs_sudah_dipecah[] = $f;
+                }
+
+                // Penentuan nama kios
+                $kios_name = !empty($f['nama_kios']) ? trim($f['nama_kios']) : (!empty($f['display_customer_name']) ? trim($f['display_customer_name']) : (!empty($f['customer_name']) ? trim($f['customer_name']) : 'Tanpa Kios'));
+                if (!isset($kios_grouped[$kios_name])) {
+                    $kios_grouped[$kios_name] = [
+                        'nama_kios'          => $kios_name,
+                        'kd_customer'        => $f['kd_customer'] ?? '-',
+                        'nama_customer'      => $f['display_customer_name'] ?? $f['customer_name'] ?? '-',
+                        'kd_rute'            => $f['customer_kd_rute'] ?? $f['so_kd_rute'] ?? '',
+                        'total_faktur'       => 0,
+                        'total_nilai'        => 0,
+                        'total_qty'          => 0,
+                        'total_barang'       => 0,
+                        'belum_dipecah'      => 0,
+                        'sudah_dipecah'      => 0,
+                        'total_nilai_belum'  => 0,
+                        'total_qty_belum'    => 0,
+                        'total_barang_belum' => 0,
+                        'fakturs'            => []
+                    ];
+                }
+
+                $kios_grouped[$kios_name]['total_faktur']++;
+                $kios_grouped[$kios_name]['total_nilai'] += (float)($f['grand_total'] ?? 0);
+                $kios_grouped[$kios_name]['total_qty']   += (float)($f['total_qty'] ?? 0);
+                $kios_grouped[$kios_name]['total_barang']+= (int)($f['total_barang'] ?? 0);
+                if ($f['tipe_faktur'] === 'belum_dipecah') {
+                    $kios_grouped[$kios_name]['belum_dipecah']++;
+                    $kios_grouped[$kios_name]['total_nilai_belum']  += (float)($f['grand_total'] ?? 0);
+                    $kios_grouped[$kios_name]['total_qty_belum']    += (float)($f['total_qty'] ?? 0);
+                    $kios_grouped[$kios_name]['total_barang_belum'] += (int)($f['total_barang'] ?? 0);
+                } else {
+                    $kios_grouped[$kios_name]['sudah_dipecah']++;
+                }
+                $kios_grouped[$kios_name]['fakturs'][] = $f;
+            }
+
+            if ($active_tab === 'belum_dipecah') {
+                foreach ($kios_grouped as $kn => $kg) {
+                    if ($kg['belum_dipecah'] > 0) {
+                        $kios_grouped_belum[$kn] = $kg;
+                    }
+                }
+                ksort($kios_grouped_belum, SORT_NATURAL | SORT_FLAG_CASE);
+            }
+            ksort($kios_grouped, SORT_NATURAL | SORT_FLAG_CASE);
+        }
 
         $data['page_title']            = 'KARISMA - Modul Pecah Faktur Z';
+        $data['active_tab']            = $active_tab;
         $data['fakturs']               = $fakturs;
         $data['fakturs_belum_dipecah'] = $fakturs_belum_dipecah;
         $data['fakturs_sudah_dipecah'] = $fakturs_sudah_dipecah;
@@ -3330,7 +3360,7 @@ class C_SalesOrder extends CI_Controller
      */
     private function _loadPhpSpreadsheetForFakturZ()
     {
-        if (class_exists('\\PhpOffice\\PhpSpreadsheet\\Spreadsheet')) {
+        if (class_exists('\PhpOffice\PhpSpreadsheet\Spreadsheet')) {
             return;
         }
         if (file_exists(FCPATH . 'vendor/autoload.php')) {
@@ -3338,8 +3368,67 @@ class C_SalesOrder extends CI_Controller
         } elseif (file_exists(APPPATH . 'libraries/PhpSpreadsheet.php')) {
             require_once APPPATH . 'libraries/PhpSpreadsheet.php';
         }
-        if (!class_exists('\\PhpOffice\\PhpSpreadsheet\\Spreadsheet')) {
+        if (!class_exists('\PhpOffice\PhpSpreadsheet\Spreadsheet')) {
             throw new \RuntimeException('Library PhpSpreadsheet tidak tersedia.');
+        }
+    }
+
+    /**
+     * Mengatur tampilan template Excel pelunasan Faktur Z.
+     *
+     * @param \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet
+     * @param int $nextRow Baris kosong setelah data terakhir.
+     * @param int $maxMetodeSlots Jumlah slot metode pembayaran.
+     */
+    private function _applyPelunasanTemplateStyling($sheet, $nextRow, $maxMetodeSlots)
+    {
+        $lastColumnIndex = 1 + ($maxMetodeSlots * 3) + 5;
+        $lastColumn = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($lastColumnIndex);
+        $lastDataRow = max(1, (int)$nextRow - 1);
+
+        $sheet->freezePane('A2');
+        $sheet->setAutoFilter('A1:' . $lastColumn . $lastDataRow);
+        $sheet->getRowDimension(1)->setRowHeight(32);
+        $sheet->getStyle('A1:' . $lastColumn . '1')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => [
+                'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                'startColor' => ['rgb' => '157347'],
+            ],
+            'alignment' => [
+                'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+                'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
+                'wrapText' => true,
+            ],
+            'borders' => [
+                'allBorders' => [
+                    'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                    'color' => ['rgb' => 'B7C9BE'],
+                ],
+            ],
+        ]);
+
+        for ($columnIndex = 1; $columnIndex <= $lastColumnIndex; $columnIndex++) {
+            $column = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnIndex);
+            $sheet->getColumnDimension($column)->setAutoSize(true);
+        }
+        $sheet->calculateColumnWidths();
+
+        // Atur lebar tanggal, metode, dan nominal untuk setiap termin pembayaran.
+        for ($slot = 1; $slot <= $maxMetodeSlots; $slot++) {
+            $dateColumnIndex = 2 + (($slot - 1) * 3);
+            $methodColumnIndex = $dateColumnIndex + 1;
+            $amountColumnIndex = $dateColumnIndex + 2;
+            $dateColumn = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($dateColumnIndex);
+            $methodColumn = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($methodColumnIndex);
+            $amountColumn = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($amountColumnIndex);
+            $sheet->getColumnDimension($dateColumn)->setAutoSize(false)->setWidth(14);
+            $sheet->getColumnDimension($methodColumn)->setAutoSize(false)->setWidth(24);
+            $sheet->getColumnDimension($amountColumn)->setAutoSize(false)->setWidth(18);
+            if ($lastDataRow >= 2) {
+                $sheet->getStyle($dateColumn . '2:' . $dateColumn . $lastDataRow)
+                    ->getNumberFormat()->setFormatCode('yyyy-mm-dd');
+            }
         }
     }
 
@@ -3646,6 +3735,14 @@ class C_SalesOrder extends CI_Controller
         $post = $this->input->post(null, true);
         $splits = $post['splits'] ?? [];
 
+        // Ambil skema potongan yang dipilih (0, 20, atau 40)
+        $raw_pot = $this->input->post('pakai_potongan_20');
+        if ($raw_pot === null || $raw_pot === '') {
+            $raw_pot = $this->input->get('pakai_potongan_20');
+        }
+        $skema_potongan = ((string)$raw_pot === '40') ? 40 : (((string)$raw_pot === '0') ? 0 : 20);
+        $disc_factor = ($skema_potongan === 40) ? 0.6 : (($skema_potongan === 0) ? 1.0 : 0.8);
+
         if (empty($splits)) {
             $this->session->set_flashdata('error', 'Harap tambahkan minimal 1 customer penerima.');
             redirect('sales_order/split_faktur/' . $id_faktur);
@@ -3747,10 +3844,10 @@ class C_SalesOrder extends CI_Controller
                     }
                     $allocated_qtys[$itemId] += $qty;
 
-                    // Hitung estimasi nominal transaksi pecahan (diskon 20% dari harga induk)
+                    // Hitung estimasi nominal transaksi pecahan sesuai skema potongan yang dipilih
                     if (isset($parent_details_by_id[$itemId])) {
                         $pd_item = $parent_details_by_id[$itemId];
-                        $hrg_pecah = round((float)$pd_item['hrg_satuan'] * 0.8, 2);
+                        $hrg_pecah = round((float)$pd_item['hrg_satuan'] * $disc_factor, 2);
                         $disc_rate = (float)($pd_item['disc'] ?? 0);
                         $slot_nominal += round($qty * $hrg_pecah * (1 - ($disc_rate / 100)), 2);
                     }
@@ -3782,7 +3879,7 @@ class C_SalesOrder extends CI_Controller
         }
 
         $username = $this->_getUsername();
-        $result = $this->M_SalesOrder->proses_split_faktur($faktur, $details, $splits, $username);
+        $result = $this->M_SalesOrder->proses_split_faktur($faktur, $details, $splits, $username, $skema_potongan);
 
         if ($result === true) {
             $this->M_FakturLog->log(
@@ -3803,6 +3900,10 @@ class C_SalesOrder extends CI_Controller
 
     public function split_faktur_batch()
     {
+        // Halaman batch dapat merender banyak item untuk setiap slot faktur.
+        // Beri ruang memori lebih besar agar respons tidak gagal pada batas PHP bawaan 128 MB.
+        @ini_set('memory_limit', '512M');
+
         if (!$this->session->userdata('logged_in')) {
             redirect('Auth');
             return;
@@ -3909,10 +4010,18 @@ class C_SalesOrder extends CI_Controller
             return;
         }
 
+        // Ambil skema potongan yang dipilih (0, 20, atau 40)
+        $raw_pot = $this->input->post('pakai_potongan_20');
+        if ($raw_pot === null || $raw_pot === '') {
+            $raw_pot = $this->input->get('pakai_potongan_20');
+        }
+        $skema_potongan = ((string)$raw_pot === '40') ? 40 : (((string)$raw_pot === '0') ? 0 : 20);
+        $disc_factor = ($skema_potongan === 40) ? 0.6 : (($skema_potongan === 0) ? 1.0 : 0.8);
+
         // Hitung estimasi total nilai netto pool untuk menentukan rekomendasi jumlah pecahan (plafon 25jt)
         $total_pool_netto = 0.0;
         foreach ($pool_items as $pit) {
-            $p_hrg = round((float)$pit['hrg_satuan'] * 0.8, 2);
+            $p_hrg = round((float)$pit['hrg_satuan'] * $disc_factor, 2);
             $p_disc = (float)($pit['disc'] ?? 0);
             if ($p_disc < 100) {
                 $p_disc_rate = ($p_disc > 1) ? ($p_disc / 100) : $p_disc;
@@ -3957,10 +4066,6 @@ class C_SalesOrder extends CI_Controller
         $is_auto_prefilled = false;
         $max_plafon = (float)($this->input->post('max_nominal') ?: $this->input->get('max_nominal') ?: 25000000);
         if ($max_plafon <= 0) $max_plafon = 25000000;
-
-        $raw_pot = $this->input->post('pakai_potongan_20') ?: $this->input->get('pakai_potongan_20');
-        $skema_potongan = ((string)$raw_pot === '40') ? 40 : (((string)$raw_pot === '0') ? 0 : 20);
-        $disc_factor = ($skema_potongan === 40) ? 0.6 : (($skema_potongan === 0) ? 1.0 : 0.8);
 
         if ($should_auto_prefill) {
             $contact_idx = 0;
@@ -4256,6 +4361,10 @@ class C_SalesOrder extends CI_Controller
 
     public function simpan_split_faktur_batch()
     {
+        // Pemrosesan batch membuat beberapa faktur dan jurnal dalam satu permintaan.
+        // Samakan batas memori dengan halaman batch agar proses tidak berhenti di tengah.
+        @ini_set('memory_limit', '512M');
+
         if (!$this->session->userdata('logged_in')) {
             redirect('Auth');
             return;
@@ -4413,7 +4522,7 @@ class C_SalesOrder extends CI_Controller
 
         if (!empty($validation_errors)) {
             $this->session->set_flashdata('error', 'Validasi gagal:<br>&bull; ' . implode('<br>&bull; ', $validation_errors));
-            redirect('sales_order/split_faktur_batch?id_faktur=' . implode(',', array_keys($parent_fakturs)) . '&jumlah_pecah=' . count($splits));
+            redirect('sales_order/split_faktur_batch?id_faktur=' . implode(',', array_keys($parent_fakturs)) . '&jumlah_pecah=' . count($splits) . '&pakai_potongan_20=' . $skema_potongan);
             return;
         }
 
@@ -4422,7 +4531,7 @@ class C_SalesOrder extends CI_Controller
             $result = $this->M_SalesOrder->proses_split_faktur_batch($parent_fakturs, $parent_details, $splits, $username, $skema_potongan);
         } catch (\Throwable $e) {
             $this->session->set_flashdata('error', 'Terjadi kesalahan saat memproses pemecahan faktur: ' . htmlspecialchars($e->getMessage()));
-            redirect('sales_order/split_faktur_batch?id_faktur=' . implode(',', array_keys($parent_fakturs)) . '&jumlah_pecah=' . count($splits));
+            redirect('sales_order/split_faktur_batch?id_faktur=' . implode(',', array_keys($parent_fakturs)) . '&jumlah_pecah=' . count($splits) . '&pakai_potongan_20=' . $skema_potongan);
             return;
         }
 
@@ -4431,7 +4540,7 @@ class C_SalesOrder extends CI_Controller
             redirect('sales_order/pecah_faktur');
         } else {
             $this->session->set_flashdata('error', 'Gagal memproses pemecahan massal. Pastikan minimal 1 pecahan memiliki alokasi barang dan customer.');
-            redirect('sales_order/split_faktur_batch?id_faktur=' . implode(',', array_keys($parent_fakturs)) . '&jumlah_pecah=' . count($splits));
+            redirect('sales_order/split_faktur_batch?id_faktur=' . implode(',', array_keys($parent_fakturs)) . '&jumlah_pecah=' . count($splits) . '&pakai_potongan_20=' . $skema_potongan);
         }
     }
 
@@ -4644,6 +4753,7 @@ class C_SalesOrder extends CI_Controller
         $username  = $this->_getUsername();
 
         $this->load->model('M_Journal');
+        $this->_deleteJurnalPelunasanFakturHPecah($faktur_pecah);
         $this->M_Journal->delete_jurnal_penjualan_faktur_h($id_pecah);
 
         $this->db->delete('tbso_faktur_z_pecah_detail', ['id_pecah' => $id_pecah]);
@@ -4676,6 +4786,65 @@ class C_SalesOrder extends CI_Controller
         }
 
         redirect('sales_order/pecah_faktur#content-faktur-h');
+    }
+
+    /** Menghapus Faktur Z induk yang belum pernah dipecah. */
+    public function hapus_faktur_z($id_faktur = null)
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $kd_customer = trim((string)$this->input->post('kd_customer', true));
+        if ($this->input->method(true) !== 'POST' || !ctype_digit((string)$id_faktur) || (int)$id_faktur <= 0) {
+            $this->session->set_flashdata('error', 'Permintaan penghapusan Faktur Z tidak valid.');
+            redirect('sales_order/pecah_faktur');
+            return;
+        }
+
+        $faktur = $this->M_SalesOrder->get_faktur((int)$id_faktur);
+        if (!$faktur) {
+            $this->session->set_flashdata('error', 'Faktur Z tidak ditemukan.');
+            redirect('sales_order/pecah_faktur');
+            return;
+        }
+
+        $so = $this->M_SalesOrder->get_so($faktur['id_so']);
+        $is_faktur_z = !empty($so['is_faktur_z']) || stripos((string)$faktur['no_faktur'], 'Z') === 0;
+        $has_children = $this->db->where('parent_id_faktur', (int)$id_faktur)
+            ->count_all_results('tbso_faktur_z_pecah') > 0;
+        if (!$is_faktur_z || !empty($faktur['parent_id_faktur']) || !empty($faktur['is_split_parent']) || $has_children) {
+            $this->session->set_flashdata('error', 'Hanya Faktur Z induk yang belum dipecah yang dapat dihapus.');
+            redirect('sales_order/pecah_faktur_kios/' . rawurlencode($kd_customer ?: ($faktur['kd_customer'] ?? '')));
+            return;
+        }
+
+        if (!$this->_canAccessSo($so)) {
+            $this->_denySoAccess();
+            return;
+        }
+
+        $this->db->trans_start();
+        $this->db->delete('tbso_faktur_detail', ['id_faktur' => (int)$id_faktur]);
+        $this->db->delete('tbso_faktur_penjualan', ['id_faktur' => (int)$id_faktur]);
+        if (strtoupper((string)($faktur['so_source'] ?? '')) === 'EXTERNAL_Z'
+            && strtoupper((string)($so['so_source'] ?? '')) === 'EXTERNAL_Z') {
+            $this->db->delete('tbso_sales_order_detail', ['id_so' => (int)$faktur['id_so']]);
+            $this->db->delete('tbso_sales_order', ['id_so' => (int)$faktur['id_so']]);
+        }
+        $this->db->trans_complete();
+
+        if ($this->db->trans_status() === false) {
+            $this->session->set_flashdata('error', 'Faktur Z gagal dihapus. Periksa relasi data terkait terlebih dahulu.');
+        } else {
+            $this->session->set_flashdata('success', 'Faktur Z <strong>' . htmlspecialchars($faktur['no_faktur']) . '</strong> berhasil dihapus.');
+        }
+
+        $redirect_customer = $kd_customer ?: ($faktur['kd_customer'] ?? '');
+        redirect($redirect_customer !== ''
+            ? 'sales_order/pecah_faktur_kios/' . rawurlencode($redirect_customer)
+            : 'sales_order/pecah_faktur');
     }
 
     /**
@@ -4738,6 +4907,7 @@ class C_SalesOrder extends CI_Controller
         $this->db->trans_start();
 
         foreach ($fakturs as $f) {
+            $this->_deleteJurnalPelunasanFakturHPecah($f);
             $this->M_Journal->delete_jurnal_penjualan_faktur_h($f['id_pecah']);
         }
 
@@ -4991,6 +5161,7 @@ class C_SalesOrder extends CI_Controller
         $this->load->model('M_Journal');
         $children = $this->db->get_where('tbso_faktur_z_pecah', ['parent_id_faktur' => $id_faktur])->result_array();
         foreach ($children as $c) {
+            $this->_deleteJurnalPelunasanFakturHPecah($c);
             $this->M_Journal->delete_jurnal_penjualan_faktur_h($c['id_pecah']);
             $this->db->delete('tbso_faktur_z_pecah_detail', ['id_pecah' => $c['id_pecah']]);
             $this->db->delete('tbso_faktur_z_pecah', ['id_pecah' => $c['id_pecah']]);
@@ -5021,7 +5192,7 @@ class C_SalesOrder extends CI_Controller
         }
 
         // Pastikan PhpSpreadsheet tersedia
-        if (!class_exists('\\PhpOffice\\PhpSpreadsheet\\Spreadsheet')) {
+        if (!class_exists('\PhpOffice\PhpSpreadsheet\Spreadsheet')) {
             if (file_exists(FCPATH . 'vendor/autoload.php')) {
                 require_once FCPATH . 'vendor/autoload.php';
             } elseif (file_exists(APPPATH . 'libraries/PhpSpreadsheet.php')) {
@@ -5069,6 +5240,7 @@ class C_SalesOrder extends CI_Controller
             d.pajak,
             d.disc,
             d.total_harga,
+            COALESCE(p.skema_potongan, 20) AS skema_potongan,
             p.tanggal_faktur,
             p.salesman,
             p.kd_customer,
@@ -5249,6 +5421,9 @@ class C_SalesOrder extends CI_Controller
         $no = 1;
 
         foreach ($fakturGrouped as $noFakturH => $items) {
+            $skemaPotongan = isset($items[0]['skema_potongan']) ? (int)$items[0]['skema_potongan'] : 20;
+            $faktorNetto = ($skemaPotongan === 40) ? 0.6 : (($skemaPotongan === 0) ? 1.0 : 0.8);
+
             // Hitung total include PPN untuk faktur pecahan ini
             // Catatan: Barang diskon 100% adalah barang bonus sehingga bernilai 0 (tidak menambah/mengurangi total faktur)
             $fakturTotalNetto = 0;
@@ -5269,7 +5444,7 @@ class C_SalesOrder extends CI_Controller
             // Jika dalam satu faktur pecahan hanya berisi barang bonus/diskon 100% (netto = 0),
             // ambil nilai total dari Faktur Z induknya agar kolom Per Faktur tetap mengikuti nilai fakturnya
             if ($fakturTotalNetto <= 0.001 && !empty($items[0]['parent_id_faktur'])) {
-                $pNet = $this->db->select('COALESCE(SUM(qty * hrg_satuan * (1 - (disc/100)) * 0.8), 0) AS tot')
+                $pNet = $this->db->select('COALESCE(SUM(qty * hrg_satuan * (1 - (disc/100)) * ' . $faktorNetto . '), 0) AS tot', false)
                     ->from('tbso_faktur_detail')
                     ->where('id_faktur', (int)$items[0]['parent_id_faktur'])
                     ->get()->row_array();
@@ -5293,7 +5468,7 @@ class C_SalesOrder extends CI_Controller
                 $jenis     = !empty($item['kelompok_barang']) ? $item['kelompok_barang'] : (!empty($item['kategori_barang']) ? $item['kategori_barang'] : 'Umum');
 
                 $qty       = (float)$item['qty'];
-                $hrgNormal = ((float)$item['hrg_satuan_asli'] > 0) ? (float)$item['hrg_satuan_asli'] : round((float)$item['hrg_satuan'] / 0.8, 2);
+                $hrgNormal = ((float)$item['hrg_satuan_asli'] > 0) ? (float)$item['hrg_satuan_asli'] : round((float)$item['hrg_satuan'] / $faktorNetto, 2);
                 $disc      = (float)$item['disc'];
                 // Normalisasi diskon desimal sesuai template acuan format export.xlsx (1.00 untuk diskon 100%)
                 $discRate  = ($disc >= 100 || $disc == 1) ? 1.0 : (($disc > 1) ? round($disc / 100, 4) : (float)$disc);
@@ -5319,7 +5494,7 @@ class C_SalesOrder extends CI_Controller
 
                 // Rumus Formula Persis Template format export.xlsx yang aman dari nilai minus pada diskon 100% (bonus)
                 $sheet->setCellValue('Q' . $r, "=IF(W{$r}=0,R{$r},R{$r}/1.11)");
-                $sheet->setCellValue('R' . $r, "=+S{$r}*0.8");
+                $sheet->setCellValue('R' . $r, "=+S{$r}*{$faktorNetto}");
                 $sheet->setCellValue('S' . $r, $hrgNormal);
                 $sheet->setCellValue('T' . $r, $discRate);
                 $sheet->setCellValue('U' . $r, "=IF(T{$r}>=1,0,(P{$r}*Q{$r})-(P{$r}*Q{$r}*IF(T{$r}>1,T{$r}/100,T{$r})))");
@@ -5330,7 +5505,7 @@ class C_SalesOrder extends CI_Controller
                 // Kolom Z (Per Faktur): tetap mengikuti total nilai faktur, termasuk untuk barang bonus (diskon 100%)
                 $perFakturVal = $fakturTotalNetto;
                 $sheet->setCellValue('Z' . $r, $perFakturVal);
-                $sheet->setCellValue('AA' . $r, "=IF(Y{$r}>0,Y{$r}/0.8,Z{$r}/0.8)");
+                $sheet->setCellValue('AA' . $r, "=IF(Y{$r}>0,Y{$r}/{$faktorNetto},Z{$r}/{$faktorNetto})");
                 $sheet->setCellValue('AB' . $r, $item['ket_faktur'] ?? '');
 
                 // Alignment Data
@@ -5677,7 +5852,7 @@ class C_SalesOrder extends CI_Controller
         }
 
         // Pastikan PhpSpreadsheet tersedia
-        if (!class_exists('\\PhpOffice\\PhpSpreadsheet\\Spreadsheet')) {
+        if (!class_exists('\PhpOffice\PhpSpreadsheet\Spreadsheet')) {
             if (file_exists(FCPATH . 'vendor/autoload.php')) {
                 require_once FCPATH . 'vendor/autoload.php';
             } elseif (file_exists(APPPATH . 'libraries/PhpSpreadsheet.php')) {
@@ -5953,111 +6128,82 @@ class C_SalesOrder extends CI_Controller
         exit;
     }
 
-    /** Mengunduh format file untuk menambahkan customer acak secara massal. */
+    /** Mengunduh template Excel untuk impor master customer acak. */
     public function template_import_customer_acak()
     {
-        if (!$this->session->userdata('logged_in')) {
-            redirect('Auth');
-            return;
-        }
-
+        if (!$this->session->userdata('logged_in')) { redirect('Auth'); return; }
         $this->_loadPhpSpreadsheetForFakturZ();
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('Import Customer Acak');
-        $sheet->fromArray(['Kode', 'Nama Toko', 'Kode Induk', 'Kontak Person', 'Alamat', 'Kota', 'NIK', 'NPWP'], null, 'A1');
+        $sheet->setTitle('Customer Acak');
+        $sheet->fromArray(['Kode Customer Acak', 'Nama Toko', 'Kode Customer Induk', 'Kontak Person', 'Alamat', 'Kota', 'NIK', 'NPWP'], null, 'A1');
+        $sheet->fromArray(['CONTOH01AC', 'Nama Toko Contoh', 'CONTOH01', 'Nama Penerima', 'Alamat toko', 'Jakarta', '0123456789012345', '000000000000000'], null, 'A2');
         $sheet->getStyle('A1:H1')->getFont()->setBold(true);
-        foreach (range('A', 'H') as $column) {
-            $sheet->getColumnDimension($column)->setAutoSize(true);
-        }
+        foreach (range('A', 'H') as $col) { $sheet->getColumnDimension($col)->setAutoSize(true); }
         $sheet->freezePane('A2');
-
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment; filename="Template_Import_Customer_Acak.xlsx"');
-        header('Cache-Control: max-age=0');
         (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
         exit;
     }
 
-    /** Menambahkan data customer acak baru dari berkas Excel tanpa mengubah data yang sudah ada. */
+    /** Mengimpor customer acak baru dari workbook Excel. */
     public function import_customer_acak()
     {
-        if (!$this->session->userdata('logged_in')) {
-            redirect('Auth');
-            return;
-        }
-
-        if (empty($_FILES['file_import']['name'])) {
+        if (!$this->session->userdata('logged_in')) { redirect('Auth'); return; }
+        $this->M_SalesOrder->ensure_customer_acak_table();
+        if (empty($_FILES['file_excel']['name'])) {
             $this->session->set_flashdata('error', 'Pilih file Excel yang akan diimpor.');
-            redirect('sales_order/customer_acak');
-            return;
+            redirect('sales_order/customer_acak'); return;
         }
-
-        $extension = strtolower(pathinfo($_FILES['file_import']['name'], PATHINFO_EXTENSION));
-        if (!in_array($extension, ['xlsx', 'xls', 'csv'], true)) {
-            $this->session->set_flashdata('error', 'Format file harus XLSX, XLS, atau CSV.');
-            redirect('sales_order/customer_acak');
-            return;
-        }
-
         try {
-            $this->M_SalesOrder->ensure_customer_acak_table();
             $this->_loadPhpSpreadsheetForFakturZ();
-            $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($_FILES['file_import']['tmp_name']);
+            $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($_FILES['file_excel']['tmp_name']);
             $reader->setReadDataOnly(true);
-            $sheetRows = $reader->load($_FILES['file_import']['tmp_name'])->getActiveSheet()->toArray(null, true, true, false);
-            if (count($sheetRows) < 2) {
-                throw new \RuntimeException('File tidak berisi baris data.');
+            $sheet = $reader->load($_FILES['file_excel']['tmp_name'])->getActiveSheet();
+            $rows = $sheet->toArray(null, true, true, false);
+            if (count($rows) < 2) { throw new \RuntimeException('File tidak memiliki baris data.'); }
+            $headers = array_map(function ($value) { return strtolower(trim((string)$value)); }, $rows[0]);
+            $aliases = [
+                'kd_customer' => ['kode customer acak', 'kd_customer', 'kode'],
+                'nama_toko' => ['nama toko', 'nama_toko'],
+                'kd_customer_induk' => ['kode customer induk', 'kd_customer_induk'],
+                'kontak_person' => ['kontak person', 'kontak_person'],
+                'alamat' => ['alamat'], 'kota' => ['kota'], 'nik' => ['nik'], 'npwp' => ['npwp']
+            ];
+            $map = [];
+            foreach ($aliases as $field => $names) {
+                foreach ($headers as $index => $header) { if (in_array($header, $names, true)) { $map[$field] = $index; break; } }
             }
-
-            $now = date('Y-m-d H:i:s');
-            $added = 0;
-            $skipped = 0;
-            $invalid = 0;
+            foreach (['kd_customer', 'nama_toko', 'kontak_person'] as $required) {
+                if (!isset($map[$required])) { throw new \RuntimeException('Header wajib tidak lengkap. Gunakan template impor Customer Acak.'); }
+            }
+            $existingRows = $this->db->select('kd_customer')->get('tb_customer_acak')->result_array();
+            $existing = [];
+            foreach ($existingRows as $item) { $existing[strtoupper(trim($item['kd_customer']))] = true; }
+            $seen = []; $inserts = []; $errors = [];
+            foreach (array_slice($rows, 1, null, true) as $index => $row) {
+                $line = $index + 1;
+                $get = function ($field) use ($map, $row) { return isset($map[$field]) ? trim((string)($row[$map[$field]] ?? '')) : ''; };
+                $code = strtoupper($get('kd_customer'));
+                $store = $get('nama_toko'); $contact = $get('kontak_person');
+                if ($code === '' && $store === '' && $contact === '') { continue; }
+                if ($code === '' || $store === '' || $contact === '') { $errors[] = "Baris {$line}: kode, nama toko, dan kontak person wajib diisi."; continue; }
+                if (isset($existing[$code]) || isset($seen[$code])) { $errors[] = "Baris {$line}: kode {$code} sudah terdaftar atau berulang dalam file."; continue; }
+                $seen[$code] = true;
+                $inserts[] = ['kd_customer'=>$code, 'nama_toko'=>$store, 'kd_customer_induk'=>($get('kd_customer_induk') !== '' ? strtoupper($get('kd_customer_induk')) : null), 'kontak_person'=>$contact, 'alamat'=>$get('alamat'), 'kota'=>$get('kota'), 'nik'=>$get('nik'), 'npwp'=>($get('npwp') !== '' ? $get('npwp') : '000000000000000'), 'created_at'=>date('Y-m-d H:i:s')];
+            }
+            if (!$inserts && !$errors) { throw new \RuntimeException('Tidak ada baris data yang dapat diimpor.'); }
             $this->db->trans_begin();
-            foreach (array_slice($sheetRows, 1) as $row) {
-                $kdCustomer = strtoupper(trim((string)($row[0] ?? '')));
-                $namaToko = trim((string)($row[1] ?? ''));
-                $kdInduk = trim((string)($row[2] ?? ''));
-                $kontak = trim((string)($row[3] ?? ''));
-                if ($kdCustomer === '' && $namaToko === '' && $kontak === '') {
-                    continue;
-                }
-                if ($kdCustomer === '' || $namaToko === '' || $kontak === '') {
-                    $invalid++;
-                    continue;
-                }
-                if ($this->db->get_where('tb_customer_acak', ['kd_customer' => $kdCustomer])->row_array()) {
-                    $skipped++;
-                    continue;
-                }
-                $this->db->insert('tb_customer_acak', [
-                    'kd_customer' => $kdCustomer,
-                    'nama_toko' => $namaToko,
-                    'kd_customer_induk' => $kdInduk !== '' ? $kdInduk : null,
-                    'kontak_person' => $kontak,
-                    'alamat' => trim((string)($row[4] ?? '')),
-                    'kota' => trim((string)($row[5] ?? '')),
-                    'nik' => trim((string)($row[6] ?? '')),
-                    'npwp' => trim((string)($row[7] ?? '')),
-                    'created_at' => $now,
-                ]);
-                if ($this->db->affected_rows() !== 1) {
-                    throw new \RuntimeException('Gagal menyimpan baris dengan kode ' . $kdCustomer . '.');
-                }
-                $added++;
-            }
-
-            if ($this->db->trans_status() === false) {
-                throw new \RuntimeException('Terjadi kesalahan saat menyimpan data.');
-            }
+            foreach ($inserts as $data) { $this->db->insert('tb_customer_acak', $data); }
+            if ($this->db->trans_status() === false) { $this->db->trans_rollback(); throw new \RuntimeException('Penyimpanan gagal. Tidak ada data yang ditambahkan.'); }
             $this->db->trans_commit();
-            $this->session->set_flashdata('success', 'Import selesai: ' . $added . ' data ditambahkan, ' . $skipped . ' kode sudah ada dilewati, ' . $invalid . ' baris tidak lengkap dilewati.');
+            $message = count($inserts) . ' customer acak berhasil ditambahkan.';
+            if ($errors) { $message .= ' ' . count($errors) . ' baris dilewati: ' . implode(' ', array_slice($errors, 0, 8)); if (count($errors) > 8) { $message .= ' dan ' . (count($errors)-8) . ' kesalahan lainnya.'; } }
+            $this->session->set_flashdata($errors ? 'error' : 'success', $message);
         } catch (\Throwable $e) {
-            $this->db->trans_rollback();
-            $this->session->set_flashdata('error', 'Import gagal: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8'));
+            $this->session->set_flashdata('error', 'Impor gagal: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8'));
         }
-
         redirect('sales_order/customer_acak');
     }
 
@@ -8072,12 +8218,106 @@ class C_SalesOrder extends CI_Controller
         ]);
     }
 
+    // =========================================================================
+    // MODUL IMPORT FAKTUR H (KHUSUS KEBUTUHAN PRINT NOTA LX-310)
 
     /**
-     * Mengunduh file template Excel (.xlsx) untuk Import Pelunasan Faktur Pecahan Kode H dari Sistem.
-     * Kolom jumlah_pembayaran dikosongkan agar pengguna dapat memilih faktur yang lunas.
+     * Halaman khusus (dedicated page) Faktur H Import untuk kebutuhan cetak nota fisik LX-310.
+     * Tabel menggunakan DataTables server-side agar tetap cepat meski memuat ribuan data.
      */
-    public function template_import_pelunasan_faktur_z_pecah()
+    public function faktur_h_import()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $filter = [
+            'date1'        => $this->input->post('date1') ?: $this->input->get('date1', true),
+            'date2'        => $this->input->post('date2') ?: $this->input->get('date2', true),
+            'search'       => $this->input->post('search') ?: $this->input->get('search', true),
+            'status_bayar' => $this->input->post('status_bayar') ?: $this->input->get('status_bayar', true),
+        ];
+
+        if ($this->_isRestrictedSalesUser()) {
+            $filter['create_by'] = $this->_getUsername();
+        }
+
+        $data['page_title'] = 'KARISMA - Faktur H Import (Cetak Nota & Pelunasan)';
+        $data['stat']       = $this->M_SalesOrder->get_faktur_h_import_summary($filter);
+        $data['filter']     = $filter;
+
+        $this->load->view('partial/main/header.php', $data);
+        $this->load->view('content/sales/faktur_h_import_list.php', $data);
+        $this->load->view('partial/main/footer.php');
+    }
+
+    /**
+     * Endpoint JSON DataTables server-side untuk halaman daftar Faktur H Import.
+     */
+    public function faktur_h_import_datatable()
+    {
+        while (ob_get_level()) ob_end_clean();
+        if (!$this->session->userdata('logged_in')) {
+            $this->output->set_status_header(401)->set_content_type('application/json')->set_output(json_encode([
+                'draw' => 0, 'recordsTotal' => 0, 'recordsFiltered' => 0, 'data' => []
+            ]));
+            return;
+        }
+
+        $draw   = (int)$this->input->post('draw');
+        $start  = max(0, (int)$this->input->post('start'));
+        $length = (int)$this->input->post('length');
+        if ($length <= 0 || $length > 500) {
+            $length = 25;
+        }
+
+        $filter = [
+            'date1'        => $this->input->post('date1', true),
+            'date2'        => $this->input->post('date2', true),
+            'search'       => $this->input->post('filter_search', true),
+            'status_bayar' => $this->input->post('status_bayar', true),
+        ];
+        if ($this->_isRestrictedSalesUser()) {
+            $filter['create_by'] = $this->_getUsername();
+        }
+
+        $searchPost = $this->input->post('search');
+        $dtSearch = is_array($searchPost) ? trim((string)($searchPost['value'] ?? '')) : '';
+
+        $orderColMap = [
+            2  => 'no_faktur',
+            3  => 'parent_no_faktur',
+            4  => 'tanggal_faktur',
+            5  => 'customer_name',
+            6  => 'total_item',
+            7  => 'grand_total',
+            8  => 'status_bayar',
+            9  => 'nomor_jurnal_q',
+            10 => 'create_by',
+        ];
+        $orderPost = $this->input->post('order');
+        $orderColIdx = is_array($orderPost) && isset($orderPost[0]['column']) ? (int)$orderPost[0]['column'] : 4;
+        $orderDir    = is_array($orderPost) && isset($orderPost[0]['dir']) ? strtoupper((string)$orderPost[0]['dir']) : 'DESC';
+        $orderCol    = $orderColMap[$orderColIdx] ?? 'tanggal_faktur';
+
+        $res = $this->M_SalesOrder->get_faktur_h_import_datatable($filter, $dtSearch, $orderCol, $orderDir, $start, $length);
+
+        $this->output->set_content_type('application/json')->set_output(json_encode([
+            'draw'            => $draw,
+            'recordsTotal'    => $res['recordsTotal'],
+            'recordsFiltered' => $res['recordsFiltered'],
+            'data'            => $res['rows'],
+        ]));
+    }
+
+    // Berada pada tabel terpisah, tidak menyentuh master customer acak, stok, ataupun jurnal.
+    // =========================================================================
+
+    /**
+     * Mengunduh template Excel (.xlsx) untuk import Faktur H khusus kebutuhan cetak nota.
+     */
+    public function template_import_faktur_h()
     {
         if (!$this->session->userdata('logged_in')) {
             redirect('Auth');
@@ -8086,114 +8326,81 @@ class C_SalesOrder extends CI_Controller
 
         $this->_loadPhpSpreadsheetForFakturZ();
 
-        $mode          = strtolower(trim((string)($this->input->get('mode', true) ?: 'unpaid')));
-        $defaultMetode = trim((string)($this->input->get('metode', true) ?: 'Q Mandiri'));
-        $defaultSkema  = (int)($this->input->get('skema', true) !== null && $this->input->get('skema', true) !== '' ? $this->input->get('skema', true) : 20);
-        $defaultSkema  = ($defaultSkema === 40) ? 40 : (($defaultSkema === 0) ? 0 : 20);
-
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('Pelunasan Faktur H');
+        $sheet->setTitle('Data Faktur H');
 
         $headers = [
-            'no_faktur',
-            'metode_pembayaran',
-            'tanggal_pembayaran',
-            'jumlah_pembayaran',
-            'skema_potongan',
-            'parent_no_faktur',
-            'customer_name',
-            'kontak_person',
-            'total_tagihan',
+            'no_faktur', 'tanggal_faktur', 'customer_name', 'kontak_person',
+            'alamat', 'kota', 'salesman', 'kd_rute', 'kd_customer',
+            'parent_no_faktur', 'no_so', 'tempo', 'tanggal_jatuh_tempo', 'catatan',
+            'kd_barang', 'nama_barang', 'qty', 'satuan', 'qty_box', 'qty_pcs',
+            'isi_per_box', 'hrg_satuan', 'disc', 'pajak', 'no_lot', 'expired_date', 'berat_gram',
+            'metode_pembayaran', 'skema_potongan', 'status_bayar', 'tanggal_bayar'
         ];
         $sheet->fromArray($headers, null, 'A1');
 
-        $this->db->select('
-            p.id_pecah,
-            p.no_faktur,
-            p.parent_no_faktur,
-            COALESCE(fp.tanggal_faktur, p.tanggal_faktur) AS tanggal_faktur,
-            p.customer_name,
-            COALESCE(MAX(ca.kontak_person), "") AS kontak_person,
-            p.skema_potongan,
-            p.status_bayar,
-            p.total_bayar,
-            p.metode_pembayaran,
-            COALESCE(SUM(pd.total_harga), 0) AS grand_total,
-            COALESCE(MAX(fz_tot.total_faktur_z), 0) AS total_faktur_z,
-            COALESCE(MAX(ph_tot.total_semua_h), 0) AS total_semua_h
-        ');
-        $this->db->from('tbso_faktur_z_pecah p');
-        $this->db->join('tbso_faktur_penjualan fp', 'fp.id_faktur = p.parent_id_faktur', 'left');
-        $this->db->join('tb_customer_acak ca', 'ca.kd_customer = p.kd_customer', 'left');
-        $this->db->join('tbso_faktur_z_pecah_detail pd', 'pd.id_pecah = p.id_pecah', 'left');
-        $this->db->join('(SELECT id_faktur, COALESCE(SUM(total_harga), 0) AS total_faktur_z FROM tbso_faktur_detail GROUP BY id_faktur) fz_tot', 'fz_tot.id_faktur = p.parent_id_faktur', 'left');
-        $this->db->join('(SELECT p2.parent_id_faktur, COALESCE(SUM(pd2.total_harga), 0) AS total_semua_h FROM tbso_faktur_z_pecah p2 JOIN tbso_faktur_z_pecah_detail pd2 ON pd2.id_pecah = p2.id_pecah WHERE p2.status != "cancelled" GROUP BY p2.parent_id_faktur) ph_tot', 'ph_tot.parent_id_faktur = p.parent_id_faktur', 'left');
+        // Contoh Data Realistis (2 Faktur, salah satunya multi-item barang)
+        $sampleData = [
+            [
+                'H2601001', '2026-01-15', 'TOKO MAKMUR JAYA', 'BAPAK BUDI',
+                'Jl. Raya Sukorejo No. 45', 'PASURUAN', 'AGUS', 'SBY', 'CUST001',
+                'ZINV2601001', 'SO2601001', 30, '2026-02-14', 'Pengiriman via truk Karisma',
+                'BRG001', 'ROUNDUP 486 SL 1 LITER', 10, 'BTL', 1, 0,
+                10, 85000, 0, 11, 'LOT-2601', '2027-12-31', 1000,
+                'Q Mandiri', 20, 'lunas', '2026-01-15'
+            ],
+            [
+                'H2601001', '2026-01-15', 'TOKO MAKMUR JAYA', 'BAPAK BUDI',
+                'Jl. Raya Sukorejo No. 45', 'PASURUAN', 'AGUS', 'SBY', 'CUST001',
+                'ZINV2601001', 'SO2601001', 30, '2026-02-14', 'Pengiriman via truk Karisma',
+                'BRG002', 'GRAMOXONE 276 SL 1 LITER', 5, 'BTL', 0, 5,
+                10, 75000, 0, 11, 'LOT-2602', '2027-10-31', 1000,
+                'Q Mandiri', 20, 'lunas', '2026-01-15'
+            ],
+            [
+                'H2601002', '2026-01-16', 'UD TANI SEJAHTERA', 'H. AHMAD',
+                'Jl. Raya Gempol No. 12', 'PASURUAN', 'HERI', 'PSR', 'CUST002',
+                'ZINV2601002', 'SO2601002', 30, '2026-02-15', 'Pengiriman ekspedisi',
+                'BRG003', 'DECIS 25 EC 500 ML', 20, 'BTL', 1, 0,
+                20, 65000, 2.5, 11, 'LOT-2603', '2028-01-31', 600,
+                'Q Kas Ayat Silang', 20, 'belum_lunas', ''
+            ]
+        ];
+        $sheet->fromArray($sampleData, null, 'A2');
 
-        if ($mode === 'unpaid') {
-            $this->db->group_start();
-            $this->db->where('p.status_bayar', 'belum_lunas');
-            $this->db->or_where('p.status_bayar IS NULL', null, false);
-            $this->db->group_end();
-        }
-        $this->db->group_by('p.id_pecah');
-        $this->db->order_by('p.id_pecah', 'DESC');
-        $this->db->limit(1000);
-        $fakturs = $this->db->get()->result_array();
-
-        $rowIdx = 2;
-        foreach ($fakturs as $f) {
-            $tglFaktur = !empty($f['tanggal_faktur']) ? $f['tanggal_faktur'] : date('Y-m-d');
-            $metodeRow = !empty($f['metode_pembayaran']) ? $f['metode_pembayaran'] : $defaultMetode;
-            $skemaRow  = isset($f['skema_potongan']) && $f['skema_potongan'] !== null ? (int)$f['skema_potongan'] : $defaultSkema;
-            $totZ      = (float)($f['total_faktur_z'] ?? 0);
-            $totSemuaH = (float)($f['total_semua_h'] ?? 0);
-            if ($totZ > 0 && $totSemuaH > 0 && ($totSemuaH / $totZ) >= 0.98) {
-                $skemaRow = 0;
-            }
-            $tagihan   = (float)$f['grand_total'];
-
-            $sheet->fromArray([
-                $f['no_faktur'],
-                $metodeRow,
-                $tglFaktur,
-                '', // dikosongi
-                $skemaRow,
-                $f['parent_no_faktur'] ?: '-',
-                $f['customer_name'] ?: '-',
-                $f['kontak_person'] ?: '-',
-                $tagihan
-            ], null, 'A' . $rowIdx);
-            $rowIdx++;
-        }
-
+        // Styling Header Hijau Modern
         $headerStyle = [
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
             'fill' => [
                 'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                'startColor' => ['rgb' => '1E7E34']
+                'startColor' => ['rgb' => '0d6efd'] // Biru bootstrap modern
             ],
-            'alignment' => [
-                'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
-                'vertical'   => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER
-            ]
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER]
         ];
-        $sheet->getStyle('A1:I1')->applyFromArray($headerStyle);
-        $sheet->getRowDimension(1)->setRowHeight(24);
+        $sheet->getStyle('A1:AE1')->applyFromArray($headerStyle);
         $sheet->freezePane('A2');
 
-        foreach (range('A', 'I') as $col) {
-            $sheet->getColumnDimension($col)->setAutoSize(true);
+        // Atur lebar kolom yang nyaman dibaca
+        $columnWidths = [
+            'A' => 16, 'B' => 14, 'C' => 26, 'D' => 20,
+            'E' => 30, 'F' => 16, 'G' => 16, 'H' => 12, 'I' => 14,
+            'J' => 18, 'K' => 16, 'L' => 10, 'M' => 18, 'N' => 28,
+            'O' => 14, 'P' => 32, 'Q' => 10, 'R' => 12, 'S' => 10, 'T' => 10,
+            'U' => 12, 'V' => 16, 'W' => 10, 'X' => 10, 'Y' => 14, 'Z' => 14, 'AA' => 12,
+            'AB' => 20, 'AC' => 16, 'AD' => 14, 'AE' => 16
+        ];
+        foreach ($columnWidths as $col => $w) {
+            $sheet->getColumnDimension($col)->setWidth($w);
         }
 
-        $lastRow = max(2, $rowIdx - 1);
-        $sheet->getStyle("A2:A{$lastRow}")->getNumberFormat()->setFormatCode('@');
-        $sheet->getStyle("C2:C{$lastRow}")->getNumberFormat()->setFormatCode('yyyy-mm-dd');
-        $sheet->getStyle("D2:D{$lastRow}")->getNumberFormat()->setFormatCode('#,##0');
-        $sheet->getStyle("I2:I{$lastRow}")->getNumberFormat()->setFormatCode('#,##0');
+        $sheet->getStyle('B2:B4')->getNumberFormat()->setFormatCode('yyyy-mm-dd');
+        $sheet->getStyle('M2:M4')->getNumberFormat()->setFormatCode('yyyy-mm-dd');
+        $sheet->getStyle('Z2:Z4')->getNumberFormat()->setFormatCode('yyyy-mm-dd');
+        $sheet->getStyle('V2:V4')->getNumberFormat()->setFormatCode('#,##0');
 
         $spreadsheet->setActiveSheetIndex(0);
-        $filename = 'template_pelunasan_faktur_h_sistem_' . date('Ymd_His') . '.xlsx';
+        $filename = 'template_import_faktur_h_' . date('Ymd') . '.xlsx';
         while (ob_get_level() > 0) {
             ob_end_clean();
         }
@@ -8205,9 +8412,10 @@ class C_SalesOrder extends CI_Controller
     }
 
     /**
-     * Memproses Import Excel Pelunasan Faktur Pecahan H (Sistem) beserta pembuatan Jurnal Pembayaran Acak (Q) dan Jurnal Kas Masuk (A).
+     * Memproses import file Excel Faktur H khusus untuk kebutuhan cetak nota LX-310.
+     * Tidak berdampak pada stok barang, master customer acak, piutang, maupun jurnal.
      */
-    public function import_pelunasan_faktur_z_pecah()
+    public function import_faktur_h()
     {
         if (!$this->session->userdata('logged_in')) {
             redirect('Auth');
@@ -8218,10 +8426,1062 @@ class C_SalesOrder extends CI_Controller
             return;
         }
 
-        $redirectTo = $this->input->post('redirect_to') ?: ($this->input->server('HTTP_REFERER') ?: 'sales_order/pecah_faktur#content-faktur-h');
+        $file = $_FILES['file_faktur_h'] ?? null;
+        if (!$file || (int)$file['error'] !== UPLOAD_ERR_OK) {
+            $this->session->set_flashdata('error', 'File Excel Faktur H belum dipilih atau gagal diunggah.');
+            $redirectTo = $this->input->post('redirect_to') ?: ($this->input->server('HTTP_REFERER') ?: 'sales_order/faktur_h_import');
+        redirect($redirectTo);
+            return;
+        }
+
+        $extension = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
+        if (!in_array($extension, ['xlsx', 'xls'], true) || (int)$file['size'] > (10 * 1024 * 1024)) {
+            $this->session->set_flashdata('error', 'File harus berformat .xlsx/.xls dan berukuran maksimal 10 MB.');
+            $redirectTo = $this->input->post('redirect_to') ?: ($this->input->server('HTTP_REFERER') ?: 'sales_order/faktur_h_import');
+        redirect($redirectTo);
+            return;
+        }
+
+        try {
+            @set_time_limit(0);
+            // Naikkan batas memori dan matikan save_queries sementara agar import ribuan baris tidak kehabisan memori (OOM)
+            @ini_set('memory_limit', '1024M');
+            $prevSaveQueries = $this->db->save_queries ?? true;
+            $this->db->save_queries = false;
+            $this->_loadPhpSpreadsheetForFakturZ();
+            $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($file['tmp_name']);
+            $reader->setReadDataOnly(true);
+            $reader->setReadEmptyCells(false);
+
+            $worksheetNames = $reader->listWorksheetNames($file['tmp_name']);
+            if (in_array('Data Faktur H', $worksheetNames, true)) {
+                $reader->setLoadSheetsOnly(['Data Faktur H']);
+            } elseif (!empty($worksheetNames)) {
+                $reader->setLoadSheetsOnly([$worksheetNames[0]]);
+            }
+
+            $spreadsheet = $reader->load($file['tmp_name']);
+            $sheet = $spreadsheet->getSheetByName('Data Faktur H') ?: $spreadsheet->getActiveSheet();
+            $rows = $sheet->toArray(null, false, false, false);
+
+            $spreadsheet->disconnectWorksheets();
+            unset($spreadsheet, $sheet, $reader);
+
+            if (count($rows) < 2) {
+                throw new \RuntimeException('File Excel tidak memiliki baris data Faktur H.');
+            }
+
+            // Pemetaan alias header yang fleksibel (mendukung format template Faktur H maupun template Faktur Z)
+            $headerAliases = [
+                'nomor_faktur' => 'no_faktur',
+                'no_faktur_h' => 'no_faktur',
+                'faktur_h' => 'no_faktur',
+                'f_acak' => 'no_faktur',
+                'faktur_acak' => 'no_faktur',
+                'no_nota' => 'no_faktur',
+                'faktur' => 'no_faktur',
+                'tanggal' => 'tanggal_faktur',
+                'tgl_faktur' => 'tanggal_faktur',
+                'tgl' => 'tanggal_faktur',
+                'tanggal_nota' => 'tanggal_faktur',
+                'customer' => 'customer_name',
+                'nama_customer' => 'customer_name',
+                'pelanggan' => 'customer_name',
+                'nama_pelanggan' => 'customer_name',
+                'nama_toko' => 'customer_name',
+                'toko' => 'customer_name',
+                'kontak' => 'kontak_person',
+                'pemilik' => 'kontak_person',
+                'nama_pemilik' => 'kontak_person',
+                'pic' => 'kontak_person',
+                'alamat_customer' => 'alamat',
+                'alamat_toko' => 'alamat',
+                'alamat_pengantaran' => 'alamat',
+                'alamat_kirim' => 'alamat',
+                'kota_customer' => 'kota',
+                'regional' => 'kota',
+                'wilayah' => 'kota',
+                'sales' => 'salesman',
+                'nama_sales' => 'salesman',
+                'rute' => 'kd_rute',
+                'kode_rute' => 'kd_rute',
+                'jabatan' => 'kd_rute',
+                'kode_customer' => 'kd_customer',
+                'kode_pelanggan' => 'kd_customer',
+                'kode_kios' => 'kd_customer',
+                'kd_cust' => 'kd_customer',
+                'faktur_z' => 'parent_no_faktur',
+                'no_faktur_z' => 'parent_no_faktur',
+                'nomor_faktur_z' => 'parent_no_faktur',
+                'faktur_induk' => 'parent_no_faktur',
+                'parent_faktur' => 'parent_no_faktur',
+                'nomor_so' => 'no_so',
+                'so' => 'no_so',
+                'jatuh_tempo_hari' => 'tempo',
+                'hari_tempo' => 'tempo',
+                'term' => 'tempo',
+                'jatuh_tempo' => 'tanggal_jatuh_tempo',
+                'tgl_jatuh_tempo' => 'tanggal_jatuh_tempo',
+                'keterangan' => 'catatan',
+                'note' => 'catatan',
+                'ket' => 'catatan',
+                'kode_barang' => 'kd_barang',
+                'kode_produk' => 'kd_barang',
+                'kode' => 'kd_barang',
+                'barang' => 'nama_barang',
+                'produk' => 'nama_barang',
+                'nama_produk' => 'nama_barang',
+                'item' => 'nama_barang',
+                'jumlah' => 'qty',
+                'kuantiti' => 'qty',
+                'volume' => 'qty',
+                'unit' => 'satuan',
+                'satuan_barang' => 'satuan',
+                'jumlah_box' => 'qty_box',
+                'dus' => 'qty_box',
+                'karton' => 'qty_box',
+                'box' => 'qty_box',
+                'jumlah_pcs' => 'qty_pcs',
+                'pcs' => 'qty_pcs',
+                'sisa_pcs' => 'qty_pcs',
+                'isi' => 'isi_per_box',
+                'isi_box' => 'isi_per_box',
+                'pack_size' => 'isi_per_box',
+                'harga_satuan' => 'hrg_satuan',
+                'harga_satuan_z' => 'hrg_satuan',
+                'hrg_satuan_z' => 'hrg_satuan',
+                'harga_z' => 'hrg_satuan',
+                'harga' => 'hrg_satuan',
+                'harga_jual' => 'hrg_satuan',
+                'hrg_jual' => 'hrg_satuan',
+                'diskon' => 'disc',
+                'disc_persen' => 'disc',
+                'diskon_persen' => 'disc',
+                'pajak_persen' => 'pajak',
+                'ppn' => 'pajak',
+                'nomor_lot' => 'no_lot',
+                'lot' => 'no_lot',
+                'batch' => 'no_lot',
+                'no_batch' => 'no_lot',
+                'expired' => 'expired_date',
+                'kedaluwarsa' => 'expired_date',
+                'tgl_exp' => 'expired_date',
+                'berat' => 'berat_gram',
+                'berat_barang' => 'berat_gram',
+                'metode_pembayaran' => 'metode_pembayaran',
+                'metode_bayar' => 'metode_pembayaran',
+                'metode' => 'metode_pembayaran',
+                'akun_kas' => 'metode_pembayaran',
+                'kas_bank' => 'metode_pembayaran',
+                'skema_potongan' => 'skema_potongan',
+                'skema' => 'skema_potongan',
+                'status_bayar' => 'status_bayar',
+                'status_pelunasan' => 'status_bayar',
+                'status_lunas' => 'status_bayar',
+                'tanggal_bayar' => 'tanggal_bayar',
+                'tgl_bayar' => 'tanggal_bayar',
+                'tanggal_pelunasan' => 'tanggal_bayar',
+                'tgl_pelunasan' => 'tanggal_bayar'
+            ];
+
+            $headerMap = [];
+            foreach (($rows[0] ?? []) as $colIdx => $colHeader) {
+                $norm = strtolower(trim((string)$colHeader));
+                $norm = preg_replace('/[^a-z0-9]+/', '_', $norm);
+                $norm = trim($norm, '_');
+                $norm = $headerAliases[$norm] ?? $norm;
+                if ($norm !== '') {
+                    $headerMap[$norm] = $colIdx;
+                }
+            }
+
+            // Jika file menggunakan template Faktur Z (kolom no_faktur_z tanpa no_faktur), gunakan sebagai nomor faktur H
+            if (!isset($headerMap['no_faktur']) && isset($headerMap['parent_no_faktur'])) {
+                $headerMap['no_faktur'] = $headerMap['parent_no_faktur'];
+                unset($headerMap['parent_no_faktur']);
+            }
+
+            if (!isset($headerMap['no_faktur']) || (!isset($headerMap['nama_barang']) && !isset($headerMap['kd_barang']))) {
+                throw new \RuntimeException('Kolom minimal file Excel harus memuat nomor faktur (no_faktur / no_faktur_z) dan nama atau kode barang (nama_barang / kd_barang).');
+            }
+
+            // Pra-kumpulkan kode barang & kode customer untuk batch lookup master data (menghemat query)
+            $itemCodesSet = [];
+            $custCodesSet = [];
+            $kdBarangCol = $headerMap['kd_barang'] ?? null;
+            $kdCustCol   = $headerMap['kd_customer'] ?? null;
+
+            foreach (array_slice($rows, 1, null, true) as $row) {
+                if ($kdBarangCol !== null && isset($row[$kdBarangCol])) {
+                    $codeB = strtoupper(trim((string)$row[$kdBarangCol]));
+                    if ($codeB !== '') $itemCodesSet[$codeB] = true;
+                }
+                if ($kdCustCol !== null && isset($row[$kdCustCol])) {
+                    $codeC = strtoupper(trim((string)$row[$kdCustCol]));
+                    if ($codeC !== '') $custCodesSet[$codeC] = true;
+                }
+            }
+
+            $itemMap = [];
+            if (!empty($itemCodesSet)) {
+                foreach (array_chunk(array_keys($itemCodesSet), 500) as $chunkCodes) {
+                    $foundItems = $this->db->select('kode_barang, nama_barang, satuan, isi, berat')
+                        ->from('tbpo_barang')
+                        ->where_in('kode_barang', $chunkCodes)
+                        ->get()->result_array();
+                    foreach ($foundItems as $it) {
+                        $itemMap[strtoupper(trim((string)$it['kode_barang']))] = $it;
+                    }
+                }
+            }
+
+            $custAcakMap = [];
+            $indukCodesSet = [];
+            if (!empty($custCodesSet) && $this->db->table_exists('tb_customer_acak')) {
+                foreach (array_chunk(array_keys($custCodesSet), 500) as $chunkCust) {
+                    $foundAcak = $this->db->select('kd_customer, nama_toko, kd_customer_induk, kontak_person, alamat, kota')
+                        ->from('tb_customer_acak')
+                        ->where_in('kd_customer', $chunkCust)
+                        ->get()->result_array();
+                    foreach ($foundAcak as $ca) {
+                        $cKey = strtoupper(trim((string)$ca['kd_customer']));
+                        $custAcakMap[$cKey] = $ca;
+                        $indukKey = strtoupper(trim((string)($ca['kd_customer_induk'] ?? '')));
+                        if ($indukKey !== '') {
+                            $indukCodesSet[$indukKey] = true;
+                        }
+                    }
+                }
+            }
+
+            $custMasterMap = [];
+            $allCustMasterKeys = array_values(array_unique(array_merge(array_keys($custCodesSet), array_keys($indukCodesSet))));
+            if (!empty($allCustMasterKeys)) {
+                foreach (array_chunk($allCustMasterKeys, 500) as $chunkCust) {
+                    $foundMaster = $this->db->select('kd_customer, nama_customer, nama_kios, alamat_kios, regional, kd_rute')
+                        ->from('tb_customer')
+                        ->where_in('kd_customer', $chunkCust)
+                        ->get()->result_array();
+                    foreach ($foundMaster as $cm) {
+                        $custMasterMap[strtoupper(trim((string)$cm['kd_customer']))] = $cm;
+                    }
+                }
+            }
+
+            // Helper lokal untuk parsing tanggal Excel maupun teks tanggal
+            $parseExcelDateFlexible = function($rawVal, $default = null) {
+                $rawStr = trim((string)$rawVal);
+                if ($rawStr === '') return $default;
+                if (is_numeric($rawStr) && (float)$rawStr > 1000) {
+                    try {
+                        $dt = \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float)$rawStr);
+                        if ((int)$dt->format('Y') > 1990) {
+                            return $dt->format('Y-m-d');
+                        }
+                    } catch (\Throwable $eDate) {
+                        return $default;
+                    }
+                } else {
+                    $ts = strtotime(str_replace('/', '-', $rawStr));
+                    if ($ts && (int)date('Y', $ts) > 1990) {
+                        return date('Y-m-d', $ts);
+                    }
+                }
+                return $default;
+            };
+
+            $currentUsername = $this->_getUsername() ?: 'Admin';
+            $importBatchId = 'IMP-H-' . date('YmdHis');
+            $now = date('Y-m-d H:i:s');
+
+            // Pengelompokan baris data per Nomor Faktur
+            $groupedFakturs = [];
+            $lastNoFaktur = '';
+
+            foreach (array_slice($rows, 1, null, true) as $rIdx => $row) {
+                // Cek apakah baris kosong
+                $hasVal = false;
+                foreach ($row as $cell) {
+                    if (trim((string)$cell) !== '') {
+                        $hasVal = true;
+                        break;
+                    }
+                }
+                if (!$hasVal) continue;
+
+                $getVal = function($key, $default = '') use ($headerMap, $row) {
+                    if (isset($headerMap[$key]) && isset($row[$headerMap[$key]])) {
+                        return trim((string)$row[$headerMap[$key]]);
+                    }
+                    return $default;
+                };
+
+                $noFakturRaw = $getVal('no_faktur');
+                if ($noFakturRaw === '') {
+                    $noFakturRaw = $lastNoFaktur;
+                }
+                if ($noFakturRaw === '') continue;
+
+                $noFaktur = strtoupper(trim($noFakturRaw));
+                $lastNoFaktur = $noFaktur;
+
+                $kdBarang = strtoupper(trim($getVal('kd_barang')));
+                $itemMaster = ($kdBarang !== '' && isset($itemMap[$kdBarang])) ? $itemMap[$kdBarang] : null;
+
+                $namaBarang = $getVal('nama_barang');
+                if ($namaBarang === '' && $itemMaster) {
+                    $namaBarang = trim((string)($itemMaster['nama_barang'] ?? ''));
+                }
+                if ($namaBarang === '') {
+                    $namaBarang = $kdBarang;
+                }
+                if ($namaBarang === '') continue;
+
+                // Parsing Qty, Box, Pcs, Isi, Harga, Diskon, Pajak menggunakan parser angka ribuan/desimal
+                $isiPerBoxRaw = (int)round($this->_parse_number_input($getVal('isi_per_box', '0')));
+                $masterIsi    = $itemMaster ? (int)round((float)($itemMaster['isi'] ?? 0)) : 0;
+                $isiPerBox    = $isiPerBoxRaw > 0 ? $isiPerBoxRaw : max(1, $masterIsi);
+
+                $qtyBox = max(0.0, (float)$this->_parse_number_input($getVal('qty_box', '0')));
+                $qtyPcs = max(0.0, (float)$this->_parse_number_input($getVal('qty_pcs', '0')));
+
+                $qtyCellRaw = $getVal('qty', '');
+                if (isset($headerMap['qty']) && $qtyCellRaw !== '') {
+                    $qty = max(0.001, round((float)$this->_parse_number_input($qtyCellRaw), 3));
+                } else {
+                    $qtyFromPack = round(($qtyBox * $isiPerBox) + $qtyPcs, 3);
+                    $qty = $qtyFromPack > 0 ? $qtyFromPack : 1.0;
+                }
+
+                $hrgSatuan = max(0.0, round((float)$this->_parse_number_input($getVal('hrg_satuan', '0')), 2));
+                $disc = max(0.0, min(100.0, round((float)$this->_parse_number_input($getVal('disc', '0')), 2)));
+                $pajak = max(0.0, round((float)$this->_parse_number_input($getVal('pajak', '0')), 2));
+
+                $subtotalBefore = round($qty * $hrgSatuan, 2);
+                $subtotalAfter  = round($subtotalBefore - ($subtotalBefore * ($disc / 100)), 2);
+                $totalHarga     = $subtotalAfter;
+
+                // Parsing Tanggal Faktur, Jatuh Tempo, Expired Date, dan Tanggal Bayar
+                $tglFaktur = $parseExcelDateFlexible($getVal('tanggal_faktur'), date('Y-m-d'));
+                $tempoHari = max(0, (int)round($this->_parse_number_input($getVal('tempo', '30'))));
+                $tglJatuhTempo = $parseExcelDateFlexible($getVal('tanggal_jatuh_tempo'), null);
+                if (empty($tglJatuhTempo)) {
+                    $tglJatuhTempo = date('Y-m-d', strtotime("+{$tempoHari} days", strtotime($tglFaktur)));
+                } else {
+                    $tempoHari = max(0, (int)round((strtotime($tglJatuhTempo) - strtotime($tglFaktur)) / 86400));
+                }
+                $expiredDate = $parseExcelDateFlexible($getVal('expired_date'), null);
+                $tglBayarParsed = $parseExcelDateFlexible($getVal('tanggal_bayar'), null);
+
+                // Lookup customer acak / master customer jika kolom detail customer tidak tersedia di Excel
+                $kdCustomer = strtoupper(trim($getVal('kd_customer')));
+                $custAcak   = ($kdCustomer !== '' && isset($custAcakMap[$kdCustomer])) ? $custAcakMap[$kdCustomer] : null;
+                $indukKey   = $custAcak ? strtoupper(trim((string)($custAcak['kd_customer_induk'] ?? ''))) : '';
+                $custMaster = ($kdCustomer !== '' && isset($custMasterMap[$kdCustomer]))
+                    ? $custMasterMap[$kdCustomer]
+                    : ($indukKey !== '' && isset($custMasterMap[$indukKey]) ? $custMasterMap[$indukKey] : null);
+
+                $customerName = $getVal('customer_name')
+                    ?: ($custAcak['nama_toko'] ?? '')
+                    ?: ($custMaster['nama_customer'] ?? '')
+                    ?: ($custMaster['nama_kios'] ?? '')
+                    ?: ($getVal('kontak_person') ?: ($kdCustomer ?: 'Customer Umum'));
+                $kontakPerson = $getVal('kontak_person')
+                    ?: ($custAcak['kontak_person'] ?? '')
+                    ?: $customerName;
+                $alamat = $getVal('alamat')
+                    ?: ($custAcak['alamat'] ?? '')
+                    ?: ($custMaster['alamat_kios'] ?? '');
+                $kota = $getVal('kota')
+                    ?: ($custAcak['kota'] ?? '')
+                    ?: ($custMaster['regional'] ?? '');
+                $salesman = $getVal('salesman') ?: 'SALES';
+                $kdRute = strtoupper(trim($getVal('kd_rute') ?: ($custMaster['kd_rute'] ?? '') ?: 'SBY')) ?: 'SBY';
+
+                $parentNoFaktur = strtoupper(trim($getVal('parent_no_faktur')));
+                $noSo = $getVal('no_so');
+                $catatan = $getVal('catatan');
+                $satuan = strtoupper($getVal('satuan') ?: ($itemMaster['satuan'] ?? '') ?: 'PCS') ?: 'PCS';
+                $noLot = $getVal('no_lot');
+                if ($noLot === '0') $noLot = '';
+
+                $beratGram = max(0.0, (float)$this->_parse_number_input($getVal('berat_gram', '0')));
+                if ($beratGram <= 0 && $itemMaster && (float)($itemMaster['berat'] ?? 0) > 0) {
+                    $beratGram = (float)$itemMaster['berat'];
+                }
+
+                $metodePembayaran = $getVal('metode_pembayaran', '');
+                $skemaPotonganVal = $getVal('skema_potongan', '');
+                $statusBayarVal   = strtolower(trim($getVal('status_bayar', '')));
+
+                if (!isset($groupedFakturs[$noFaktur])) {
+                    $groupedFakturs[$noFaktur] = [
+                        'header' => [
+                            'no_faktur'           => $noFaktur,
+                            'parent_no_faktur'    => $parentNoFaktur,
+                            'no_so'               => $noSo,
+                            'kd_customer'         => $kdCustomer,
+                            'customer_name'       => $customerName,
+                            'kontak_person'       => $kontakPerson,
+                            'nama_toko'           => $customerName,
+                            'alamat'              => $alamat,
+                            'kota'                => $kota,
+                            'kd_rute'             => $kdRute,
+                            'tanggal_faktur'      => $tglFaktur,
+                            'tanggal_jatuh_tempo' => $tglJatuhTempo,
+                            'tempo'               => $tempoHari,
+                            'salesman'            => $salesman,
+                            'catatan'             => $catatan,
+                            'metode_pembayaran'   => $metodePembayaran ?: null,
+                            'skema_potongan'      => ($skemaPotonganVal !== '') ? (int)$skemaPotonganVal : 20,
+                            // Status awal selalu belum_lunas; status lunas hanya diset setelah Jurnal Q & A berhasil dibuat
+                            'status_bayar'        => 'belum_lunas',
+                            'total_bayar'         => 0,
+                            'sisa_tagihan'        => 0,
+                            'tanggal_bayar'       => $tglBayarParsed,
+                            'total_item'          => 0,
+                            'total_qty'           => 0,
+                            'total_tonase'        => 0,
+                            'total_kubikasi'      => 0,
+                            'grand_total'         => 0,
+                            'status'              => 'imported',
+                            'import_batch'        => $importBatchId,
+                            'create_by'           => $currentUsername,
+                            'create_at'           => $now
+                        ],
+                        'auto_lunas' => ($statusBayarVal === 'lunas'),
+                        'items'      => []
+                    ];
+                } else {
+                    // Gabungkan semua No Faktur Z unik jika 1 Faktur H memuat beberapa Faktur Z (misal Z26000012, B26000715)
+                    if ($parentNoFaktur !== '') {
+                        $existingZ = (string)$groupedFakturs[$noFaktur]['header']['parent_no_faktur'];
+                        if ($existingZ === '') {
+                            $groupedFakturs[$noFaktur]['header']['parent_no_faktur'] = $parentNoFaktur;
+                        } else {
+                            $zParts = array_map('trim', explode(',', $existingZ));
+                            if (!in_array($parentNoFaktur, $zParts, true)) {
+                                $combinedZ = $existingZ . ', ' . $parentNoFaktur;
+                                if (strlen($combinedZ) <= 255) {
+                                    $groupedFakturs[$noFaktur]['header']['parent_no_faktur'] = $combinedZ;
+                                }
+                            }
+                        }
+                    }
+                    // Jika baris sebelumnya kosong informasi customernya, perbarui jika baris ini ada isinya
+                    if (empty($groupedFakturs[$noFaktur]['header']['alamat']) && !empty($alamat)) {
+                        $groupedFakturs[$noFaktur]['header']['alamat'] = $alamat;
+                    }
+                    if (empty($groupedFakturs[$noFaktur]['header']['kota']) && !empty($kota)) {
+                        $groupedFakturs[$noFaktur]['header']['kota'] = $kota;
+                    }
+                    if (empty($groupedFakturs[$noFaktur]['header']['catatan']) && !empty($catatan)) {
+                        $groupedFakturs[$noFaktur]['header']['catatan'] = $catatan;
+                    }
+                    if (empty($groupedFakturs[$noFaktur]['header']['metode_pembayaran']) && !empty($metodePembayaran)) {
+                        $groupedFakturs[$noFaktur]['header']['metode_pembayaran'] = $metodePembayaran;
+                    }
+                    if ($skemaPotonganVal !== '') {
+                        $groupedFakturs[$noFaktur]['header']['skema_potongan'] = (int)$skemaPotonganVal;
+                    }
+                    if ($statusBayarVal === 'lunas') {
+                        $groupedFakturs[$noFaktur]['auto_lunas'] = true;
+                    }
+                    if (empty($groupedFakturs[$noFaktur]['header']['tanggal_bayar']) && !empty($tglBayarParsed)) {
+                        $groupedFakturs[$noFaktur]['header']['tanggal_bayar'] = $tglBayarParsed;
+                    }
+                }
+
+                $groupedFakturs[$noFaktur]['header']['total_item']++;
+                $groupedFakturs[$noFaktur]['header']['total_qty'] += $qty;
+                $groupedFakturs[$noFaktur]['header']['grand_total'] += $totalHarga;
+                $groupedFakturs[$noFaktur]['header']['sisa_tagihan'] = $groupedFakturs[$noFaktur]['header']['grand_total'];
+                if ($beratGram > 0) {
+                    $groupedFakturs[$noFaktur]['header']['total_tonase'] += (($beratGram * $qty) / 1000000);
+                }
+
+                $groupedFakturs[$noFaktur]['items'][] = [
+                    'no_faktur'            => $noFaktur,
+                    'kd_barang'            => $kdBarang,
+                    'nama_barang'          => $namaBarang,
+                    'no_lot'               => $noLot,
+                    'expired_date'         => $expiredDate,
+                    'qty'                  => $qty,
+                    'qty_box'              => $qtyBox,
+                    'qty_pcs'              => $qtyPcs,
+                    'isi_per_box'          => $isiPerBox,
+                    'satuan'               => $satuan,
+                    'hrg_satuan'           => $hrgSatuan,
+                    'disc'                 => $disc,
+                    'pajak'                => $pajak,
+                    'subtotal_before_disc' => $subtotalBefore,
+                    'subtotal_after_disc'  => $subtotalAfter,
+                    'total_harga'          => $totalHarga,
+                    'berat_gram'           => $beratGram,
+                    'create_by'            => $currentUsername,
+                    'create_at'            => $now
+                ];
+            }
+
+            // Bebaskan memori array mentah Excel dan lookup master sebelum masuk ke transaksi database
+            unset($rows, $itemMap, $custAcakMap, $custMasterMap);
+
+            if (empty($groupedFakturs)) {
+                throw new \RuntimeException('Tidak ada data faktur yang valid untuk diimpor.');
+            }
+
+            // Pastikan kolom-kolom status pelunasan dan jurnal tersedia di tbso_faktur_h_import
+            $this->M_SalesOrder->ensure_faktur_h_import_tables();
+            // Perlebar kolom parent_no_faktur agar muat menampung beberapa No Faktur Z sekaligus
+            $colParentZ = $this->db->query("SHOW COLUMNS FROM `tbso_faktur_h_import` LIKE 'parent_no_faktur'")->row_array();
+            if ($colParentZ && stripos((string)($colParentZ['Type'] ?? ''), 'varchar(50)') !== false) {
+                $this->db->query("ALTER TABLE `tbso_faktur_h_import` MODIFY COLUMN `parent_no_faktur` VARCHAR(255) DEFAULT NULL COMMENT 'No Faktur Z Induk jika ada'");
+            }
+            $this->db->trans_start();
+
+            $fakturNumbers = array_keys($groupedFakturs);
+            // Hapus data faktur H import lama dengan nomor yang sama (di-chunk per 500 agar aman untuk ribuan faktur)
+            if (!empty($fakturNumbers)) {
+                foreach (array_chunk($fakturNumbers, 500) as $delChunk) {
+                    $this->db->where_in('no_faktur', $delChunk)->delete('tbso_faktur_h_import_detail');
+                    $this->db->where_in('no_faktur', $delChunk)->delete('tbso_faktur_h_import');
+                }
+            }
+            unset($fakturNumbers);
+
+            $headerBatch = [];
+            foreach ($groupedFakturs as $fakData) {
+                $headerBatch[] = $fakData['header'];
+            }
+            foreach (array_chunk($headerBatch, 500) as $hChunk) {
+                $this->db->insert_batch('tbso_faktur_h_import', $hChunk);
+            }
+            unset($headerBatch);
+
+            // Ambil pemetaan id_import_h untuk seluruh faktur pada batch ini
+            $insertedHeaders = $this->db->select('id_import_h, no_faktur')
+                ->from('tbso_faktur_h_import')
+                ->where('import_batch', $importBatchId)
+                ->get()->result_array();
+            $idImportMap = [];
+            foreach ($insertedHeaders as $ih) {
+                $idImportMap[$ih['no_faktur']] = (int)$ih['id_import_h'];
+            }
+            unset($insertedHeaders);
+
+            $totalImportedFaktur = count($idImportMap);
+            $totalImportedItems = 0;
+            $detailChunk = [];
+            $autoLunasFakturs = [];
+            // Sisipkan detail secara bertahap per 500 baris untuk menghemat memori
+            foreach ($groupedFakturs as $noFak => &$fakData) {
+                if (!empty($fakData['auto_lunas'])) {
+                    $autoLunasFakturs[$noFak] = $fakData['header'];
+                }
+                $idImportH = $idImportMap[$noFak] ?? 0;
+                if ($idImportH > 0 && !empty($fakData['items'])) {
+                    foreach ($fakData['items'] as $item) {
+                        $item['id_import_h'] = $idImportH;
+                        $detailChunk[] = $item;
+                        $totalImportedItems++;
+                        if (count($detailChunk) >= 500) {
+                            $this->db->insert_batch('tbso_faktur_h_import_detail', $detailChunk);
+                            $detailChunk = [];
+                        }
+                    }
+                }
+                // Kosongkan item yang sudah diproses agar memori segera dilepas
+                unset($fakData['items']);
+            }
+            unset($fakData, $groupedFakturs, $idImportMap);
+            if (!empty($detailChunk)) {
+                $this->db->insert_batch('tbso_faktur_h_import_detail', $detailChunk);
+                $detailChunk = [];
+            }
+            unset($detailChunk);
+
+            // Auto-lookup berat barang dari Faktur Z Induk atau Master Barang jika kolom berat di Excel tidak terisi
+            $this->db->query("
+                UPDATE tbso_faktur_h_import_detail d
+                JOIN tbso_faktur_h_import h ON h.id_import_h = d.id_import_h
+                JOIN tbso_faktur_penjualan fz ON fz.no_faktur = h.parent_no_faktur
+                JOIN tbso_faktur_detail fzd ON (fzd.id_faktur = fz.id_faktur AND fzd.kd_barang = d.kd_barang)
+                SET d.berat_gram = fzd.berat_gram
+                WHERE h.import_batch = " . $this->db->escape($importBatchId) . "
+                  AND (d.berat_gram = 0 OR d.berat_gram IS NULL) 
+                  AND fzd.berat_gram > 0
+            ");
+
+            $this->db->query("
+                UPDATE tbso_faktur_h_import_detail d
+                JOIN tbso_faktur_h_import h ON h.id_import_h = d.id_import_h
+                JOIN tbpo_barang b ON b.kode_barang = d.kd_barang
+                SET d.berat_gram = b.berat
+                WHERE h.import_batch = " . $this->db->escape($importBatchId) . "
+                  AND (d.berat_gram = 0 OR d.berat_gram IS NULL) 
+                  AND b.berat > 0
+            ");
+
+            $this->db->query("
+                UPDATE tbso_faktur_h_import h
+                JOIN (
+                    SELECT id_import_h, SUM(qty * berat_gram) / 1000000 AS tonase
+                    FROM tbso_faktur_h_import_detail
+                    GROUP BY id_import_h
+                ) calc ON calc.id_import_h = h.id_import_h
+                SET h.total_tonase = calc.tonase
+                WHERE h.import_batch = " . $this->db->escape($importBatchId) . "
+            ");
+
+            $this->db->trans_complete();
+
+            if ($this->db->trans_status() === false) {
+                throw new \RuntimeException('Terjadi kegagalan saat menyimpan data Faktur H import ke database.');
+            }
+
+            // Jika ada faktur yang di-set status_bayar = 'lunas' pada file Excel import Faktur H ini,
+            // proses pelunasan otomatis & buat Jurnal Acak (Q) dan Jurnal (A)
+            $autoLunasCount = 0;
+            $autoLunasFail  = [];
+            foreach ($autoLunasFakturs as $noFak => $fakHeader) {
+                try {
+                    $resLunas = $this->M_SalesOrder->proses_pelunasan_faktur_h_import($noFak, [
+                        'tanggal_pembayaran' => $fakHeader['tanggal_bayar'] ?: $fakHeader['tanggal_faktur'],
+                        'jumlah_bayar'       => (float)$fakHeader['grand_total'],
+                        'metode_pembayaran'  => $fakHeader['metode_pembayaran'] ?: 'Q Mandiri',
+                        'skema_potongan'     => (int)($fakHeader['skema_potongan'] ?? 20),
+                        'parent_no_faktur'   => $fakHeader['parent_no_faktur'],
+                        'keterangan'         => 'Pelunasan Faktur H ' . $noFak . ' (dari Import Excel)',
+                        'import_batch'       => $importBatchId,
+                        'create_by'          => $currentUsername,
+                    ]);
+                    if (!empty($resLunas['success'])) {
+                        $autoLunasCount++;
+                    } else {
+                        $autoLunasFail[] = $noFak . ': ' . ($resLunas['message'] ?? 'gagal');
+                    }
+                } catch (\Throwable $ePay) {
+                    $autoLunasFail[] = $noFak . ': ' . $ePay->getMessage();
+                }
+            }
+
+            $successMsg = "Berhasil mengimpor {$totalImportedFaktur} Faktur H ({$totalImportedItems} rincian barang).";
+            if ($autoLunasCount > 0) {
+                $successMsg .= " <strong>{$autoLunasCount} Faktur</strong> langsung dilunasi beserta pembuatan <strong>Jurnal Pembayaran Acak (Q) & Jurnal Kas Masuk (A)</strong>.";
+            }
+            if (!empty($autoLunasFail)) {
+                $this->session->set_flashdata('error', 'Pelunasan otomatis gagal pada beberapa faktur (status tetap Belum Lunas): ' . implode('; ', $autoLunasFail));
+            }
+            $this->session->set_flashdata('success', $successMsg);
+        } catch (\Throwable $e) {
+            log_message('error', 'Import Faktur H Error: ' . $e->getMessage());
+            $this->session->set_flashdata('error', 'Gagal memproses import Faktur H: ' . $e->getMessage());
+        } finally {
+            if (isset($prevSaveQueries)) {
+                $this->db->save_queries = $prevSaveQueries;
+            }
+        }
+
+        $redirectTo = $this->input->post('redirect_to') ?: ($this->input->server('HTTP_REFERER') ?: 'sales_order/faktur_h_import');
+        redirect($redirectTo);
+    }
+
+    /**
+     * Cetak 1 Faktur H hasil import dengan format nota dot-matrix Epson LX-310 (21 cm x 14 cm)
+     */
+    public function cetak_faktur_h_import($id_import_h)
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $faktur = $this->M_SalesOrder->get_faktur_h_import($id_import_h);
+        if (!$faktur) {
+            show_404();
+            return;
+        }
+
+        $details = $this->M_SalesOrder->get_faktur_h_import_detail($faktur['id_import_h']);
+        $grand_total = (float)($faktur['grand_total'] ?? 0);
+        if ($grand_total <= 0 && !empty($details)) {
+            foreach ($details as $d) {
+                $grand_total += (float)($d['total_harga'] ?? 0);
+            }
+        }
+
+        // Susun data agar kompatibel dengan template faktur_pecah_print_lx310.php
+        $kontakNama = !empty($faktur['kontak_person']) ? $faktur['kontak_person'] : $faktur['customer_name'];
+        if (!empty($faktur['customer_name']) && $faktur['customer_name'] !== $kontakNama) {
+            $kontakNama = $faktur['customer_name'] . ' (' . $kontakNama . ')';
+        }
+
+        $fakturPrint = [
+            'id_pecah'            => $faktur['id_import_h'],
+            'no_faktur'           => $faktur['no_faktur'],
+            'parent_no_faktur'    => $faktur['parent_no_faktur'],
+            'tanggal_faktur'      => $faktur['tanggal_faktur'],
+            'tanggal_jatuh_tempo' => $faktur['tanggal_jatuh_tempo'],
+            'tempo'               => (int)($faktur['tempo'] ?: 30),
+            'full_customer_name'  => $kontakNama,
+            'customer_name'       => $faktur['customer_name'],
+            'nama_toko'           => $faktur['nama_toko'] ?: $faktur['customer_name'],
+            'ca_alamat'           => $faktur['alamat'],
+            'ca_kota'             => $faktur['kota'],
+            'customer_kd_rute'    => $faktur['kd_rute'] ?: 'SBY',
+            'salesman'            => $faktur['salesman'] ?: 'SALES',
+            'kd_customer'         => $faktur['kd_customer'] ?: '-',
+            'catatan'             => $faktur['catatan'],
+            'create_by'           => $faktur['create_by'],
+            'create_at'           => $faktur['create_at'],
+            'total_tonase'        => $faktur['total_tonase']
+        ];
+
+        $data['page_title']      = 'Cetak Faktur ' . $faktur['no_faktur'] . ' (Import)';
+        $data['list_faktur']     = [
+            [
+                'faktur'        => $fakturPrint,
+                'details'       => $details,
+                'parent_faktur' => ['no_faktur' => $faktur['parent_no_faktur'] ?: '-'],
+                'grand_total'   => $grand_total
+            ]
+        ];
+        $data['total_all_grand'] = $grand_total;
+        $data['is_batch_print']  = false;
+        $data['back_url']        = base_url('sales_order/pecah_faktur#content-faktur-h-import');
+        $data['back_label']      = 'Daftar Faktur H Import';
+
+        $this->load->view('content/sales/faktur_pecah_print_lx310.php', $data);
+    }
+
+    /**
+     * Cetak Semua atau Faktur H Import Terpilih secara batch ke Printer Dot-Matrix Epson LX-310
+     */
+    public function cetak_semua_faktur_h_import()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $id_raw = $this->input->post('id_import_h') ?: $this->input->get('id_import_h');
+        $date1  = $this->input->get('date1') ?: $this->input->post('date1');
+        $date2  = $this->input->get('date2') ?: $this->input->post('date2');
+        $search = $this->input->get('search') ?: $this->input->post('search');
+
+        $ids = [];
+        if (is_array($id_raw)) {
+            $ids = array_filter(array_map('intval', $id_raw));
+        } elseif (is_string($id_raw) && trim($id_raw) !== '') {
+            $ids = array_filter(array_map('intval', explode(',', $id_raw)));
+        }
+
+        $this->M_SalesOrder->ensure_faktur_h_import_tables();
+        $this->db->select('*')->from('tbso_faktur_h_import');
+
+        if (!empty($ids)) {
+            $this->db->where_in('id_import_h', $ids);
+        } else {
+            if (!empty($date1)) {
+                $this->db->where('tanggal_faktur >=', $date1);
+            }
+            if (!empty($date2)) {
+                $this->db->where('tanggal_faktur <=', $date2);
+            }
+            if (!empty($search)) {
+                $s = trim($search);
+                $this->db->group_start();
+                $this->db->like('no_faktur', $s);
+                $this->db->or_like('parent_no_faktur', $s);
+                $this->db->or_like('customer_name', $s);
+                $this->db->or_like('kontak_person', $s);
+                $this->db->or_like('alamat', $s);
+                $this->db->or_like('kota', $s);
+                $this->db->or_like('salesman', $s);
+                $this->db->group_end();
+            }
+        }
+
+        $this->db->order_by('tanggal_faktur', 'ASC');
+        $this->db->order_by('id_import_h', 'ASC');
+        $faktur_rows = $this->db->get()->result_array();
+
+        if (empty($faktur_rows)) {
+            echo "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Cetak Faktur</title><link rel='stylesheet' href='" . base_url('assets/plugins/bootstrap/css/bootstrap.min.css') . "'></head><body class='bg-light text-center p-5'>";
+            echo "<div class='card shadow-sm p-4 mx-auto' style='max-width:550px;'>";
+            echo "<h4 class='text-dark font-weight-bold mb-3'>Tidak Ada Faktur H Import</h4>";
+            echo "<p class='text-muted mb-4'>Tidak ditemukan faktur H hasil import yang sesuai dengan kriteria yang dipilih.</p>";
+            echo "<div><a href='javascript:window.close()' class='btn btn-secondary btn-sm mr-2'>Tutup Jendela</a> ";
+            echo "<a href='" . base_url('sales_order/pecah_faktur#content-faktur-h-import') . "' class='btn btn-primary btn-sm'>Buka Daftar Faktur H Import</a></div>";
+            echo "</div></body></html>";
+            return;
+        }
+
+        $list_faktur = [];
+        $total_all_grand = 0;
+
+        foreach ($faktur_rows as $faktur) {
+            $details = $this->M_SalesOrder->get_faktur_h_import_detail($faktur['id_import_h']);
+            $grand_total = (float)($faktur['grand_total'] ?? 0);
+            if ($grand_total <= 0 && !empty($details)) {
+                foreach ($details as $d) {
+                    $grand_total += (float)($d['total_harga'] ?? 0);
+                }
+            }
+            $total_all_grand += $grand_total;
+
+            $kontakNama = !empty($faktur['kontak_person']) ? $faktur['kontak_person'] : $faktur['customer_name'];
+            if (!empty($faktur['customer_name']) && $faktur['customer_name'] !== $kontakNama) {
+                $kontakNama = $faktur['customer_name'] . ' (' . $kontakNama . ')';
+            }
+
+            $fakturPrint = [
+                'id_pecah'            => $faktur['id_import_h'],
+                'no_faktur'           => $faktur['no_faktur'],
+                'parent_no_faktur'    => $faktur['parent_no_faktur'],
+                'tanggal_faktur'      => $faktur['tanggal_faktur'],
+                'tanggal_jatuh_tempo' => $faktur['tanggal_jatuh_tempo'],
+                'tempo'               => (int)($faktur['tempo'] ?: 30),
+                'full_customer_name'  => $kontakNama,
+                'customer_name'       => $faktur['customer_name'],
+                'nama_toko'           => $faktur['nama_toko'] ?: $faktur['customer_name'],
+                'ca_alamat'           => $faktur['alamat'],
+                'ca_kota'             => $faktur['kota'],
+                'customer_kd_rute'    => $faktur['kd_rute'] ?: 'SBY',
+                'salesman'            => $faktur['salesman'] ?: 'SALES',
+                'kd_customer'         => $faktur['kd_customer'] ?: '-',
+                'catatan'             => $faktur['catatan'],
+                'create_by'           => $faktur['create_by'],
+                'create_at'           => $faktur['create_at'],
+                'total_tonase'        => $faktur['total_tonase']
+            ];
+
+            $list_faktur[] = [
+                'faktur'        => $fakturPrint,
+                'details'       => $details,
+                'parent_faktur' => ['no_faktur' => $faktur['parent_no_faktur'] ?: '-'],
+                'grand_total'   => $grand_total
+            ];
+        }
+
+        $data['page_title']      = 'Cetak ' . count($list_faktur) . ' Faktur H Import (LX-310)';
+        $data['list_faktur']     = $list_faktur;
+        $data['total_all_grand'] = $total_all_grand;
+        $data['is_batch_print']  = true;
+        $data['back_url']        = base_url('sales_order/pecah_faktur#content-faktur-h-import');
+        $data['back_label']      = 'Daftar Faktur H Import';
+
+        $this->load->view('content/sales/faktur_pecah_print_lx310.php', $data);
+    }
+
+    /**
+     * Mengambil data rincian faktur H import via AJAX JSON untuk modal detail.
+     */
+    public function detail_faktur_h_import_json($id_import_h)
+    {
+        if (!$this->session->userdata('logged_in')) {
+            echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
+            return;
+        }
+
+        $faktur = $this->M_SalesOrder->get_faktur_h_import($id_import_h);
+        if (!$faktur) {
+            echo json_encode(['status' => 'error', 'message' => 'Data faktur tidak ditemukan.']);
+            return;
+        }
+
+        $details     = $this->M_SalesOrder->get_faktur_h_import_detail($id_import_h);
+        $pembayarans = $this->M_SalesOrder->get_faktur_h_import_pembayaran($id_import_h);
+
+        $this->load->model('M_Journal');
+        $jurnal_q = null;
+        $jurnal_a = null;
+        if (!empty($faktur['id_jurnal_q'])) {
+            $jurnal_q = $this->M_Journal->accounting_journal_detail_with_accounts((int)$faktur['id_jurnal_q']);
+        }
+        if (!empty($faktur['id_jurnal_a'])) {
+            $jurnal_a = $this->M_Journal->accounting_journal_detail_with_accounts((int)$faktur['id_jurnal_a']);
+        }
+
+        echo json_encode([
+            'status'      => 'success',
+            'faktur'      => $faktur,
+            'details'     => $details,
+            'pembayarans' => $pembayarans,
+            'jurnal_q'    => $jurnal_q,
+            'jurnal_a'    => $jurnal_a,
+        ]);
+    }
+
+    /**
+     * Mengambil detail Jurnal Pembayaran Acak (Q) dan Jurnal Kas Masuk (A) untuk Faktur H Import via AJAX JSON.
+     */
+    public function jurnal_pelunasan_faktur_h_import_json($id_import_h)
+    {
+        if (!$this->session->userdata('logged_in')) {
+            echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
+            return;
+        }
+
+        $faktur = $this->M_SalesOrder->get_faktur_h_import($id_import_h);
+        if (!$faktur) {
+            echo json_encode(['status' => 'error', 'message' => 'Faktur H Import tidak ditemukan.']);
+            return;
+        }
+
+        $this->load->model('M_Journal');
+        $jurnal_q = !empty($faktur['id_jurnal_q'])
+            ? $this->M_Journal->accounting_journal_detail_with_accounts((int)$faktur['id_jurnal_q'])
+            : null;
+        $jurnal_a = !empty($faktur['id_jurnal_a'])
+            ? $this->M_Journal->accounting_journal_detail_with_accounts((int)$faktur['id_jurnal_a'])
+            : null;
+
+        $pembayarans = $this->M_SalesOrder->get_faktur_h_import_pembayaran($id_import_h);
+
+        echo json_encode([
+            'status'      => 'success',
+            'faktur'      => $faktur,
+            'pembayarans' => $pembayarans,
+            'jurnal_q'    => $jurnal_q,
+            'jurnal_a'    => $jurnal_a,
+        ]);
+    }
+
+    /**
+     * Mengunduh template Excel (.xlsx) untuk Import Pelunasan Faktur H Import.
+     * Mendukung mode kosong/contoh (?mode=sample) atau langsung terisi daftar Faktur H Import yang belum lunas (?mode=unpaid / ?mode=all).
+     */
+    /**
+     * Mengunduh template Excel (.xlsx) untuk Import Pelunasan berdasarkan Faktur Z Induk pada Faktur H Import.
+     * Kolom jumlah_pembayaran dikosongkan agar pengguna mengisi total pembayaran Faktur Z.
+     */
+    public function template_import_pelunasan_faktur_h()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $this->_loadPhpSpreadsheetForFakturZ();
+        $this->M_SalesOrder->ensure_faktur_h_import_tables();
+
+        $mode          = strtolower(trim((string)($this->input->get('mode', true) ?: 'unpaid')));
+        $defaultMetode = trim((string)($this->input->get('metode', true) ?: 'Q Mandiri'));
+        $defaultSkema  = (int)($this->input->get('skema', true) !== null && $this->input->get('skema', true) !== '' ? $this->input->get('skema', true) : 20);
+        $defaultSkema  = ($defaultSkema === 40) ? 40 : (($defaultSkema === 0) ? 0 : 20);
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Pelunasan Faktur Z');
+
+        $maxMetodeSlots = 7;
+        $headers = ['no_faktur_z'];
+        for ($slot = 1; $slot <= $maxMetodeSlots; $slot++) {
+            $suffix = $slot === 1 ? '1' : '_' . $slot;
+            $headers[] = 'tanggal_pembayaran' . $suffix;
+            $headers[] = 'metode_pembayaran' . $suffix;
+            $headers[] = 'jumlah_pembayaran' . $suffix;
+        }
+        $headers = array_merge($headers, [
+            'skema_potongan',
+            'customer_name',
+            'jumlah_pecahan_h',
+            'total_tagihan_z',
+            'sisa_belum_lunas',
+        ]);
+        $sheet->fromArray($headers, null, 'A1');
+
+        $filter = [];
+        if ($this->_isRestrictedSalesUser()) {
+            $filter['create_by'] = $this->_getUsername();
+        }
+        $groupedZ = $this->M_SalesOrder->get_faktur_z_import_template_data($filter);
+
+        $rowIdx  = 2;
+        $written = 0;
+        if ($mode !== 'sample') {
+            foreach ($groupedZ as $z) {
+                if ($mode === 'unpaid' && (int)$z['belum_lunas_h'] <= 0) {
+                    continue;
+                }
+                if ($written >= 1000) {
+                    break;
+                }
+
+                $infoPecahan = $z['total_h'] . ' Faktur H (' . $z['belum_lunas_h'] . ' Belum Lunas)';
+                $rowValues = [$z['no_faktur_z']];
+                for ($slot = 1; $slot <= $maxMetodeSlots; $slot++) {
+                    $rowValues[] = ''; // Isi tanggal transaksi pada setiap termin pembayaran.
+                    $rowValues[] = $slot === 1
+                        ? (!empty($z['metode_pembayaran']) ? $z['metode_pembayaran'] : $defaultMetode)
+                        : '';
+                    $rowValues[] = ''; // Isi nominal untuk termin pembayaran ini.
+                }
+                $rowValues = array_merge($rowValues, [
+                    $z['skema_potongan'] !== null ? (int)$z['skema_potongan'] : $defaultSkema,
+                    $z['customer_name'],
+                    $infoPecahan,
+                    round($z['total_tagihan_z'], 2),
+                    round($z['sisa_belum_lunas'], 2),
+                ]);
+                $sheet->fromArray($rowValues, null, 'A' . $rowIdx);
+
+                $rowIdx++;
+                $written++;
+            }
+        } else {
+            // Mode contoh manual (?mode=sample)
+            $sampleRows = [
+                array_merge(
+                    ['ZINV2601001', date('Y-m-d'), 'Q Mandiri', 1500000, date('Y-m-d'), 'Q BRI', 500000],
+                    array_fill(0, ($maxMetodeSlots - 2) * 3, ''),
+                    [20, 'TOKO MAKMUR JAYA (BAPAK BUDI)', '2 Faktur H (2 Belum Lunas)', 2000000, 2000000]
+                ),
+                array_merge(
+                    ['ZINV2601002', date('Y-m-d'), 'Q Kas Ayat Silang', 1500000, '', '', ''],
+                    array_fill(0, ($maxMetodeSlots - 2) * 3, ''),
+                    [20, 'UD TANI SEJAHTERA (H. AHMAD)', '1 Faktur H (1 Belum Lunas)', 1500000, 1500000]
+                ),
+            ];
+            $sheet->fromArray($sampleRows, null, 'A2');
+            $rowIdx = 4;
+        }
+
+        $this->_applyPelunasanTemplateStyling($sheet, $rowIdx, $maxMetodeSlots);
+
+        $spreadsheet->setActiveSheetIndex(0);
+        $filename = 'template_pelunasan_faktur_z_import_' . date('Ymd_His') . '.xlsx';
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
+        exit;
+    }
+
+    /**
+     * Memproses Import Excel Pelunasan berdasarkan Faktur Z Induk pada Faktur H Import.
+     * Nominal pembayaran Faktur Z dialokasikan ke child Faktur H di tbso_faktur_h_import secara berurutan (FIFO);
+     * Jurnal Pembayaran Acak (Q) dan Jurnal Kas Masuk (A) dibuat sesuai porsi Faktur H yang terbayar.
+     */
+    public function import_pelunasan_faktur_h()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+        if (strtoupper((string)$this->input->method()) !== 'POST') {
+            show_error('Metode permintaan tidak diizinkan.', 405);
+            return;
+        }
+
+        $redirectTo = $this->input->post('redirect_to') ?: ($this->input->server('HTTP_REFERER') ?: 'sales_order/faktur_h_import');
         $file = $_FILES['file_pelunasan_h'] ?? null;
         if (!$file || (int)$file['error'] !== UPLOAD_ERR_OK) {
-            $this->session->set_flashdata('error', 'File Excel Pelunasan Faktur H belum dipilih atau gagal diunggah.');
+            $this->session->set_flashdata('error', 'File Excel Pelunasan Faktur Z belum dipilih atau gagal diunggah.');
             redirect($redirectTo);
             return;
         }
@@ -8245,7 +9505,18 @@ class C_SalesOrder extends CI_Controller
             if ($extension === 'csv') {
                 $reader = new \PhpOffice\PhpSpreadsheet\Reader\Csv();
                 $reader->setInputEncoding('UTF-8');
-                $reader->setAutoDetect(true);
+                // Deteksi pemisah CSV (koma atau titik koma) secara aman tanpa memanggil private setAutoDetect()
+                $firstLine = '';
+                $fpCsv = @fopen($file['tmp_name'], 'r');
+                if ($fpCsv) {
+                    $firstLine = (string)fgets($fpCsv);
+                    fclose($fpCsv);
+                }
+                if (substr_count($firstLine, ';') > substr_count($firstLine, ',')) {
+                    $reader->setDelimiter(';');
+                } else {
+                    $reader->setDelimiter(',');
+                }
                 $spreadsheet = $reader->load($file['tmp_name']);
                 $sheet = $spreadsheet->getActiveSheet();
             } else {
@@ -8254,14 +9525,17 @@ class C_SalesOrder extends CI_Controller
                 $reader->setReadEmptyCells(false);
 
                 $worksheetNames = $reader->listWorksheetNames($file['tmp_name']);
-                if (in_array('Pelunasan Faktur H', $worksheetNames, true)) {
+                if (in_array('Pelunasan Faktur Z', $worksheetNames, true)) {
+                    $reader->setLoadSheetsOnly(['Pelunasan Faktur Z']);
+                } elseif (in_array('Pelunasan Faktur H', $worksheetNames, true)) {
                     $reader->setLoadSheetsOnly(['Pelunasan Faktur H']);
                 } elseif (!empty($worksheetNames)) {
                     $reader->setLoadSheetsOnly([$worksheetNames[0]]);
                 }
 
                 $spreadsheet = $reader->load($file['tmp_name']);
-                $sheet = $spreadsheet->getSheetByName('Pelunasan Faktur H') ?: $spreadsheet->getActiveSheet();
+                $sheet = $spreadsheet->getSheetByName('Pelunasan Faktur Z')
+                    ?: ($spreadsheet->getSheetByName('Pelunasan Faktur H') ?: $spreadsheet->getActiveSheet());
             }
 
             $rows = $sheet->toArray(null, false, false, false);
@@ -8269,47 +9543,11 @@ class C_SalesOrder extends CI_Controller
             unset($spreadsheet, $sheet, $reader);
 
             if (count($rows) < 2) {
-                throw new \RuntimeException('File tidak memiliki baris data pelunasan Faktur H.');
+                throw new \RuntimeException('File tidak memiliki baris data pelunasan Faktur Z.');
             }
 
-            $headerAliases = [
-                'no_faktur'            => 'no_faktur',
-                'nomor_faktur'         => 'no_faktur',
-                'no_faktur_h'          => 'no_faktur',
-                'faktur_h'             => 'no_faktur',
-                'faktur'               => 'no_faktur',
-                'no_nota'              => 'no_faktur',
-                'tanggal_pembayaran'   => 'tanggal_pembayaran',
-                'tgl_pembayaran'       => 'tanggal_pembayaran',
-                'tanggal_bayar'        => 'tanggal_pembayaran',
-                'tgl_bayar'            => 'tanggal_pembayaran',
-                'tanggal_pelunasan'    => 'tanggal_pembayaran',
-                'tgl_pelunasan'        => 'tanggal_pembayaran',
-                'tanggal'              => 'tanggal_pembayaran',
-                'jumlah_pembayaran'    => 'jumlah_pembayaran',
-                'jumlah_bayar'         => 'jumlah_pembayaran',
-                'nominal_bayar'        => 'jumlah_pembayaran',
-                'nominal_pelunasan'    => 'jumlah_pembayaran',
-                'nominal'              => 'jumlah_pembayaran',
-                'total_bayar'          => 'jumlah_pembayaran',
-                'grand_total'          => 'jumlah_pembayaran',
-                'metode_pembayaran'    => 'metode_pembayaran',
-                'metode_bayar'         => 'metode_pembayaran',
-                'metode'               => 'metode_pembayaran',
-                'akun_kas'             => 'metode_pembayaran',
-                'kas_bank'             => 'metode_pembayaran',
-                'bank'                 => 'metode_pembayaran',
-                'skema_potongan'       => 'skema_potongan',
-                'skema'                => 'skema_potongan',
-                'potongan_persen'      => 'skema_potongan',
-                'nominal_bruto'        => 'nominal_bruto',
-                'bruto'                => 'nominal_bruto',
-                'nominal_potongan'     => 'nominal_potongan',
-                'potongan'             => 'nominal_potongan',
-                'parent_no_faktur'     => 'parent_no_faktur',
-                'faktur_induk'         => 'parent_no_faktur',
-                'no_faktur_z'          => 'parent_no_faktur',
-            ];
+            // Prioritaskan kolom no_faktur_z eksplisit agar tetap akurat walau file memiliki kolom tambahan
+            $headerAliases = $this->_buildPelunasanImportHeaderAliases(20, true);
 
             $headerMap = [];
             $headerRowIndex = 0;
@@ -8327,59 +9565,69 @@ class C_SalesOrder extends CI_Controller
                         }
                     }
                 }
-                if (isset($tempMap['no_faktur'])) {
+                if (isset($tempMap['no_faktur_z'])) {
+                    $headerMap = $tempMap;
+                    $headerRowIndex = $r;
+                    break;
+                } elseif (isset($tempMap['parent_no_faktur'])) {
+                    $tempMap['no_faktur_z'] = $tempMap['parent_no_faktur'];
+                    $headerMap = $tempMap;
+                    $headerRowIndex = $r;
+                    break;
+                } elseif (isset($tempMap['no_faktur_fallback'])) {
+                    $tempMap['no_faktur_z'] = $tempMap['no_faktur_fallback'];
                     $headerMap = $tempMap;
                     $headerRowIndex = $r;
                     break;
                 }
             }
 
-            if (!isset($headerMap['no_faktur'])) {
-                throw new \RuntimeException('Header kolom wajib "no_faktur" tidak ditemukan pada file Excel.');
+            if (!isset($headerMap['no_faktur_z'])) {
+                throw new \RuntimeException('Header kolom wajib "no_faktur_z" (No. Faktur Z Induk) tidak ditemukan pada file Excel.');
             }
 
-            $successCount = 0;
-            $skippedCount = 0;
-            $notFoundList = [];
-            $failedList   = [];
-            $username     = $this->_getUsername();
+            $username         = $this->_getUsername();
+            $restrictedCreate = $this->_isRestrictedSalesUser() ? $username : '';
+            $importBatch      = 'PELUNASAN-FZ-' . date('YmdHis');
+            $successZCount    = 0;
+            $successHCount    = 0;
+            $lunasHCount      = 0;
+            $partialHCount    = 0;
+            $skippedCount     = 0;
+            $alreadyPaidList  = [];
+            $leftoverInfoList = [];
+            $partialInfoList  = [];
+            $notFoundList     = [];
+            $failedList       = [];
 
-            $this->load->model('M_Journal');
-            $this->M_SalesOrder->ensure_faktur_z_pecah_tables();
+            $this->M_SalesOrder->ensure_faktur_h_import_tables();
 
             for ($r = $headerRowIndex + 1; $r < count($rows); $r++) {
                 $row = (array)$rows[$r];
-                $noFaktur = trim((string)($row[$headerMap['no_faktur']] ?? ''));
-                if ($noFaktur === '') {
+                $noFakturZ = trim((string)($row[$headerMap['no_faktur_z']] ?? ''));
+                if ($noFakturZ === '') {
                     continue;
                 }
 
-                $getVal = function ($canonicalKey, $default = '') use ($headerMap, $row) {
-                    if (!isset($headerMap[$canonicalKey])) return $default;
-                    $idx = $headerMap[$canonicalKey];
-                    $v = $row[$idx] ?? null;
+                $getVal = function ($key, $default = '') use ($row, $headerMap) {
+                    if (!isset($headerMap[$key])) return $default;
+                    $v = $row[$headerMap[$key]] ?? null;
                     return ($v !== null && trim((string)$v) !== '') ? trim((string)$v) : $default;
                 };
-
-                // Periksa jumlah pembayaran: jika kosong atau <= 0, lewati (belum lunas)
-                $rawJmlBayar = $getVal('jumlah_pembayaran', '');
-                if ($rawJmlBayar === '') {
-                    $skippedCount++;
-                    continue;
-                }
-
-                $jmlBayar = $this->_parseImportNumber($rawJmlBayar);
-                if ($jmlBayar <= 0) {
-                    $skippedCount++;
-                    continue;
-                }
 
                 $rawTgl = $getVal('tanggal_pembayaran', '');
                 $tglBayar = $rawTgl !== ''
                     ? $this->_parseImportExcelDate($rawTgl, $defaultTanggal ?: date('Y-m-d'))
                     : ($defaultTanggal ?: date('Y-m-d'));
 
-                $metode   = $getVal('metode_pembayaran', $defaultMetode);
+                // Periksa seluruh termin/metode pembayaran (mendukung hingga 20 metode pembayaran per baris Faktur Z)
+                $paymentSplits = $this->_extractPelunasanPaymentSplits($getVal, $defaultMetode, $tglBayar, 20);
+
+                if (empty($paymentSplits)) {
+                    $skippedCount++;
+                    continue;
+                }
+
                 $skemaRaw = $getVal('skema_potongan', '');
                 $hasExplicitSkema = ($skemaRaw !== '');
                 if ($hasExplicitSkema) {
@@ -8388,420 +9636,398 @@ class C_SalesOrder extends CI_Controller
                 } else {
                     $skemaExplicit = null;
                 }
+                $ketCustom = $getVal('keterangan', '');
 
-                // Cari data Faktur Pecahan H di tbso_faktur_z_pecah beserta rasio terhadap Faktur Z Induk
-                $faktur = $this->db->select('
-                    p.*,
-                    COALESCE(fp.tanggal_faktur, p.tanggal_faktur) AS tanggal_faktur,
-                    COALESCE(MAX(ca.kontak_person), "") AS kontak_person,
-                    MAX(ca.nama_toko) AS nama_toko,
-                    COALESCE(SUM(pd.total_harga), 0) AS grand_total,
-                    COALESCE(MAX(fz_tot.total_faktur_z), 0) AS total_faktur_z,
-                    COALESCE(MAX(ph_tot.total_semua_h), 0) AS total_semua_h
-                ')
-                ->from('tbso_faktur_z_pecah p')
-                ->join('tbso_faktur_penjualan fp', 'fp.id_faktur = p.parent_id_faktur', 'left')
-                ->join('tb_customer_acak ca', 'ca.kd_customer = p.kd_customer', 'left')
-                ->join('tbso_faktur_z_pecah_detail pd', 'pd.id_pecah = p.id_pecah', 'left')
-                ->join('(SELECT id_faktur, COALESCE(SUM(total_harga), 0) AS total_faktur_z FROM tbso_faktur_detail GROUP BY id_faktur) fz_tot', 'fz_tot.id_faktur = p.parent_id_faktur', 'left')
-                ->join('(SELECT p2.parent_id_faktur, COALESCE(SUM(pd2.total_harga), 0) AS total_semua_h FROM tbso_faktur_z_pecah p2 JOIN tbso_faktur_z_pecah_detail pd2 ON pd2.id_pecah = p2.id_pecah WHERE p2.status != "cancelled" GROUP BY p2.parent_id_faktur) ph_tot', 'ph_tot.parent_id_faktur = p.parent_id_faktur', 'left')
-                ->where('p.no_faktur', $noFaktur)
-                ->group_by('p.id_pecah')
-                ->get()->row_array();
+                $paidChildForThisZ = 0;
+                $zFoundAnyChild    = false;
+                $zHasUnpaid        = false;
+                $sisaDanaTotalZ    = 0.0;
 
-                if (!$faktur) {
-                    $notFoundList[] = $noFaktur;
-                    continue;
+                // Proses setiap metode pembayaran secara berurutan (FIFO)
+                foreach ($paymentSplits as $splitItem) {
+                    $metode         = $splitItem['metode'];
+                    $jmlBayar       = $splitItem['jumlah'];
+                    $tglBayarTermin = !empty($splitItem['tanggal']) ? $splitItem['tanggal'] : $tglBayar;
+
+                    // Ambil seluruh child Faktur H Import di bawah Faktur Z Induk secara FIFO
+                    $childFakturs = $this->M_SalesOrder->get_child_faktur_h_import_by_z($noFakturZ, $restrictedCreate);
+                    if (empty($childFakturs)) {
+                        continue;
+                    }
+                    $zFoundAnyChild = true;
+
+                    // Saring child Faktur H yang belum lunas (termasuk status 'sebagian' yang masih memiliki sisa tagihan)
+                    $unpaidChildren = [];
+                    foreach ($childFakturs as $child) {
+                        $tagihanH     = round((float)($child['grand_total'] ?? 0), 2);
+                        $sudahBayarH  = round((float)($child['total_bayar'] ?? 0), 2);
+                        $sisaTagihanH = max(0.0, round($tagihanH - $sudahBayarH, 2));
+                        $statusChild  = strtolower(trim((string)($child['status_bayar'] ?? '')));
+                        if ($statusChild !== 'lunas' && $sisaTagihanH > 0.01) {
+                            $child['_tagihan_h']      = $tagihanH;
+                            $child['_sudah_bayar_h']  = $sudahBayarH;
+                            $child['_sisa_tagihan_h'] = $sisaTagihanH;
+                            $unpaidChildren[]         = $child;
+                        }
+                    }
+
+                    if (empty($unpaidChildren)) {
+                        $sisaDanaTotalZ += round($jmlBayar, 2);
+                        continue;
+                    }
+                    $zHasUnpaid = true;
+
+                    // Alokasikan dana pembayaran Faktur Z ke masing-masing child Faktur H secara berurutan (FIFO)
+                    $sisaDanaBayar = round($jmlBayar, 2);
+
+                    foreach ($unpaidChildren as $child) {
+                        if ($sisaDanaBayar <= 0.01) {
+                            break;
+                        }
+
+                        $tagihanH     = (float)$child['_tagihan_h'];
+                        $sisaTagihanH = (float)$child['_sisa_tagihan_h'];
+                        if ($tagihanH <= 0 || $sisaTagihanH <= 0.01) {
+                            continue;
+                        }
+
+                        $bayarChild = round(min($sisaDanaBayar, $sisaTagihanH), 2);
+                        if ($bayarChild <= 0.01) {
+                            break;
+                        }
+
+                        $isFullPayChild = ($sisaTagihanH - $bayarChild) <= 0.01;
+                        $ketChild = $ketCustom !== ''
+                            ? $ketCustom
+                            : (($isFullPayChild ? 'Pelunasan ' : 'Pembayaran Sebagian ') . $child['no_faktur'] . ' (Faktur Z ' . $noFakturZ . ')');
+
+                        $childSkemaDb = (isset($child['skema_potongan']) && $child['skema_potongan'] !== null && $child['skema_potongan'] !== '')
+                            ? (int)$child['skema_potongan']
+                            : $defaultSkema;
+                        $skemaChild = $hasExplicitSkema ? $skemaExplicit : (($childSkemaDb === 40) ? 40 : (($childSkemaDb === 0) ? 0 : 20));
+
+                        $res = $this->M_SalesOrder->proses_pelunasan_faktur_h_import((int)$child['id_import_h'], [
+                            'incremental'        => true,
+                            'tanggal_pembayaran' => $tglBayarTermin,
+                            'jumlah_bayar'       => $bayarChild,
+                            'metode_pembayaran'  => $metode,
+                            'skema_potongan'     => $skemaChild,
+                            'parent_no_faktur'   => $noFakturZ,
+                            'keterangan'         => $ketChild,
+                            'import_batch'       => $importBatch,
+                            'create_by'          => $username,
+                        ]);
+
+                        if (!empty($res['success'])) {
+                            $paidChildForThisZ++;
+                            $successHCount++;
+                            $resData = $res['data'] ?? [];
+                            if (($resData['status_bayar'] ?? '') === 'lunas') {
+                                $lunasHCount++;
+                            } else {
+                                $partialHCount++;
+                                $sisaBaru = (float)($resData['sisa_tagihan'] ?? max(0, $sisaTagihanH - $bayarChild));
+                                $partialInfoList[] = "{$child['no_faktur']} (bayar Rp " . number_format($bayarChild, 0, ',', '.') . ", sisa Rp " . number_format($sisaBaru, 0, ',', '.') . ")";
+                            }
+                            $sisaDanaBayar = max(0, round($sisaDanaBayar - $bayarChild, 2));
+                        } else {
+                            $failedList[] = $child['no_faktur'] . ' (' . ($res['message'] ?? 'Gagal') . ')';
+                        }
+                    }
+
+                    if ($sisaDanaBayar > 0.01) {
+                        $sisaDanaTotalZ += $sisaDanaBayar;
+                    }
                 }
 
-                $totZ      = (float)($faktur['total_faktur_z'] ?? 0);
-                $totSemuaH = (float)($faktur['total_semua_h'] ?? 0);
-                $fakturSkemaDb = (isset($faktur['skema_potongan']) && $faktur['skema_potongan'] !== null && $faktur['skema_potongan'] !== '')
-                    ? (int)$faktur['skema_potongan']
-                    : $defaultSkema;
-                if ($totZ > 0 && $totSemuaH > 0 && ($totSemuaH / $totZ) >= 0.98) {
-                    $skema = 0;
-                } elseif ($hasExplicitSkema) {
-                    $skema = $skemaExplicit;
-                } else {
-                    $skema = ($fakturSkemaDb === 40) ? 40 : (($fakturSkemaDb === 0) ? 0 : 20);
-                }
-
-                $pembagi = ($skema === 40) ? 0.6 : (($skema === 20) ? 0.8 : 1.0);
-                $rawBruto = $getVal('nominal_bruto', '');
-                $rawPot   = $getVal('nominal_potongan', '');
-
-                $bruto = $rawBruto !== '' ? $this->_parseImportNumber($rawBruto) : round($jmlBayar / $pembagi, 2);
-                $pot   = $rawPot !== '' ? $this->_parseImportNumber($rawPot) : max(0, round($bruto - $jmlBayar, 2));
-
-                $paymentData = [
-                    'tanggal_pembayaran' => $tglBayar,
-                    'metode_pembayaran'  => $metode,
-                    'jumlah_bayar'       => $jmlBayar,
-                    'skema_potongan'     => $skema,
-                    'nominal_bruto'      => $bruto,
-                    'nominal_potongan'   => $pot,
-                    'parent_no_faktur'   => $faktur['parent_no_faktur'] ?: $getVal('parent_no_faktur', ''),
-                ];
-
-                $this->db->trans_start();
-
-                // Hapus jurnal lama jika ada
-                if (!empty($faktur['id_jurnal_q'])) {
-                    $this->M_Journal->delete_journal((int)$faktur['id_jurnal_q']);
-                }
-                if (!empty($faktur['id_jurnal_a'])) {
-                    $this->M_Journal->delete_journal((int)$faktur['id_jurnal_a']);
-                }
-
-                // Buat Jurnal Pembayaran Acak (Q) dan Jurnal Kas Masuk (A)
-                $jurnalRes = $this->M_Journal->post_jurnal_pelunasan_faktur_z_pecah($faktur, $paymentData);
-                if (empty($jurnalRes['id_jurnal_q']) || empty($jurnalRes['id_jurnal_a'])) {
-                    $this->db->trans_rollback();
-                    $failedList[] = $noFaktur;
-                    continue;
-                }
-
-                $updateData = [
-                    'status_bayar'      => 'lunas',
-                    'total_bayar'       => $jmlBayar,
-                    'sisa_tagihan'      => 0,
-                    'tanggal_bayar'     => $tglBayar,
-                    'metode_pembayaran' => $metode,
-                    'skema_potongan'    => $skema,
-                    'nominal_bruto'     => $bruto,
-                    'nominal_potongan'  => $pot,
-                    'id_jurnal_q'       => $jurnalRes['id_jurnal_q'],
-                    'nomor_jurnal_q'    => $jurnalRes['nomor_jurnal_q'],
-                    'id_jurnal_a'       => $jurnalRes['id_jurnal_a'],
-                    'nomor_jurnal_a'    => $jurnalRes['nomor_jurnal_a'],
-                    'update_by'         => $username,
-                    'update_at'         => date('Y-m-d H:i:s'),
-                ];
-                $this->db->where('id_pecah', (int)$faktur['id_pecah'])->update('tbso_faktur_z_pecah', $updateData);
-
-                $this->db->trans_complete();
-
-                if ($this->db->trans_status() === false) {
-                    $failedList[] = $noFaktur;
-                } else {
-                    $successCount++;
+                if (!$zFoundAnyChild) {
+                    $notFoundList[] = $noFakturZ;
+                } elseif (!$zHasUnpaid && $paidChildForThisZ === 0) {
+                    $alreadyPaidList[] = $noFakturZ;
+                } elseif ($paidChildForThisZ > 0) {
+                    $successZCount++;
+                    if ($sisaDanaTotalZ > 0.01) {
+                        $leftoverInfoList[] = "{$noFakturZ} ({$paidChildForThisZ} termin/Faktur H terbayar, kelebihan dana Rp " . number_format($sisaDanaTotalZ, 0, ',', '.') . " setelah seluruh Faktur H lunas)";
+                    }
                 }
             }
 
-            if ($successCount === 0 && empty($notFoundList) && empty($failedList)) {
+            if ($successHCount === 0 && empty($notFoundList) && empty($failedList) && empty($alreadyPaidList)) {
                 if ($skippedCount > 0) {
-                    $this->session->set_flashdata('info', "Tidak ada faktur yang dilunasi. Sebanyak {$skippedCount} baris faktur dilewati karena kolom jumlah pembayaran dikosongkan (belum lunas).");
+                    $this->session->set_flashdata('info', "Tidak ada faktur yang dilunasi. Sebanyak {$skippedCount} baris Faktur Z dilewati karena kolom jumlah pembayaran dikosongkan (belum dibayar).");
                     redirect($redirectTo);
                     return;
                 }
-                throw new \RuntimeException('Tidak ada baris data nomor Faktur H yang valid pada file Excel.');
+                throw new \RuntimeException('Tidak ada baris data nomor Faktur Z yang valid pada file Excel.');
             }
 
-            if ($successCount > 0) {
-                $msg = "Import Pelunasan Faktur Pecahan H berhasil! <strong>{$successCount} Faktur H</strong> telah dilunasi beserta pembuatan <strong>Jurnal Pembayaran Acak (Q)</strong> dan <strong>Jurnal Kas Masuk (A)</strong>.";
-                if ($skippedCount > 0) {
-                    $msg .= " <br><small class='text-muted'>Informasi: {$skippedCount} faktur belum lunas dilewati (kolom jumlah pembayaran dikosongi).</small>";
-                }
-                if (!empty($notFoundList)) {
-                    $previewNotFound = implode(', ', array_slice($notFoundList, 0, 8));
-                    if (count($notFoundList) > 8) $previewNotFound .= ', dll.';
-                    $msg .= "<br><span class='text-warning'><i class='fas fa-exclamation-triangle'></i> {$previewNotFound} tidak ditemukan di database.</span>";
-                }
+            if ($successHCount > 0) {
+                $msg = "Import Pelunasan berdasarkan Faktur Z berhasil! Sebanyak <strong>{$successZCount} Faktur Z</strong>.";
                 if (!empty($failedList)) {
                     $msg .= "<br><span class='text-danger'><i class='fas fa-times-circle'></i> Faktur gagal diproses: " . implode(', ', $failedList) . "</span>";
                 }
                 $this->session->set_flashdata('success', $msg);
             } else {
-                $this->session->set_flashdata('error', "Gagal mengimpor pelunasan Faktur H. Tidak ditemukan faktur yang cocok atau terjadi kegagalan database.");
+                $detailReasons = [];
+                if (!empty($alreadyPaidList)) {
+                    $detailReasons[] = 'Seluruh Faktur H pada Faktur Z tersebut sudah berstatus lunas (' . implode(', ', array_slice($alreadyPaidList, 0, 5)) . ')';
+                }
+                if (!empty($notFoundList)) {
+                    $detailReasons[] = 'Faktur Z tidak ditemukan / belum memiliki Faktur H: ' . implode(', ', array_slice($notFoundList, 0, 8));
+                }
+                if (!empty($failedList)) {
+                    $detailReasons[] = 'Detail: ' . implode('; ', array_slice($failedList, 0, 5));
+                }
+                $reasonText = !empty($detailReasons) ? implode(' | ', $detailReasons) : 'Tidak ditemukan Faktur Z yang cocok atau terjadi kegagalan database.';
+                $this->session->set_flashdata('error', 'Belum ada Faktur H yang dilunasi. ' . $reasonText);
             }
-
         } catch (\Throwable $e) {
-            $this->session->set_flashdata('error', 'Gagal mengimpor pelunasan Faktur H: ' . $e->getMessage());
+            $this->session->set_flashdata('error', 'Gagal mengimpor pelunasan Faktur Z: ' . $e->getMessage());
         }
 
         redirect($redirectTo);
     }
 
     /**
-     * Membatalkan (Unpost) Pelunasan Faktur Pecahan H (Sistem) dan menghapus Jurnal Q & A terkait.
+     * Melunasi 1 Faktur H Import secara langsung dari form modal di halaman Faktur H Import.
      */
-    public function unpost_pelunasan_faktur_z_pecah($id_pecah)
+    public function lunasi_faktur_h_import()
     {
         if (!$this->session->userdata('logged_in')) {
             redirect('Auth');
             return;
         }
 
-        $redirectTo = $this->input->server('HTTP_REFERER') ?: 'sales_order/pecah_faktur#content-faktur-h';
-        $faktur = $this->db->get_where('tbso_faktur_z_pecah', ['id_pecah' => (int)$id_pecah])->row_array();
-        if (!$faktur) {
-            $this->session->set_flashdata('error', 'Faktur Pecahan H tidak ditemukan.');
-            redirect($redirectTo);
-            return;
+        $id_import_h         = (int)$this->input->post('id_import_h');
+        $tanggal_pembayaran  = trim((string)($this->input->post('tanggal_pembayaran', true) ?: date('Y-m-d')));
+        $jumlah_bayar        = $this->_parseImportNumber($this->input->post('jumlah_bayar', true));
+        $metode_pembayaran   = trim((string)($this->input->post('metode_pembayaran', true) ?: 'Q Mandiri'));
+        $jumlah_bayar_2      = $this->_parseImportNumber($this->input->post('jumlah_bayar_2', true));
+        $metode_pembayaran_2 = trim((string)($this->input->post('metode_pembayaran_2', true) ?: ''));
+        $skema_potongan      = (int)$this->input->post('skema_potongan', true);
+        $parent_no_faktur    = trim((string)$this->input->post('parent_no_faktur', true));
+        $keterangan          = trim((string)$this->input->post('keterangan', true));
+        $redirectTo          = $this->input->post('redirect_to') ?: 'sales_order/faktur_h_import';
+
+        $fhExisting = $this->M_SalesOrder->get_faktur_h_import($id_import_h);
+        $isIncremental = $fhExisting && strtolower(trim((string)($fhExisting['status_bayar'] ?? ''))) === 'sebagian';
+
+        $splits = [];
+        if ($jumlah_bayar > 0 || $jumlah_bayar_2 <= 0) {
+            $splits[] = ['metode' => $metode_pembayaran, 'jumlah' => $jumlah_bayar];
+        }
+        if ($jumlah_bayar_2 > 0) {
+            $splits[] = ['metode' => ($metode_pembayaran_2 !== '' ? $metode_pembayaran_2 : $metode_pembayaran), 'jumlah' => $jumlah_bayar_2];
         }
 
-        $this->load->model('M_Journal');
-        $this->db->trans_start();
-
-        if (!empty($faktur['id_jurnal_q'])) {
-            $this->M_Journal->delete_journal((int)$faktur['id_jurnal_q']);
+        $res = ['success' => false, 'message' => 'Gagal melunasi Faktur H.'];
+        $jurnalQList = [];
+        $jurnalAList = [];
+        foreach ($splits as $idx => $sp) {
+            $useIncremental = $isIncremental || ($idx > 0);
+            $res = $this->M_SalesOrder->proses_pelunasan_faktur_h_import($id_import_h, [
+                'incremental'        => $useIncremental,
+                'tanggal_pembayaran' => $tanggal_pembayaran,
+                'jumlah_bayar'       => $sp['jumlah'],
+                'metode_pembayaran'  => $sp['metode'],
+                'skema_potongan'     => $skema_potongan,
+                'parent_no_faktur'   => $parent_no_faktur,
+                'keterangan'         => $keterangan,
+                'create_by'          => $this->_getUsername(),
+            ]);
+            if (empty($res['success'])) {
+                break;
+            }
+            $d = $res['data'] ?? [];
+            if (!empty($d['nomor_jurnal_q'])) $jurnalQList[] = $d['nomor_jurnal_q'];
+            if (!empty($d['nomor_jurnal_a'])) $jurnalAList[] = $d['nomor_jurnal_a'];
         }
-        if (!empty($faktur['id_jurnal_a'])) {
-            $this->M_Journal->delete_journal((int)$faktur['id_jurnal_a']);
-        }
 
-        $this->db->where('id_pecah', (int)$id_pecah)->update('tbso_faktur_z_pecah', [
-            'status_bayar'      => 'belum_lunas',
-            'total_bayar'       => 0,
-            'sisa_tagihan'      => 0,
-            'tanggal_bayar'     => null,
-            'metode_pembayaran' => null,
-            'nominal_bruto'     => 0,
-            'nominal_potongan'  => 0,
-            'id_jurnal_q'       => null,
-            'nomor_jurnal_q'    => null,
-            'id_jurnal_a'       => null,
-            'nomor_jurnal_a'    => null,
-            'update_by'         => $this->_getUsername(),
-            'update_at'         => date('Y-m-d H:i:s'),
-        ]);
-
-        $this->db->trans_complete();
-
-        if ($this->db->trans_status() === false) {
-            $this->session->set_flashdata('error', 'Gagal membatalkan pelunasan Faktur Pecahan ' . $faktur['no_faktur']);
+        if (!empty($res['success'])) {
+            $jurnalInfo = "Jurnal Q: <strong>" . (!empty($jurnalQList) ? implode(', ', $jurnalQList) : '-') . "</strong>";
+            if (!empty($jurnalAList)) {
+                $jurnalInfo .= " | Jurnal A: <strong>" . implode(', ', $jurnalAList) . "</strong>";
+            }
+            $this->session->set_flashdata('success', $res['message'] . " ({$jurnalInfo})");
         } else {
-            $this->session->set_flashdata('success', 'Pelunasan Faktur Pecahan <strong>' . $faktur['no_faktur'] . '</strong> berhasil dibatalkan (Unpost). Jurnal pelunasan terkait telah dihapus.');
+            $this->session->set_flashdata('error', $res['message'] ?? 'Gagal melunasi Faktur H.');
         }
 
         redirect($redirectTo);
     }
 
     /**
-     * Membatalkan (Unpost) Pelunasan Beberapa Faktur Pecahan H Sekaligus (Batch).
+     * Melunasi banyak Faktur H Import sekaligus (Batch Pelunasan via Checkbox).
      */
-    public function unpost_pelunasan_faktur_z_pecah_batch()
+    public function lunasi_faktur_h_import_batch()
     {
         if (!$this->session->userdata('logged_in')) {
             redirect('Auth');
             return;
         }
 
-        $redirectTo = $this->input->post('redirect_to') ?: ($this->input->server('HTTP_REFERER') ?: 'sales_order/pecah_faktur#content-faktur-h');
-        $rawIds = $this->input->post('ids');
-        $ids = [];
-        if (is_array($rawIds)) {
-            $ids = array_filter(array_map('intval', $rawIds));
-        } elseif (is_string($rawIds) && trim($rawIds) !== '') {
-            $ids = array_filter(array_map('intval', explode(',', trim($rawIds))));
+        $ids = $this->input->post('ids');
+        if (is_string($ids)) {
+            $ids = explode(',', $ids);
         }
+        $ids = array_values(array_filter(array_map('intval', (array)$ids)));
+        $redirectTo = $this->input->post('redirect_to') ?: 'sales_order/faktur_h_import';
 
         if (empty($ids)) {
-            $this->session->set_flashdata('error', 'Pilih minimal satu Faktur Pecahan H untuk dibatalkan pelunasannya.');
+            $this->session->set_flashdata('error', 'Tidak ada Faktur H Import yang dipilih untuk dilunasi.');
             redirect($redirectTo);
             return;
         }
 
-        $fakturs = $this->db->where_in('id_pecah', $ids)->get('tbso_faktur_z_pecah')->result_array();
-        if (empty($fakturs)) {
-            $this->session->set_flashdata('error', 'Data Faktur Pecahan H tidak ditemukan.');
-            redirect($redirectTo);
-            return;
-        }
+        $tanggal_pembayaran = trim((string)($this->input->post('tanggal_pembayaran', true) ?: ''));
+        $metode_pembayaran  = trim((string)($this->input->post('metode_pembayaran', true) ?: 'Q Mandiri'));
+        $skema_potongan     = (int)($this->input->post('skema_potongan', true) !== null && $this->input->post('skema_potongan', true) !== '' ? $this->input->post('skema_potongan', true) : 20);
+        $keterangan         = trim((string)$this->input->post('keterangan', true));
+        $username           = $this->_getUsername();
+        $batchCode          = 'BATCH-LUNAS-FH-' . date('YmdHis');
 
-        $this->load->model('M_Journal');
-        $success = 0;
-        $username = $this->_getUsername();
+        $successCount = 0;
+        foreach ($ids as $id) {
+            $fh = $this->M_SalesOrder->get_faktur_h_import($id);
+            if (!$fh) continue;
 
-        foreach ($fakturs as $f) {
-            $this->db->trans_start();
-
-            if (!empty($f['id_jurnal_q'])) {
-                $this->M_Journal->delete_journal((int)$f['id_jurnal_q']);
-            }
-            if (!empty($f['id_jurnal_a'])) {
-                $this->M_Journal->delete_journal((int)$f['id_jurnal_a']);
-            }
-
-            $this->db->where('id_pecah', (int)$f['id_pecah'])->update('tbso_faktur_z_pecah', [
-                'status_bayar'      => 'belum_lunas',
-                'total_bayar'       => 0,
-                'sisa_tagihan'      => 0,
-                'tanggal_bayar'     => null,
-                'metode_pembayaran' => null,
-                'nominal_bruto'     => 0,
-                'nominal_potongan'  => 0,
-                'id_jurnal_q'       => null,
-                'nomor_jurnal_q'    => null,
-                'id_jurnal_a'       => null,
-                'nomor_jurnal_a'    => null,
-                'update_by'         => $username,
-                'update_at'         => date('Y-m-d H:i:s'),
+            $tgl = $tanggal_pembayaran !== '' ? $tanggal_pembayaran : ($fh['tanggal_faktur'] ?: date('Y-m-d'));
+            $res = $this->M_SalesOrder->proses_pelunasan_faktur_h_import($id, [
+                'tanggal_pembayaran' => $tgl,
+                'jumlah_bayar'       => (float)($fh['grand_total'] ?? 0),
+                'metode_pembayaran'  => $metode_pembayaran,
+                'skema_potongan'     => $skema_potongan,
+                'keterangan'         => $keterangan ?: ('Pelunasan Batch Faktur H ' . $fh['no_faktur']),
+                'import_batch'       => $batchCode,
+                'create_by'          => $username,
             ]);
-
-            $this->db->trans_complete();
-            if ($this->db->trans_status() !== false) {
-                $success++;
+            if (!empty($res['success'])) {
+                $successCount++;
             }
         }
 
-        $this->session->set_flashdata('success', "Sebanyak <strong>{$success} Faktur Pecahan H</strong> berhasil dibatalkan pelunasannya (Unpost).");
+        if ($successCount > 0) {
+            $this->session->set_flashdata('success', "Berhasil melunasi <strong>{$successCount} Faktur H Import</strong> sekaligus beserta pembuatan <strong>Jurnal Pembayaran Acak (Q)</strong> dan <strong>Jurnal Kas Masuk (A)</strong>.");
+        } else {
+            $this->session->set_flashdata('error', 'Gagal memproses pelunasan batch Faktur H Import.');
+        }
+
         redirect($redirectTo);
     }
 
     /**
-     * Mengambil data rincian ayat jurnal pelunasan (Jurnal Q & Jurnal A) Faktur Pecahan H dalam format JSON untuk modal pop-up.
+     * Membatalkan (Unpost) pelunasan 1 Faktur H Import beserta Jurnal Acak (Q) dan Jurnal (A)-nya.
      */
-    public function jurnal_pelunasan_faktur_z_pecah_json($id_pecah)
-    {
-        $this->output->set_content_type('application/json');
-
-        if (!$this->session->userdata('logged_in')) {
-            echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
-            return;
-        }
-
-        try {
-            $faktur = $this->db->select('p.*, ca.kontak_person, ca.nama_toko')
-                ->from('tbso_faktur_z_pecah p')
-                ->join('tb_customer_acak ca', 'ca.kd_customer = p.kd_customer', 'left')
-                ->where('p.id_pecah', (int)$id_pecah)
-                ->get()->row_array();
-
-            if (!$faktur) {
-                echo json_encode(['status' => 'error', 'message' => 'Faktur Pecahan H tidak ditemukan.']);
-                return;
-            }
-
-            $this->load->model('M_Journal');
-            $jurnal_q = !empty($faktur['id_jurnal_q'])
-                ? $this->M_Journal->accounting_journal_detail_with_accounts((int)$faktur['id_jurnal_q'])
-                : null;
-            $jurnal_a = !empty($faktur['id_jurnal_a'])
-                ? $this->M_Journal->accounting_journal_detail_with_accounts((int)$faktur['id_jurnal_a'])
-                : null;
-
-            echo json_encode([
-                'status'   => 'success',
-                'faktur'   => $faktur,
-                'jurnal_q' => $jurnal_q,
-                'jurnal_a' => $jurnal_a,
-            ]);
-        } catch (\Throwable $e) {
-            echo json_encode([
-                'status'  => 'error',
-                'message' => 'Gagal memuat jurnal pelunasan: ' . $e->getMessage()
-            ]);
-        }
-    }
-
-    /**
-     * Mengambil detail Jurnal Penjualan (SJ) dan Jurnal HPP (Goods Issue) milik Faktur Pecahan H dalam format JSON.
-     */
-    public function jurnal_penjualan_faktur_z_pecah_json($id_pecah)
-    {
-        $this->output->set_content_type('application/json');
-
-        if (!$this->session->userdata('logged_in')) {
-            echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
-            return;
-        }
-
-        try {
-            $faktur = $this->db->select('p.*, ca.kontak_person, ca.nama_toko')
-                ->from('tbso_faktur_z_pecah p')
-                ->join('tb_customer_acak ca', 'ca.kd_customer = p.kd_customer', 'left')
-                ->where('p.id_pecah', (int)$id_pecah)
-                ->get()->row_array();
-
-            if (!$faktur) {
-                echo json_encode(['status' => 'error', 'message' => 'Faktur Pecahan H tidak ditemukan.']);
-                return;
-            }
-
-            $this->load->model('M_Journal');
-            // Jika belum punya id_jurnal_penjualan, generate otomatis
-            if (empty($faktur['id_jurnal_penjualan'])) {
-                $journalResult = $this->M_Journal->post_jurnal_penjualan_faktur_h((int)$id_pecah);
-                if (empty($journalResult['id_jurnal_penjualan'])) {
-                    echo json_encode(['status' => 'error', 'message' => 'Jurnal faktur tidak dibuat karena periode fiskal tidak OPEN.']);
-                    return;
-                }
-                if (!empty($faktur['parent_no_faktur'])) {
-                    $this->M_Journal->void_jurnal_faktur_z_induk($faktur['parent_no_faktur']);
-                }
-                $faktur = $this->db->select('p.*, ca.kontak_person, ca.nama_toko')
-                    ->from('tbso_faktur_z_pecah p')
-                    ->join('tb_customer_acak ca', 'ca.kd_customer = p.kd_customer', 'left')
-                    ->where('p.id_pecah', (int)$id_pecah)
-                    ->get()->row_array();
-            }
-
-            $jurnal_penjualan = !empty($faktur['id_jurnal_penjualan'])
-                ? $this->M_Journal->accounting_journal_detail_with_accounts((int)$faktur['id_jurnal_penjualan'])
-                : null;
-            $jurnal_hpp = !empty($faktur['id_jurnal_hpp'])
-                ? $this->M_Journal->accounting_journal_detail_with_accounts((int)$faktur['id_jurnal_hpp'])
-                : null;
-
-            echo json_encode([
-                'status'           => 'success',
-                'faktur'           => $faktur,
-                'jurnal_penjualan' => $jurnal_penjualan,
-                'jurnal_hpp'       => $jurnal_hpp,
-            ]);
-        } catch (\Throwable $e) {
-            echo json_encode([
-                'status'  => 'error',
-                'message' => 'Gagal memuat jurnal penjualan: ' . $e->getMessage()
-            ]);
-        }
-    }
-
-    /**
-     * Menjalankan sinkronisasi massal Jurnal Penjualan untuk seluruh Faktur Pecahan H
-     * dan memastikan seluruh Faktur Z Induk terkait status jurnalnya di-void (digantikan oleh H).
-     */
-    public function sinkronkan_jurnal_penjualan_faktur_h()
+    public function unpost_pelunasan_faktur_h_import($id_import_h)
     {
         if (!$this->session->userdata('logged_in')) {
             redirect('Auth');
             return;
         }
 
-        $this->load->model('M_Journal');
-        $this->load->model('M_SalesOrder');
-        $this->M_SalesOrder->ensure_faktur_z_pecah_tables();
-
-        $fakturs = $this->db->select('id_pecah, no_faktur, parent_no_faktur')
-            ->from('tbso_faktur_z_pecah')
-            ->where('status !=', 'cancelled')
-            ->get()->result_array();
-
-        $count = 0;
-        $parentsVoided = [];
-        foreach ($fakturs as $fh) {
-            $journalResult = $this->M_Journal->post_jurnal_penjualan_faktur_h((int)$fh['id_pecah']);
-            if (empty($journalResult['id_jurnal_penjualan'])) continue;
-            $count++;
-            if (!empty($fh['parent_no_faktur']) && !isset($parentsVoided[$fh['parent_no_faktur']])) {
-                $this->M_Journal->void_jurnal_faktur_z_induk($fh['parent_no_faktur']);
-                $parentsVoided[$fh['parent_no_faktur']] = true;
-            }
+        $faktur = $this->M_SalesOrder->get_faktur_h_import($id_import_h);
+        if ($faktur) {
+            $this->M_SalesOrder->unpost_pelunasan_faktur_h_import((int)$id_import_h);
+            $this->session->set_flashdata('success', "Pelunasan serta Jurnal Acak (Q) & Jurnal (A) untuk Faktur {$faktur['no_faktur']} berhasil di-unpost/dibatalkan.");
+        } else {
+            $this->session->set_flashdata('error', 'Faktur H Import tidak ditemukan.');
         }
 
-        $this->session->set_flashdata('success', "Berhasil mensinkronkan Jurnal Penjualan untuk <strong>{$count}</strong> Faktur Pecahan H. Seluruh jurnal penjualan resmi telah diakui dan siap masuk ke Laporan Neraca & Laba Rugi.");
-
-        $redirect = $this->input->server('HTTP_REFERER') ?: 'sales_order/pecah_faktur#content-faktur-h';
-        redirect($redirect);
+        $redirectTo = $this->input->get('from') === 'page' ? 'sales_order/faktur_h_import' : 'sales_order/faktur_h_import';
+        redirect($redirectTo);
     }
 
     /**
-     * Mengekspor Faktur Pecahan Kode H (Sistem) yang sudah lunas beserta data Jurnal Pembayaran Acak (Q) dan Jurnal Kas Masuk (A) ke Excel (.xlsx).
-     * Format kolom, warna legend, dan struktur persis Report Jurnal Keuangan (C_ReportJurnal::export_excel).
+     * Membatalkan (Unpost) pelunasan banyak Faktur H Import sekaligus.
      */
-    public function export_faktur_z_pecah_lunas()
+    public function unpost_pelunasan_faktur_h_import_batch()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $ids = $this->input->post('ids');
+        if (is_string($ids)) {
+            $ids = explode(',', $ids);
+        }
+        $ids = array_values(array_filter(array_map('intval', (array)$ids)));
+        $redirectTo = $this->input->post('redirect_to') ?: 'sales_order/faktur_h_import';
+
+        if (empty($ids)) {
+            $this->session->set_flashdata('error', 'Tidak ada Faktur H Import yang dipilih untuk di-unpost.');
+            redirect($redirectTo);
+            return;
+        }
+
+        $count = 0;
+        foreach ($ids as $id) {
+            if ($this->M_SalesOrder->unpost_pelunasan_faktur_h_import($id)) {
+                $count++;
+            }
+        }
+
+        $this->session->set_flashdata('success', "Berhasil membatalkan (unpost) pelunasan & jurnal pada {$count} Faktur H Import.");
+        redirect($redirectTo);
+    }
+
+    /**
+     * Menghapus 1 data Faktur H import beserta item rinciannya.
+     */
+    public function hapus_faktur_h_import($id_import_h)
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $faktur = $this->M_SalesOrder->get_faktur_h_import($id_import_h);
+        if ($faktur) {
+            $this->M_SalesOrder->delete_faktur_h_import($id_import_h);
+            $this->session->set_flashdata('success', "Faktur H Import {$faktur['no_faktur']} berhasil dihapus.");
+        } else {
+            $this->session->set_flashdata('error', 'Faktur H Import tidak ditemukan.');
+        }
+
+        $redirectTo = $this->input->get('from') === 'page' ? 'sales_order/faktur_h_import' : 'sales_order/pecah_faktur#content-faktur-h-import';
+        redirect($redirectTo);
+    }
+
+    /**
+     * Menghapus batch Faktur H import yang dipilih via checkbox.
+     */
+    public function hapus_faktur_h_import_batch()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
+            return;
+        }
+
+        $ids = $this->input->post('ids');
+        if (is_string($ids)) {
+            $ids = explode(',', $ids);
+        }
+        $ids = array_filter(array_map('intval', (array)$ids));
+
+        if (empty($ids)) {
+            $this->session->set_flashdata('error', 'Tidak ada Faktur H import yang dipilih untuk dihapus.');
+            $redirectTo = $this->input->post('redirect_to') ?: 'sales_order/faktur_h_import';
+        redirect($redirectTo);
+            return;
+        }
+
+        $this->M_SalesOrder->delete_faktur_h_import_batch($ids);
+        $count = count($ids);
+        $this->session->set_flashdata('success', "Berhasil menghapus {$count} Faktur H hasil import.");
+        $redirectTo = $this->input->post('redirect_to') ?: ($this->input->server('HTTP_REFERER') ?: 'sales_order/faktur_h_import');
+        redirect($redirectTo);
+    }
+
+    /**
+     * Mengekspor Faktur H Import yang sudah menerima pembayaran, termasuk pembayaran sebagian, beserta jurnal Q dan A ke Excel (.xlsx).
+     * Format Sheet 1 persis Report Jurnal Keuangan (C_ReportJurnal::export_excel) dan Sheet 2 Rekap Faktur H Lunas.
+     */
+    public function export_faktur_h_lunas()
     {
         if (!$this->session->userdata('logged_in')) {
             redirect('Auth');
@@ -8809,6 +10035,9 @@ class C_SalesOrder extends CI_Controller
         }
 
         $this->_loadPhpSpreadsheetForFakturZ();
+
+        $this->load->model('M_Journal');
+        $this->M_Journal->sync_status_bayar_faktur_h_by_induk();
 
         $rawIds = $this->input->post('ids') ?: $this->input->get('ids');
         $ids = [];
@@ -8822,75 +10051,79 @@ class C_SalesOrder extends CI_Controller
             'date1'        => $this->input->get('date1', true),
             'date2'        => $this->input->get('date2', true),
             'search'       => $this->input->get('search', true),
-            'status_bayar' => 'lunas',
+            'status_bayar' => 'terbayar',
         ];
         if ($this->_isRestrictedSalesUser()) {
             $filter['create_by'] = $this->_getUsername();
         }
 
-        $this->db->select('
-            p.*,
-            COALESCE(fp.tanggal_faktur, p.tanggal_faktur) AS tanggal_faktur,
-            COALESCE(MAX(ca.kontak_person), "") AS kontak_person,
-            MAX(ca.nama_toko) AS nama_toko,
-            MAX(ca.kota) AS kota,
-            MAX(c.kd_rute) AS kd_rute,
-            COALESCE(SUM(pd.total_harga), 0) AS grand_total
-        ');
-        $this->db->from('tbso_faktur_z_pecah p');
-        $this->db->join('tbso_faktur_penjualan fp', 'fp.id_faktur = p.parent_id_faktur', 'left');
-        $this->db->join('tb_customer_acak ca', 'ca.kd_customer = p.kd_customer', 'left');
-        $this->db->join('tb_customer c', 'c.kd_customer = p.kd_customer OR c.kd_customer = ca.kd_customer_induk', 'left');
-        $this->db->join('tbso_faktur_z_pecah_detail pd', 'pd.id_pecah = p.id_pecah', 'left');
-        $this->db->where('p.status_bayar', 'lunas');
+        $this->db->select('fh.*');
+        $this->db->from('tbso_faktur_h_import fh');
+        $this->db->where_in('fh.status_bayar', ['lunas', 'sebagian']);
+        $this->db->where('fh.total_bayar >', 0);
 
         if (!empty($ids)) {
-            $this->db->where_in('p.id_pecah', $ids);
+            $this->db->where_in('fh.id_import_h', $ids);
         } else {
             if (!empty($filter['date1'])) {
-                $this->db->group_start();
-                $this->db->where('p.tanggal_faktur >=', $filter['date1']);
-                $this->db->or_where('fp.tanggal_faktur >=', $filter['date1']);
-                $this->db->group_end();
+                $this->db->where('fh.tanggal_faktur >=', $filter['date1']);
             }
             if (!empty($filter['date2'])) {
-                $this->db->group_start();
-                $this->db->where('p.tanggal_faktur <=', $filter['date2']);
-                $this->db->or_where('fp.tanggal_faktur <=', $filter['date2']);
-                $this->db->group_end();
+                $this->db->where('fh.tanggal_faktur <=', $filter['date2']);
             }
             if (!empty($filter['create_by'])) {
-                $this->db->where('p.create_by', $filter['create_by']);
+                $this->db->where('fh.create_by', $filter['create_by']);
             }
             if (!empty($filter['search'])) {
                 $q = trim((string)$filter['search']);
                 $this->db->group_start();
-                $this->db->like('p.no_faktur', $q);
-                $this->db->or_like('p.parent_no_faktur', $q);
-                $this->db->or_like('p.customer_name', $q);
-                $this->db->or_like('ca.kontak_person', $q);
-                $this->db->or_like('p.nomor_jurnal_q', $q);
-                $this->db->or_like('p.nomor_jurnal_a', $q);
+                $this->db->like('fh.no_faktur', $q);
+                $this->db->or_like('fh.parent_no_faktur', $q);
+                $this->db->or_like('fh.customer_name', $q);
+                $this->db->or_like('fh.kontak_person', $q);
+                $this->db->or_like('fh.nomor_jurnal_q', $q);
+                $this->db->or_like('fh.nomor_jurnal_a', $q);
                 $this->db->group_end();
             }
         }
-        $this->db->group_by('p.id_pecah');
-        $this->db->order_by('p.id_pecah', 'DESC');
+        $this->db->order_by('fh.id_import_h', 'DESC');
         $faktursLunas = $this->db->get()->result_array();
 
         if (empty($faktursLunas)) {
-            $this->session->set_flashdata('error', 'Tidak ada data Faktur Pecahan H yang berstatus lunas untuk diekspor.');
-            redirect('sales_order/pecah_faktur#content-faktur-h');
+            $this->session->set_flashdata('error', 'Tidak ada Faktur H Import yang memiliki pembayaran untuk diekspor.');
+            redirect('sales_order/faktur_h_import');
             return;
         }
 
-        // Kumpulkan ID Jurnal pelunasan
         $jurnalIds = [];
         foreach ($faktursLunas as $f) {
             if (!empty($f['id_jurnal_q'])) $jurnalIds[] = (int)$f['id_jurnal_q'];
             if (!empty($f['id_jurnal_a'])) $jurnalIds[] = (int)$f['id_jurnal_a'];
         }
         $jurnalIds = array_unique(array_filter($jurnalIds));
+
+        // Sertakan seluruh jurnal Q/A dari setiap termin pembayaran milik Faktur H Import ini, bukan hanya ID terakhir di header faktur.
+        $importIds = array_values(array_unique(array_filter(array_map(function ($f) {
+            return (string)(int)($f['id_import_h'] ?? 0);
+        }, $faktursLunas))));
+        $hNos = array_values(array_unique(array_filter(array_map(function ($f) {
+            return trim((string)($f['no_faktur'] ?? ''));
+        }, $faktursLunas))));
+        if (!empty($importIds) && !empty($hNos) && $this->db->table_exists('tbkeu_jurnal')) {
+            $extraJurnals = $this->db->select('id_jurnal')
+                ->from('tbkeu_jurnal')
+                ->where('source_module', 'KEUANGAN')
+                ->where('source_type', 'PEMBAYARAN_FAKTUR')
+                ->where('status', 'POSTED')
+                ->where_in('source_id', $importIds)
+                ->where_in('source_no', $hNos)
+                ->like('idempotency_key', 'PAYMENT_FH_IMPORT_', 'after')
+                ->get()->result_array();
+            foreach ($extraJurnals as $extraJurnal) {
+                $jurnalIds[] = (int)$extraJurnal['id_jurnal'];
+            }
+        }
+        $jurnalIds = array_values(array_unique(array_filter($jurnalIds)));
 
         $journalRows = [];
         if (!empty($jurnalIds)) {
@@ -8935,28 +10168,31 @@ class C_SalesOrder extends CI_Controller
         $sheet->setCellValue('A1', 'KARISMA ERP - REPORT JURNAL TRANSAKSI');
         $periodeStr = (!empty($filter['date1']) || !empty($filter['date2']))
             ? 'Periode: ' . (!empty($filter['date1']) ? date('d/m/Y', strtotime($filter['date1'])) : 'Awal') . ' s/d ' . (!empty($filter['date2']) ? date('d/m/Y', strtotime($filter['date2'])) : 'Akhir')
-            : 'Periode: Pelunasan Faktur Pecahan H (' . date('d/m/Y') . ')';
+            : 'Periode: Pembayaran Faktur H (Lunas/Sebagian) (' . date('d/m/Y') . ')';
         $sheet->setCellValue('A2', $periodeStr);
+        $sheet->mergeCells('A1:L1');
+        $sheet->mergeCells('A2:L2');
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
         $sheet->getStyle('A2')->getFont()->setItalic(true)->setSize(10);
 
         $sheet->setCellValue('A3', 'PANDUAN WARNA:');
+        $sheet->mergeCells('A3:B3');
         $sheet->getStyle('A3')->getFont()->setBold(true)->setSize(9);
         $sheet->getStyle('A3')->getAlignment()->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
 
-        $sheet->setCellValue('B3', '■ Jurnal Asli (Z - Faktur Induk)');
-        $sheet->mergeCells('B3:C3');
-        $sheet->getStyle('B3:C3')->getFont()->setBold(true)->setSize(9)->getColor()->setRGB('1B4F72');
-        $sheet->getStyle('B3:C3')->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('E8F4F8');
-        $sheet->getStyle('B3:C3')->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)->getColor()->setRGB('A9CCE3');
-        $sheet->getStyle('B3')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+        $sheet->setCellValue('C3', '■ Jurnal Asli (Z - Faktur Induk)');
+        $sheet->mergeCells('C3:E3');
+        $sheet->getStyle('C3:E3')->getFont()->setBold(true)->setSize(9)->getColor()->setRGB('1B4F72');
+        $sheet->getStyle('C3:E3')->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('E8F4F8');
+        $sheet->getStyle('C3:E3')->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)->getColor()->setRGB('A9CCE3');
+        $sheet->getStyle('C3')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
 
-        $sheet->setCellValue('E3', '■ Jurnal Acak (Q - Faktur Pecahan H)');
-        $sheet->mergeCells('E3:F3');
-        $sheet->getStyle('E3:F3')->getFont()->setBold(true)->setSize(9)->getColor()->setRGB('7D6608');
-        $sheet->getStyle('E3:F3')->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('FFFDE7');
-        $sheet->getStyle('E3:F3')->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)->getColor()->setRGB('F9E79F');
-        $sheet->getStyle('E3')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+        $sheet->setCellValue('F3', '■ Jurnal Acak (Q - Faktur Pecahan H)');
+        $sheet->mergeCells('F3:G3');
+        $sheet->getStyle('F3:G3')->getFont()->setBold(true)->setSize(9)->getColor()->setRGB('7D6608');
+        $sheet->getStyle('F3:G3')->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('FFFDE7');
+        $sheet->getStyle('F3:G3')->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)->getColor()->setRGB('F9E79F');
+        $sheet->getStyle('F3')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
 
         $sheet->setCellValue('H3', '■ Jurnal (A) Kas Masuk (Potongan KIU / Tax)');
         $sheet->mergeCells('H3:J3');
@@ -9025,13 +10261,1981 @@ class C_SalesOrder extends CI_Controller
             $kat_info = $this->_detect_kategori_jurnal($r);
             $formatted_desc = $raw_desc;
 
+            $refFaktur = trim((string)($r['source_no'] ?? ''));
+            if (isset($jurnalToFakturH[(int)$r['id_jurnal']]) && stripos($refFaktur, 'H') !== 0) {
+                $refFaktur = $jurnalToFakturH[(int)$r['id_jurnal']];
+            }
+
             $sheet->setCellValue('A' . $rowIdx, $no++);
             $sheet->setCellValue('B' . $rowIdx, $ref);
             $sheet->setCellValue('C' . $rowIdx, $dateStr);
             $sheet->setCellValue('D' . $rowIdx, $prefix);
             $sheet->setCellValue('E' . $rowIdx, $r['nomor_jurnal']);
             $sheet->setCellValue('F' . $rowIdx, $kat_info['kategori']);
-            $sheet->setCellValue('G' . $rowIdx, $r['source_no'] ?: '-');
+            $sheet->setCellValue('G' . $rowIdx, $refFaktur ?: '-');
+            $sheet->setCellValueExplicit('H' . $rowIdx, $no_perk, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValue('I' . $rowIdx, $r['nama_akun'] ?: '-');
+            $sheet->setCellValue('J' . $rowIdx, $formatted_desc);
+            $sheet->setCellValue('K' . $rowIdx, $deb);
+            $sheet->setCellValue('L' . $rowIdx, $kre);
+
+            $bgColor = $kat_info['excel_color'] ?? 'FFFFFF';
+            if ($bgColor !== 'FFFFFF') {
+                $sheet->getStyle('A' . $rowIdx . ':L' . $rowIdx)->getFill()
+                    ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                    ->getStartColor()->setRGB($bgColor);
+            }
+
+            $sheet->getStyle('F' . $rowIdx)->getFont()->setBold(true)->getColor()->setRGB($kat_info['excel_text_color']);
+
+            $sheet->getStyle('A' . $rowIdx)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle('B' . $rowIdx)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle('C' . $rowIdx)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle('D' . $rowIdx)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle('F' . $rowIdx)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle('G' . $rowIdx)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle('H' . $rowIdx)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle('K' . $rowIdx)->getNumberFormat()->setFormatCode('#,##0.00');
+            $sheet->getStyle('L' . $rowIdx)->getNumberFormat()->setFormatCode('#,##0.00');
+
+            $rowIdx++;
+        }
+
+        if (empty($journalRows)) {
+            $sheet->setCellValue('A' . $rowIdx, 'Tidak ada data Jurnal Pelunasan (Q / A) berstatus POSTED yang terhubung ke Faktur Pecahan H Lunas.');
+            $sheet->mergeCells('A' . $rowIdx . ':L' . $rowIdx);
+            $sheet->getStyle('A' . $rowIdx)->getFont()->setItalic(true)->getColor()->setRGB('7F8C8D');
+            $sheet->getStyle('A' . $rowIdx)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $rowIdx++;
+        }
+
+        if (empty($journalRows)) {
+            $sheet->setCellValue('A' . $rowIdx, 'Tidak ada data Jurnal Pelunasan (Q / A) berstatus POSTED yang terhubung ke Faktur Pecahan H Lunas.');
+            $sheet->mergeCells('A' . $rowIdx . ':L' . $rowIdx);
+            $sheet->getStyle('A' . $rowIdx)->getFont()->setItalic(true)->getColor()->setRGB('7F8C8D');
+            $sheet->getStyle('A' . $rowIdx)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $rowIdx++;
+        }
+
+        // Baris Total
+        $sheet->setCellValue('A' . $rowIdx, 'TOTAL KESELURUHAN');
+        $sheet->mergeCells('A' . $rowIdx . ':J' . $rowIdx);
+        $sheet->setCellValue('K' . $rowIdx, $total_debit);
+        $sheet->setCellValue('L' . $rowIdx, $total_kredit);
+
+        $sheet->getStyle('A' . $rowIdx . ':L' . $rowIdx)->getFont()->setBold(true);
+        $sheet->getStyle('A' . $rowIdx)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+        $sheet->getStyle('K' . $rowIdx)->getNumberFormat()->setFormatCode('#,##0.00');
+        $sheet->getStyle('L' . $rowIdx)->getNumberFormat()->setFormatCode('#,##0.00');
+        $sheet->getStyle('A' . $rowIdx . ':L' . $rowIdx)->getFill()
+            ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+            ->getStartColor()->setRGB('EAEDED');
+
+        $contentRange = 'A5:L' . $rowIdx;
+        $sheet->getStyle($contentRange)->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)->getColor()->setRGB('BDC3C7');
+        $sheet->setAutoFilter('A5:L' . ($rowIdx - 1));
+
+        $this->_applyReportJurnalColumnWidths($sheet);
+
+        // SHEET 2: REKAP FAKTUR H LUNAS
+        $sheet2 = $spreadsheet->createSheet();
+        $sheet2->setTitle('Rekap Pembayaran Faktur H');
+
+        $sheet2->setCellValue('A1', 'LAPORAN REKAP FAKTUR H LUNAS & JURNAL PELUNASAN');
+        $sheet2->setCellValue('A2', 'PT. Karisma Indoagro Universal');
+        $sheet2->setCellValue('A3', $periodeStr . ' | Total: ' . count($faktursLunas) . ' Faktur');
+
+        $sheet2->mergeCells('A1:R1');
+        $sheet2->mergeCells('A2:R2');
+        $sheet2->mergeCells('A3:R3');
+        $sheet2->getStyle('A1')->getFont()->setBold(true)->setSize(13);
+        $sheet2->getStyle('A2')->getFont()->setBold(true)->setSize(11);
+        $sheet2->getStyle('A3')->getFont()->setItalic(true)->setSize(10)->getColor()->setRGB('555555');
+
+        $headers2 = [
+            'No',
+            'No. Faktur H',
+            'Faktur Z Induk',
+            'Tgl Faktur',
+            'Customer (Toko)',
+            'Kontak Person',
+            'Kota / Rute',
+            'Salesman',
+            'Total Netto (Rp)',
+            'Nominal Bruto (Rp)',
+            'Potongan (Rp)',
+            'Skema (%)',
+            'Metode Pembayaran',
+            'Tgl Pelunasan',
+            'No. Jurnal Acak (Q)',
+            'Keterangan Jurnal Q',
+            'No. Jurnal Kas (A)',
+            'Keterangan Jurnal A'
+        ];
+        $sheet2->fromArray($headers2, null, 'A5');
+
+        $row2 = 6;
+        $totalNetto = 0;
+        $totalBruto = 0;
+        $totalPot   = 0;
+
+        $fakturByNo = [];
+        foreach ($faktursLunas as $f) {
+            $fakturByNo[(string)$f['no_faktur']] = $f;
+        }
+        $qGroups = [];
+        $aGroups = [];
+        foreach ($journalRows as $journalRow) {
+            $noH = (string)($journalRow['source_no'] ?? '');
+            $idJurnal = (int)($journalRow['id_jurnal'] ?? 0);
+            if ($idJurnal <= 0 || !isset($fakturByNo[$noH])) continue;
+            $ketJurnal = (string)($journalRow['keterangan_jurnal'] ?? '');
+            $ketDetail = (string)($journalRow['keterangan_detail'] ?? '');
+            if (stripos($ketJurnal . ' ' . $ketDetail, 'PND u/Pot') !== false) {
+                $aGroups[$idJurnal]['rows'][] = $journalRow;
+            } elseif (stripos($ketJurnal . ' ' . $ketDetail, 'Penerimaan dari') !== false) {
+                $qGroups[$idJurnal]['rows'][] = $journalRow;
+            }
+        }
+
+        $rekapRows = [];
+        $usedAGroups = [];
+        foreach ($qGroups as $qGroup) {
+            $qRows = $qGroup['rows'];
+            $noH = (string)($qRows[0]['source_no'] ?? '');
+            $f = $fakturByNo[$noH];
+            $nettoTermin = 0.0;
+            $brutoTermin = 0.0;
+            $metodeTermin = '';
+            foreach ($qRows as $qRow) {
+                $kodeAkun = (string)($qRow['kode_akun'] ?? '');
+                if ($kodeAkun === '13099') {
+                    $nettoTermin += (float)($qRow['kredit'] ?? 0);
+                } elseif ((float)($qRow['debit'] ?? 0) > 0) {
+                    $brutoTermin += (float)$qRow['debit'];
+                    $metodeTermin = (string)($qRow['nama_akun'] ?? '');
+                }
+            }
+            $potTermin = max(0, round($brutoTermin - $nettoTermin, 2));
+            $aNo = '-';
+            $aKet = '-';
+            if ($potTermin > 0) {
+                foreach ($aGroups as $aId => $aGroup) {
+                    if (isset($usedAGroups[$aId])) continue;
+                    $aRows = $aGroup['rows'];
+                    if ((string)($aRows[0]['source_no'] ?? '') !== $noH) continue;
+                    $aDebit = 0.0;
+                    foreach ($aRows as $aRow) $aDebit += (float)($aRow['debit'] ?? 0);
+                    if (abs($aDebit - $potTermin) > 0.01) continue;
+                    $usedAGroups[$aId] = true;
+                    $aNo = $aRows[0]['nomor_jurnal'] ?? '-';
+                    $aKet = $aRows[0]['keterangan_jurnal'] ?? '-';
+                    break;
+                }
+            }
+            $rekapRows[] = [
+                'faktur' => $f,
+                'netto' => $nettoTermin,
+                'bruto' => $brutoTermin,
+                'potongan' => $potTermin,
+                'metode' => $metodeTermin ?: ($f['metode_pembayaran'] ?: 'Q Mandiri'),
+                'tanggal' => $qRows[0]['tanggal_transaksi'] ?? ($f['tanggal_bayar'] ?: $f['tanggal_faktur']),
+                'nomor_q' => $qRows[0]['nomor_jurnal'] ?? '-',
+                'ket_q' => $qRows[0]['keterangan_jurnal'] ?? '-',
+                'nomor_a' => $aNo,
+                'ket_a' => $aKet,
+            ];
+        }
+        if (empty($rekapRows)) {
+            foreach ($faktursLunas as $f) {
+                $netto = (float)($f['total_bayar'] ?: $f['grand_total'] ?: 0);
+                $bruto = (float)($f['nominal_bruto'] ?: 0);
+                $pot = (float)($f['nominal_potongan'] ?: 0);
+                $rekapRows[] = ['faktur' => $f, 'netto' => $netto, 'bruto' => $bruto, 'potongan' => $pot,
+                    'metode' => $f['metode_pembayaran'] ?: 'Q Mandiri', 'tanggal' => $f['tanggal_bayar'] ?: $f['tanggal_faktur'],
+                    'nomor_q' => $f['nomor_jurnal_q'] ?: '-', 'ket_q' => !empty($f['kontak_person']) ? 'Penerimaan dari ' . $f['kontak_person'] : '-',
+                    'nomor_a' => $f['nomor_jurnal_a'] ?: '-', 'ket_a' => !empty($f['nomor_jurnal_a']) ? 'PND u/Pot Penjualan (Tax)' : '-'];
+            }
+        }
+
+        foreach ($rekapRows as $idx => $rekap) {
+            $f = $rekap['faktur'];
+            $netto = (float)$rekap['netto'];
+            $bruto = (float)$rekap['bruto'];
+            $pot   = (float)$rekap['potongan'];
+            $skema = isset($f['skema_potongan']) ? (int)$f['skema_potongan'] : 20;
+
+            if ($bruto <= 0 && $netto > 0) {
+                $pembagi = ($skema === 40) ? 0.6 : (($skema === 20) ? 0.8 : 1.0);
+                $bruto = round($netto / $pembagi, 2);
+                $pot   = max(0, round($bruto - $netto, 2));
+            }
+
+            $totalNetto += $netto;
+            $totalBruto += $bruto;
+            $totalPot   += $pot;
+
+            $ketJurnalQ = $rekap['ket_q'];
+            $ketJurnalA = $rekap['ket_a'];
+
+            $rowData = [
+                $idx + 1,
+                $f['no_faktur'],
+                $f['parent_no_faktur'] ?: '-',
+                $f['tanggal_faktur'],
+                $f['customer_name'],
+                $f['kontak_person'] ?: '-',
+                ($f['kota'] ?: '-') . (!empty($f['kd_rute']) ? ' (' . $f['kd_rute'] . ')' : ''),
+                $f['salesman'] ?: '-',
+                $netto,
+                $bruto,
+                $pot,
+                $skema . '%',
+                $rekap['metode'],
+                $rekap['tanggal'],
+                $rekap['nomor_q'],
+                $ketJurnalQ,
+                $rekap['nomor_a'],
+                $ketJurnalA
+            ];
+            $sheet2->fromArray($rowData, null, 'A' . $row2);
+            $row2++;
+        }
+
+        $sheet2->setCellValue('A' . $row2, 'TOTAL KESELURUHAN');
+        $sheet2->mergeCells('A' . $row2 . ':H' . $row2);
+        $sheet2->setCellValue('I' . $row2, $totalNetto);
+        $sheet2->setCellValue('J' . $row2, $totalBruto);
+        $sheet2->setCellValue('K' . $row2, $totalPot);
+        $sheet2->getStyle('A' . $row2 . ':R' . $row2)->getFont()->setBold(true);
+        $sheet2->getStyle('A' . $row2 . ':H' . $row2)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+        $sheet2->getStyle('A' . $row2 . ':R' . $row2)->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('E9ECEF');
+
+        $headerStyle2 = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '157347']],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER]
+        ];
+        $sheet2->getStyle('A5:R5')->applyFromArray($headerStyle2);
+        $sheet2->getRowDimension(5)->setRowHeight(25);
+        $sheet2->freezePane('A6');
+
+        $sheet2->getStyle('I6:K' . $row2)->getNumberFormat()->setFormatCode('#,##0');
+        $sheet2->getStyle('D6:D' . ($row2 - 1))->getNumberFormat()->setFormatCode('yyyy-mm-dd');
+        $sheet2->getStyle('N6:N' . ($row2 - 1))->getNumberFormat()->setFormatCode('yyyy-mm-dd');
+        $sheet2->getStyle('A6:A' . ($row2 - 1))->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+        $sheet2->getStyle('B6:D' . ($row2 - 1))->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+        $sheet2->getStyle('L6:N' . ($row2 - 1))->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+
+        foreach (range('A', 'R') as $col) {
+            $sheet2->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        // Hapus kolom No. Bukti kedua yang duplikat; nomor jurnal tetap dipertahankan.
+        $sheet->removeColumn('E');
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        $filename = 'Report_Jurnal_Faktur_H_' . date('Ymd_His') . '.xlsx';
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
+        exit;
+    }
+
+    /**
+     * Mengunduh file template Excel (.xlsx) untuk Import Pelunasan Faktur Pecahan Kode H dari Sistem.
+    /**
+     * Mengunduh template Excel (.xlsx) untuk Import Pelunasan berdasarkan Faktur Z Induk.
+     * Kolom jumlah_pembayaran dikosongkan agar pengguna mengisi total pembayaran Faktur Z.
+     */
+    public function template_import_pelunasan_faktur_z_pecah()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $this->_loadPhpSpreadsheetForFakturZ();
+        $this->M_SalesOrder->ensure_faktur_z_pecah_tables();
+
+        $mode          = strtolower(trim((string)($this->input->get('mode', true) ?: 'unpaid')));
+        $bulan         = $this->input->get('bulan', true);
+        if (!in_array((string)$bulan, ['10', '11'], true)) {
+            $bulan = '';
+        }
+        $defaultMetode = trim((string)($this->input->get('metode', true) ?: 'Q Mandiri'));
+        $defaultSkema  = (int)($this->input->get('skema', true) !== null && $this->input->get('skema', true) !== '' ? $this->input->get('skema', true) : 20);
+        $defaultSkema  = ($defaultSkema === 40) ? 40 : (($defaultSkema === 0) ? 0 : 20);
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Pelunasan Faktur Z');
+
+        $maxMetodeSlots = 7;
+        $headers = ['no_faktur_z'];
+        for ($slot = 1; $slot <= $maxMetodeSlots; $slot++) {
+            $suffix = $slot === 1 ? '1' : '_' . $slot;
+            $headers[] = 'tanggal_pembayaran' . $suffix;
+            $headers[] = 'metode_pembayaran' . $suffix;
+            $headers[] = 'jumlah_pembayaran' . $suffix;
+        }
+        $headers = array_merge($headers, [
+            'skema_potongan',
+            'customer_name',
+            'jumlah_pecahan_h',
+            'total_tagihan_z',
+            'sisa_belum_lunas',
+        ]);
+        $sheet->fromArray($headers, null, 'A1');
+
+        $hasSkemaCol = $this->db->field_exists('skema_potongan', 'tbso_faktur_z_pecah');
+        $skemaSelect = $hasSkemaCol ? 'p.skema_potongan' : ($defaultSkema . ' AS skema_potongan');
+
+        // Ambil seluruh child Faktur Pecahan H beserta nominalnya dan total Faktur Z Induk untuk deteksi akurat skema potongan
+        $childRows = $this->db->select('
+                p.id_pecah,
+                p.parent_id_faktur,
+                COALESCE(NULLIF(TRIM(p.parent_no_faktur), ""), fp.no_faktur) AS no_faktur_z,
+                COALESCE(fp.tanggal_faktur, p.tanggal_faktur) AS tanggal_faktur,
+                COALESCE(NULLIF(TRIM(fp.customer_name), ""), p.customer_name) AS customer_name,
+                p.status_bayar,
+                p.total_bayar,
+                p.metode_pembayaran,
+                ' . $skemaSelect . ',
+                COALESCE(d.grand_total, 0) AS grand_total,
+                COALESCE(fz_tot.total_faktur_z, 0) AS total_faktur_z
+            ', false)
+            ->from('tbso_faktur_z_pecah p')
+            ->join('tbso_faktur_penjualan fp', 'fp.id_faktur = p.parent_id_faktur', 'left')
+            ->join('(SELECT id_pecah, COALESCE(SUM(total_harga), 0) AS grand_total FROM tbso_faktur_z_pecah_detail GROUP BY id_pecah) d', 'd.id_pecah = p.id_pecah', 'left')
+            ->join('(SELECT id_faktur, COALESCE(SUM(total_harga), 0) AS total_faktur_z FROM tbso_faktur_detail GROUP BY id_faktur) fz_tot', 'fz_tot.id_faktur = p.parent_id_faktur', 'left')
+            ->where('p.status !=', 'cancelled');
+        if ($bulan !== '') {
+            $this->db->where('MONTH(COALESCE(fp.tanggal_faktur, p.tanggal_faktur)) =', (int)$bulan, false);
+        }
+        $childRows = $this->db
+            ->order_by('p.no_faktur', 'ASC')
+            ->order_by('p.id_pecah', 'ASC')
+            ->get()->result_array();
+
+        // Kelompokkan data berdasarkan Nomor Faktur Z Induk
+        $groupedZ = [];
+        foreach ($childRows as $row) {
+            $noZ = trim((string)($row['no_faktur_z'] ?? ''));
+            if ($noZ === '') {
+                continue;
+            }
+            if (!isset($groupedZ[$noZ])) {
+                $groupedZ[$noZ] = [
+                    'no_faktur_z'       => $noZ,
+                    'tanggal_faktur'    => $row['tanggal_faktur'] ?: date('Y-m-d'),
+                    'customer_name'     => $row['customer_name'] ?: '-',
+                    'metode_pembayaran' => $row['metode_pembayaran'] ?: $defaultMetode,
+                    'skema_potongan'    => ($row['skema_potongan'] !== null && $row['skema_potongan'] !== '') ? (int)$row['skema_potongan'] : $defaultSkema,
+                    'total_h'            => 0,
+                    'belum_lunas_h'      => 0,
+                    'total_tagihan_h'    => 0.0,
+                    'total_faktur_z'     => (float)($row['total_faktur_z'] ?? 0),
+                    'sisa_belum_lunas_h' => 0.0,
+                ];
+            } elseif ($groupedZ[$noZ]['total_faktur_z'] <= 0 && (float)($row['total_faktur_z'] ?? 0) > 0) {
+                $groupedZ[$noZ]['total_faktur_z'] = (float)$row['total_faktur_z'];
+            }
+
+            $tagihanH    = (float)$row['grand_total'];
+            $sudahBayarH = max(0.0, (float)($row['total_bayar'] ?? 0));
+            $isLunasH    = strtolower(trim((string)($row['status_bayar'] ?? ''))) === 'lunas';
+            $sisaH       = $isLunasH ? 0.0 : max(0.0, round($tagihanH - $sudahBayarH, 2));
+
+            $groupedZ[$noZ]['total_h']++;
+            $groupedZ[$noZ]['total_tagihan_h'] += $tagihanH;
+            if (!$isLunasH && $sisaH > 0.01) {
+                $groupedZ[$noZ]['belum_lunas_h']++;
+                $groupedZ[$noZ]['sisa_belum_lunas_h'] += $sisaH;
+            }
+        }
+
+        // Koreksi otomatis skema_potongan pada template berdasarkan rasio aktual total Faktur H terhadap Faktur Z Induk
+        foreach ($groupedZ as $noZKey => &$zItem) {
+            if ($zItem['total_faktur_z'] > 0 && $zItem['total_tagihan_h'] > 0) {
+                $ratioHZ = $zItem['total_tagihan_h'] / $zItem['total_faktur_z'];
+                if ($ratioHZ >= 0.98) {
+                    $zItem['skema_potongan'] = 0;
+                } elseif ($ratioHZ <= 0.62) {
+                    $zItem['skema_potongan'] = 40;
+                }
+            }
+
+            // Hitung total tagihan dan sisa belum lunas berdasarkan nominal Faktur Z Induk
+            $zItem['total_tagihan_z'] = $zItem['total_faktur_z'] > 0
+                ? $zItem['total_faktur_z']
+                : $zItem['total_tagihan_h'];
+
+            if ($zItem['total_faktur_z'] > 0 && $zItem['total_tagihan_h'] > 0) {
+                $zItem['sisa_belum_lunas'] = $zItem['total_faktur_z'] * ($zItem['sisa_belum_lunas_h'] / $zItem['total_tagihan_h']);
+            } else {
+                $zItem['sisa_belum_lunas'] = $zItem['sisa_belum_lunas_h'];
+            }
+        }
+        unset($zItem);
+
+        $rowIdx = 2;
+        $written = 0;
+        foreach ($groupedZ as $z) {
+            if ($mode === 'unpaid' && (int)$z['belum_lunas_h'] <= 0) {
+                continue;
+            }
+            if ($written >= 1000) {
+                break;
+            }
+
+            $infoPecahan = $z['total_h'] . ' Faktur H (' . $z['belum_lunas_h'] . ' Belum Lunas)';
+            $rowValues = [$z['no_faktur_z']];
+            for ($slot = 1; $slot <= $maxMetodeSlots; $slot++) {
+                $rowValues[] = ''; // Isi tanggal transaksi pada setiap termin pembayaran.
+                $rowValues[] = $slot === 1 ? $z['metode_pembayaran'] : '';
+                $rowValues[] = ''; // Isi nominal untuk termin pembayaran ini.
+            }
+            $rowValues = array_merge($rowValues, [
+                $z['skema_potongan'],
+                $z['customer_name'],
+                $infoPecahan,
+                round($z['total_tagihan_z'], 2),
+                round($z['sisa_belum_lunas'], 2),
+            ]);
+            $sheet->fromArray($rowValues, null, 'A' . $rowIdx);
+
+            $rowIdx++;
+            $written++;
+        }
+
+        $this->_applyPelunasanTemplateStyling($sheet, $rowIdx, $maxMetodeSlots);
+
+        $spreadsheet->setActiveSheetIndex(0);
+        $filename = 'template_pelunasan_faktur_z_' . date('Ymd_His') . '.xlsx';
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
+        exit;
+    }
+
+    /**
+     * Memproses Import Excel Pelunasan berdasarkan Faktur Z Induk.
+     * Nominal pembayaran Faktur Z dialokasikan ke child Faktur Pecahan H yang belum lunas;
+     * Jurnal Pembayaran Acak (Q) dan Jurnal Kas Masuk (A) hanya dibuat untuk Faktur H yang terlunasi.
+     */
+    public function import_pelunasan_faktur_z_pecah()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+        if (strtoupper((string)$this->input->method()) !== 'POST') {
+            show_error('Metode permintaan tidak diizinkan.', 405);
+            return;
+        }
+
+        $redirectTo = $this->input->post('redirect_to') ?: ($this->input->server('HTTP_REFERER') ?: 'sales_order/pecah_faktur#content-faktur-h');
+        $file = $_FILES['file_pelunasan_h'] ?? null;
+        if (!$file || (int)$file['error'] !== UPLOAD_ERR_OK) {
+            $this->session->set_flashdata('error', 'File Excel Pelunasan Faktur Z belum dipilih atau gagal diunggah.');
+            redirect($redirectTo);
+            return;
+        }
+
+        $extension = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
+        if (!in_array($extension, ['xlsx', 'xls', 'csv'], true) || (int)$file['size'] > (10 * 1024 * 1024)) {
+            $this->session->set_flashdata('error', 'File pelunasan harus berformat .xlsx, .xls, atau .csv dan berukuran maksimal 10 MB.');
+            redirect($redirectTo);
+            return;
+        }
+
+        $defaultMetode  = trim((string)($this->input->post('default_metode_pembayaran', true) ?: 'Q Mandiri'));
+        $defaultSkema   = $this->input->post('default_skema_potongan', true);
+        $defaultSkema   = ($defaultSkema !== null && $defaultSkema !== '') ? (int)$defaultSkema : 20;
+        $defaultSkema   = ($defaultSkema === 40) ? 40 : (($defaultSkema === 0) ? 0 : 20);
+        $defaultTanggal = trim((string)($this->input->post('default_tanggal_pembayaran', true) ?: ''));
+
+        try {
+            $this->_loadPhpSpreadsheetForFakturZ();
+
+            if ($extension === 'csv') {
+                $reader = new \PhpOffice\PhpSpreadsheet\Reader\Csv();
+                $reader->setInputEncoding('UTF-8');
+                // Deteksi pemisah CSV (koma atau titik koma) secara aman tanpa memanggil private setAutoDetect()
+                $firstLine = '';
+                $fpCsv = @fopen($file['tmp_name'], 'r');
+                if ($fpCsv) {
+                    $firstLine = (string)fgets($fpCsv);
+                    fclose($fpCsv);
+                }
+                if (substr_count($firstLine, ';') > substr_count($firstLine, ',')) {
+                    $reader->setDelimiter(';');
+                } else {
+                    $reader->setDelimiter(',');
+                }
+                $spreadsheet = $reader->load($file['tmp_name']);
+                $sheet = $spreadsheet->getActiveSheet();
+            } else {
+                $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($file['tmp_name']);
+                $reader->setReadDataOnly(true);
+                $reader->setReadEmptyCells(false);
+
+                $worksheetNames = $reader->listWorksheetNames($file['tmp_name']);
+                if (in_array('Pelunasan Faktur Z', $worksheetNames, true)) {
+                    $reader->setLoadSheetsOnly(['Pelunasan Faktur Z']);
+                } elseif (in_array('Pelunasan Faktur H', $worksheetNames, true)) {
+                    $reader->setLoadSheetsOnly(['Pelunasan Faktur H']);
+                } elseif (!empty($worksheetNames)) {
+                    $reader->setLoadSheetsOnly([$worksheetNames[0]]);
+                }
+
+                $spreadsheet = $reader->load($file['tmp_name']);
+                $sheet = $spreadsheet->getSheetByName('Pelunasan Faktur Z')
+                    ?: ($spreadsheet->getSheetByName('Pelunasan Faktur H') ?: $spreadsheet->getActiveSheet());
+            }
+
+            $rows = $sheet->toArray(null, false, false, false);
+            $spreadsheet->disconnectWorksheets();
+            unset($spreadsheet, $sheet, $reader);
+
+            if (count($rows) < 2) {
+                throw new \RuntimeException('File tidak memiliki baris data pelunasan Faktur Z.');
+            }
+
+            $headerAliases = $this->_buildPelunasanImportHeaderAliases(20, false);
+
+            $headerMap = [];
+            $headerRowIndex = 0;
+            $maxScanRows = min(10, count($rows));
+
+            for ($r = 0; $r < $maxScanRows; $r++) {
+                $candidateRow = (array)$rows[$r];
+                $tempMap = [];
+                foreach ($candidateRow as $colIdx => $colVal) {
+                    $cleanedHeader = $this->_normalizeImportHeader($colVal);
+                    if ($cleanedHeader !== '' && isset($headerAliases[$cleanedHeader])) {
+                        $canonical = $headerAliases[$cleanedHeader];
+                        if (!isset($tempMap[$canonical])) {
+                            $tempMap[$canonical] = $colIdx;
+                        }
+                    }
+                }
+                if (isset($tempMap['no_faktur_z'])) {
+                    $headerMap = $tempMap;
+                    $headerRowIndex = $r;
+                    break;
+                }
+            }
+
+            if (!isset($headerMap['no_faktur_z'])) {
+                throw new \RuntimeException('Header kolom wajib "no_faktur_z" (No. Faktur Z Induk) tidak ditemukan pada file Excel.');
+            }
+
+            $successZCount     = 0;
+            $successHCount     = 0;
+            $lunasHCount       = 0;
+            $partialHCount     = 0;
+            $skippedCount      = 0;
+            $alreadyPaidList   = [];
+            $insufficientList  = [];
+            $leftoverInfoList  = [];
+            $partialInfoList   = [];
+            $notFoundList      = [];
+            $failedList        = [];
+            $username          = $this->_getUsername();
+
+            $this->load->model('M_Journal');
+            $this->M_SalesOrder->ensure_faktur_z_pecah_tables();
+
+            for ($r = $headerRowIndex + 1; $r < count($rows); $r++) {
+                $row = (array)$rows[$r];
+                $noFakturZ = trim((string)($row[$headerMap['no_faktur_z']] ?? ''));
+                if ($noFakturZ === '') {
+                    continue;
+                }
+
+                $getVal = function ($canonicalKey, $default = '') use ($headerMap, $row) {
+                    if (!isset($headerMap[$canonicalKey])) return $default;
+                    $idx = $headerMap[$canonicalKey];
+                    $v = $row[$idx] ?? null;
+                    return ($v !== null && trim((string)$v) !== '') ? trim((string)$v) : $default;
+                };
+
+                $rawTgl = $getVal('tanggal_pembayaran', '');
+                $tglBayar = $rawTgl !== ''
+                    ? $this->_parseImportExcelDate($rawTgl, $defaultTanggal ?: date('Y-m-d'))
+                    : ($defaultTanggal ?: date('Y-m-d'));
+
+                // Periksa seluruh termin/metode pembayaran (mendukung hingga 20 metode pembayaran per baris Faktur Z)
+                $paymentSplits = $this->_extractPelunasanPaymentSplits($getVal, $defaultMetode, $tglBayar, 20);
+
+                if (empty($paymentSplits)) {
+                    $skippedCount++;
+                    continue;
+                }
+
+                $skemaRaw = $getVal('skema_potongan', '');
+                $hasExplicitSkema = ($skemaRaw !== '');
+                if ($hasExplicitSkema) {
+                    $skemaParsed = (int)$this->_parseImportNumber($skemaRaw);
+                    $skemaExplicit = ($skemaParsed === 40) ? 40 : (($skemaParsed === 0) ? 0 : 20);
+                } else {
+                    $skemaExplicit = null;
+                }
+
+                // Cari ID Faktur Z Induk beserta total nilai asli Faktur Z di tbso_faktur_penjualan
+                $parentRow = $this->db->select('fp.id_faktur, fp.no_faktur, COALESCE(SUM(fd.total_harga), 0) AS total_faktur_z', false)
+                    ->from('tbso_faktur_penjualan fp')
+                    ->join('tbso_faktur_detail fd', 'fd.id_faktur = fp.id_faktur', 'left')
+                    ->where('fp.no_faktur', $noFakturZ)
+                    ->group_by('fp.id_faktur, fp.no_faktur')
+                    ->limit(1)
+                    ->get()->row_array();
+                $parentIdFaktur = $parentRow ? (int)$parentRow['id_faktur'] : 0;
+                $totalNilaiZAsli = $parentRow ? round((float)($parentRow['total_faktur_z'] ?? 0), 2) : 0.0;
+
+                $paidChildForThisZ = 0;
+                $zFoundAnyChild    = false;
+                $zHasUnpaid        = false;
+                $sisaDanaTotalZ    = 0.0;
+
+                // Deteksi otomatis skema tanpa potongan (0%) bila total nilai seluruh Faktur Pecahan H sama dengan 100% Faktur Z Induk
+                // (mencegah potongan ganda 20% saat kolom skema_potongan di template/database lama masih berisi angka default 20)
+                $detectedRatioSkema = null;
+                $existingChildrenForSkema = $this->db->select('p.*, COALESCE(d.grand_total, 0) AS grand_total', false)
+                    ->from('tbso_faktur_z_pecah p')
+                    ->join('(SELECT id_pecah, COALESCE(SUM(total_harga), 0) AS grand_total FROM tbso_faktur_z_pecah_detail GROUP BY id_pecah) d', 'd.id_pecah = p.id_pecah', 'left')
+                    ->group_start()
+                    ->where('p.parent_no_faktur', $noFakturZ)
+                    ->or_where('p.parent_id_faktur', $parentIdFaktur > 0 ? $parentIdFaktur : -1)
+                    ->group_end()
+                    ->where('p.status !=', 'cancelled')
+                    ->get()->result_array();
+
+                if (!empty($existingChildrenForSkema) && $totalNilaiZAsli > 0) {
+                    $sumAllChildH = 0.0;
+                    foreach ($existingChildrenForSkema as $chkChild) {
+                        $sumAllChildH += (float)($chkChild['grand_total'] ?? 0);
+                    }
+                    if ($sumAllChildH > 0) {
+                        $ratioAllHZ = $sumAllChildH / $totalNilaiZAsli;
+                        if ($ratioAllHZ >= 0.98) {
+                            // Faktur Z dipecah 100% utuh tanpa potongan -> wajib skema 0% (tidak boleh dikenai potongan 20% di atas 100%)
+                            $detectedRatioSkema = 0;
+                        } elseif (!$hasExplicitSkema && $ratioAllHZ <= 0.62) {
+                            $detectedRatioSkema = 40;
+                        }
+                    }
+                }
+
+                // Pertahankan pembayaran dan jurnal sebelumnya agar impor baru melanjutkan sisa tagihan.
+                // Proses setiap metode pembayaran secara berurutan supaya setiap termin ditambahkan ke saldo terdahulu.
+                foreach ($paymentSplits as $splitItem) {
+                    $metode         = $splitItem['metode'];
+                    $jmlBayar       = $splitItem['jumlah'];
+                    $tglBayarTermin = !empty($splitItem['tanggal']) ? $splitItem['tanggal'] : $tglBayar;
+
+                    // Ambil seluruh child Faktur Pecahan H di bawah Faktur Z ini berurutan dari yang terawal
+                    $this->db->select('
+                        p.*,
+                        COALESCE(fp.tanggal_faktur, p.tanggal_faktur) AS tanggal_faktur,
+                        COALESCE(MAX(ca.kontak_person), "") AS kontak_person,
+                        MAX(ca.nama_toko) AS nama_toko,
+                        COALESCE(d.grand_total, 0) AS grand_total
+                    ', false);
+                    $this->db->from('tbso_faktur_z_pecah p');
+                    $this->db->join('tbso_faktur_penjualan fp', 'fp.id_faktur = p.parent_id_faktur', 'left');
+                    $this->db->join('tb_customer_acak ca', 'ca.kd_customer = p.kd_customer', 'left');
+                    $this->db->join('(SELECT id_pecah, COALESCE(SUM(total_harga), 0) AS grand_total FROM tbso_faktur_z_pecah_detail GROUP BY id_pecah) d', 'd.id_pecah = p.id_pecah', 'left');
+                    $this->db->group_start();
+                    $this->db->where('p.parent_no_faktur', $noFakturZ);
+                    if ($parentIdFaktur > 0) {
+                        $this->db->or_where('p.parent_id_faktur', $parentIdFaktur);
+                    }
+                    $this->db->group_end();
+                    $this->db->where('p.status !=', 'cancelled');
+                    $this->db->group_by('p.id_pecah');
+                    $this->db->order_by('p.no_faktur', 'ASC');
+                    $this->db->order_by('p.id_pecah', 'ASC');
+                    $childFakturs = $this->db->get()->result_array();
+
+                    if (empty($childFakturs)) {
+                        continue;
+                    }
+                    $zFoundAnyChild = true;
+
+                    // Saring child Faktur H yang belum lunas (termasuk status 'sebagian' yang masih punya sisa tagihan)
+                    $unpaidChildren = [];
+                    foreach ($childFakturs as $child) {
+                        $tagihanH     = round((float)$child['grand_total'], 2);
+                        $sudahBayarH  = round((float)($child['total_bayar'] ?? 0), 2);
+                        $sisaTagihanH = max(0.0, round($tagihanH - $sudahBayarH, 2));
+                        $statusChild  = strtolower(trim((string)($child['status_bayar'] ?? '')));
+                        if ($statusChild !== 'lunas' && $sisaTagihanH > 0.01) {
+                            $child['_tagihan_h']      = $tagihanH;
+                            $child['_sudah_bayar_h']  = $sudahBayarH;
+                            $child['_sisa_tagihan_h'] = $sisaTagihanH;
+                            $unpaidChildren[]         = $child;
+                        }
+                    }
+
+                    if (empty($unpaidChildren)) {
+                        $sisaDanaTotalZ += round($jmlBayar, 2);
+                        continue;
+                    }
+                    $zHasUnpaid = true;
+
+                    // Alokasikan dana pembayaran Faktur Z (nominal bruto) ke masing-masing child Faktur H secara berurutan (FIFO berdasarkan no_faktur ASC)
+                    $sisaDanaBruto = round($jmlBayar, 2);
+
+                    foreach ($unpaidChildren as $child) {
+                        if ($sisaDanaBruto <= 0.01) {
+                            break;
+                        }
+
+                        $tagihanH     = (float)$child['_tagihan_h'];
+                        $sudahBayarH  = (float)$child['_sudah_bayar_h'];
+                        $sisaTagihanH = (float)$child['_sisa_tagihan_h'];
+                        if ($tagihanH <= 0 || $sisaTagihanH <= 0.01) {
+                            continue;
+                        }
+
+                        // Gunakan deteksi rasio aktual 100% (tanpa potongan), atau skema eksplisit Excel, atau skema bawaan Faktur H
+                        $childSkemaDb = (isset($child['skema_potongan']) && $child['skema_potongan'] !== null && $child['skema_potongan'] !== '')
+                            ? (int)$child['skema_potongan']
+                            : $defaultSkema;
+                        if ($detectedRatioSkema === 0 || $childSkemaDb === 0) {
+                            $skemaChild = 0;
+                        } elseif ($hasExplicitSkema) {
+                            $skemaChild = $skemaExplicit;
+                        } elseif ($detectedRatioSkema !== null) {
+                            $skemaChild = $detectedRatioSkema;
+                        } else {
+                            $skemaChild = ($childSkemaDb === 40) ? 40 : 20;
+                        }
+                        $pembagiChild = ($skemaChild === 40) ? 0.6 : (($skemaChild === 20) ? 0.8 : 1.0);
+
+                        // Konversi sisa tagihan Faktur H (netto) ke ekuivalen Faktur Z (bruto) karena nominal input Excel adalah pembayaran Faktur Z
+                        $sisaTagihanBruto = ($pembagiChild > 0 && $pembagiChild < 1.0)
+                            ? round($sisaTagihanH / $pembagiChild, 2)
+                            : $sisaTagihanH;
+
+                        if ($sisaDanaBruto >= ($sisaTagihanBruto - 0.01)) {
+                            $brutoChild = min($sisaDanaBruto, $sisaTagihanBruto);
+                            $bayarChild = $sisaTagihanH;
+                        } else {
+                            $brutoChild = $sisaDanaBruto;
+                            $bayarChild = ($pembagiChild > 0 && $pembagiChild < 1.0)
+                                ? round($brutoChild * $pembagiChild, 2)
+                                : $brutoChild;
+                            $bayarChild = min($bayarChild, $sisaTagihanH);
+                        }
+                        $brutoChild = round($brutoChild, 2);
+                        $bayarChild = round($bayarChild, 2);
+                        if ($brutoChild <= 0.01 || $bayarChild <= 0.01) {
+                            break;
+                        }
+                        $potChild = max(0, round($brutoChild - $bayarChild, 2));
+
+                        $totalBayarBaru  = round($sudahBayarH + $bayarChild, 2);
+                        $sisaTagihanBaru = max(0.0, round($tagihanH - $totalBayarBaru, 2));
+                        if ($sisaTagihanBaru <= 0.01) {
+                            $totalBayarBaru  = $tagihanH;
+                            $sisaTagihanBaru = 0.0;
+                            $statusBayarBaru = 'lunas';
+                        } else {
+                            $statusBayarBaru = 'sebagian';
+                        }
+
+                        $prevBruto = round((float)($child['nominal_bruto'] ?? 0), 2);
+                        $prevPot   = round((float)($child['nominal_potongan'] ?? 0), 2);
+
+                        $paymentData = [
+                            'tanggal_pembayaran' => $tglBayarTermin,
+                            'metode_pembayaran'  => $metode,
+                            'jumlah_bayar'       => $bayarChild,
+                            'skema_potongan'     => $skemaChild,
+                            'nominal_bruto'      => $brutoChild,
+                            'nominal_potongan'   => $potChild,
+                            'parent_no_faktur'   => $child['parent_no_faktur'] ?: $noFakturZ,
+                            'keterangan'         => ($statusBayarBaru === 'lunas' ? 'Pelunasan ' : 'Pembayaran Sebagian ') . $child['no_faktur'],
+                        ];
+
+                        $this->db->trans_start();
+
+                        // Jangan hapus jurnal pembayaran sebelumnya bila ini cicilan lanjutan; hanya bersihkan bila belum ada riwayat bayar
+                        if ($sudahBayarH <= 0.01) {
+                            if (!empty($child['id_jurnal_q'])) {
+                                $this->M_Journal->delete_journal((int)$child['id_jurnal_q']);
+                            }
+                            if (!empty($child['id_jurnal_a'])) {
+                                $this->M_Journal->delete_journal((int)$child['id_jurnal_a']);
+                            }
+                        }
+
+                        $jurnalRes = $this->M_Journal->post_jurnal_pelunasan_faktur_z_pecah($child, $paymentData);
+
+                        $mergedMetode = ($sudahBayarH > 0.01)
+                            ? $this->_mergePaymentLabels($child['metode_pembayaran'] ?? '', $metode, ' + ', 100)
+                            : $metode;
+
+                        $updateData = [
+                            'status_bayar'      => $statusBayarBaru,
+                            'total_bayar'       => $totalBayarBaru,
+                            'sisa_tagihan'      => $sisaTagihanBaru,
+                            'tanggal_bayar'     => $tglBayarTermin,
+                            'metode_pembayaran' => $mergedMetode,
+                            'skema_potongan'    => $skemaChild,
+                            'nominal_bruto'     => round($prevBruto + $brutoChild, 2),
+                            'nominal_potongan'  => round($prevPot + $potChild, 2),
+                            'id_jurnal_q'       => $jurnalRes['id_jurnal_q'],
+                            'nomor_jurnal_q'    => $jurnalRes['nomor_jurnal_q'],
+                            'id_jurnal_a'       => $jurnalRes['id_jurnal_a'],
+                            'nomor_jurnal_a'    => $jurnalRes['nomor_jurnal_a'],
+                            'update_by'         => $username,
+                            'update_at'         => date('Y-m-d H:i:s'),
+                        ];
+                        $this->db->where('id_pecah', (int)$child['id_pecah'])->update('tbso_faktur_z_pecah', $updateData);
+
+                        $this->db->trans_complete();
+
+                        if ($this->db->trans_status() === false) {
+                            $failedList[] = $child['no_faktur'] . ' (' . $noFakturZ . ')';
+                        } else {
+                            $paidChildForThisZ++;
+                            $successHCount++;
+                            if ($statusBayarBaru === 'lunas') {
+                                $lunasHCount++;
+                            } else {
+                                $partialHCount++;
+                                $partialInfoList[] = "{$child['no_faktur']} (bayar Rp " . number_format($bayarChild, 0, ',', '.') . ", sisa Rp " . number_format($sisaTagihanBaru, 0, ',', '.') . ")";
+                            }
+                            $sisaDanaBruto = max(0, round($sisaDanaBruto - $brutoChild, 2));
+                        }
+                    }
+
+                    if ($sisaDanaBruto > 0.01) {
+                        $sisaDanaTotalZ += $sisaDanaBruto;
+                    }
+                }
+
+                if (!$zFoundAnyChild) {
+                    $notFoundList[] = $noFakturZ;
+                } elseif (!$zHasUnpaid && $paidChildForThisZ === 0) {
+                    $alreadyPaidList[] = $noFakturZ;
+                } elseif ($paidChildForThisZ > 0) {
+                    $successZCount++;
+                    if ($sisaDanaTotalZ > 0.01) {
+                        $leftoverInfoList[] = "{$noFakturZ} ({$paidChildForThisZ} termin/Faktur H terbayar, kelebihan dana Rp " . number_format($sisaDanaTotalZ, 0, ',', '.') . " setelah seluruh Faktur H lunas)";
+                    }
+                }
+            }
+
+            if ($successHCount === 0 && empty($notFoundList) && empty($failedList) && empty($insufficientList) && empty($alreadyPaidList)) {
+                if ($skippedCount > 0) {
+                    $this->session->set_flashdata('info', "Tidak ada faktur yang dilunasi. Sebanyak {$skippedCount} baris Faktur Z dilewati karena kolom jumlah pembayaran dikosongkan (belum dibayar).");
+                    redirect($redirectTo);
+                    return;
+                }
+                throw new \RuntimeException('Tidak ada baris data nomor Faktur Z yang valid pada file Excel.');
+            }
+
+            if ($successHCount > 0) {
+                $msg = "Import Pelunasan berdasarkan Faktur Z berhasil! Sebanyak <strong>{$successZCount} Faktur Z</strong>.";
+                if (!empty($failedList)) {
+                    $msg .= "<br><span class='text-danger'><i class='fas fa-times-circle'></i> Faktur gagal diproses: " . implode(', ', $failedList) . "</span>";
+                }
+                $this->session->set_flashdata('success', $msg);
+            } else {
+                $detailReasons = [];
+                if (!empty($insufficientList)) {
+                    $detailReasons[] = 'Nominal pembayaran belum cukup untuk melunasi 1 Faktur H pun: ' . implode('; ', array_slice($insufficientList, 0, 5));
+                }
+                if (!empty($alreadyPaidList)) {
+                    $detailReasons[] = 'Seluruh Faktur Pecahan H pada Faktur Z tersebut sudah berstatus lunas (' . implode(', ', array_slice($alreadyPaidList, 0, 5)) . ')';
+                }
+                if (!empty($notFoundList)) {
+                    $detailReasons[] = 'Faktur Z tidak ditemukan / belum memiliki pecahan H: ' . implode(', ', array_slice($notFoundList, 0, 8));
+                }
+                $reasonText = !empty($detailReasons) ? implode(' | ', $detailReasons) : 'Tidak ditemukan Faktur Z yang cocok atau terjadi kegagalan database.';
+                $this->session->set_flashdata('error', 'Belum ada Faktur H yang dilunasi. ' . $reasonText);
+            }
+
+        } catch (\Throwable $e) {
+            $this->session->set_flashdata('error', 'Gagal mengimpor pelunasan Faktur Z: ' . $e->getMessage());
+        }
+
+        redirect($redirectTo);
+    }
+
+    /**
+     * Melunasi 1 Faktur Pecahan H (Sistem) secara manual beserta pembuatan Jurnal Acak Q dan Jurnal A.
+     */
+    public function lunasi_faktur_z_pecah()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $id_pecah            = (int)$this->input->post('id_pecah');
+        $tanggal_pembayaran  = trim((string)($this->input->post('tanggal_pembayaran', true) ?: date('Y-m-d')));
+        $jumlah_bayar        = $this->_parseImportNumber($this->input->post('jumlah_bayar', true));
+        $metode_pembayaran   = trim((string)($this->input->post('metode_pembayaran', true) ?: 'Q Mandiri'));
+        $jumlah_bayar_2      = $this->_parseImportNumber($this->input->post('jumlah_bayar_2', true));
+        $metode_pembayaran_2 = trim((string)($this->input->post('metode_pembayaran_2', true) ?: ''));
+        $skema_potongan      = (int)($this->input->post('skema_potongan', true) !== null && $this->input->post('skema_potongan', true) !== '' ? $this->input->post('skema_potongan', true) : 20);
+        $skema_potongan      = ($skema_potongan === 40) ? 40 : (($skema_potongan === 0) ? 0 : 20);
+        $parent_no_faktur    = trim((string)$this->input->post('parent_no_faktur', true));
+        $keterangan          = trim((string)$this->input->post('keterangan', true));
+        $redirectTo          = $this->input->post('redirect_to') ?: 'sales_order/pecah_faktur#content-faktur-h';
+
+        // Ambil data faktur pecahan H
+        $faktur = $this->db->select('
+            p.*,
+            COALESCE(fp.tanggal_faktur, p.tanggal_faktur) AS tanggal_faktur,
+            COALESCE(MAX(ca.kontak_person), "") AS kontak_person,
+            MAX(ca.nama_toko) AS nama_toko,
+            COALESCE(SUM(pd.total_harga), 0) AS grand_total
+        ')
+        ->from('tbso_faktur_z_pecah p')
+        ->join('tbso_faktur_penjualan fp', 'fp.id_faktur = p.parent_id_faktur', 'left')
+        ->join('tb_customer_acak ca', 'ca.kd_customer = p.kd_customer', 'left')
+        ->join('tbso_faktur_z_pecah_detail pd', 'pd.id_pecah = p.id_pecah', 'left')
+        ->where('p.id_pecah', $id_pecah)
+        ->group_by('p.id_pecah')
+        ->get()->row_array();
+
+        if (!$faktur) {
+            $this->session->set_flashdata('error', 'Faktur Pecahan H tidak ditemukan.');
+            redirect($redirectTo);
+            return;
+        }
+
+        $grand_total = round((float)$faktur['grand_total'], 2);
+        $sudah_bayar = round((float)($faktur['total_bayar'] ?? 0), 2);
+        $sisa_awal   = max(0.0, round($grand_total - $sudah_bayar, 2));
+
+        // Pastikan faktur yang dipecah tanpa potongan (skema 0 atau rasio 100% terhadap Faktur Z Induk) tetap memakai skema 0%
+        $parentIdChk = (int)($faktur['parent_id_faktur'] ?? 0);
+        if ((int)($faktur['skema_potongan'] ?? 20) === 0) {
+            $skema_potongan = 0;
+        } elseif ($parentIdChk > 0) {
+            $totZChk = (float)($this->db->select('COALESCE(SUM(total_harga), 0) AS tot', false)->where('id_faktur', $parentIdChk)->get('tbso_faktur_detail')->row()->tot ?? 0);
+            $totHChk = (float)($this->db->select('COALESCE(SUM(pd.total_harga), 0) AS tot', false)
+                ->from('tbso_faktur_z_pecah p')
+                ->join('tbso_faktur_z_pecah_detail pd', 'pd.id_pecah = p.id_pecah', 'inner')
+                ->where('p.parent_id_faktur', $parentIdChk)
+                ->where('p.status !=', 'cancelled')
+                ->get()->row()->tot ?? 0);
+            if ($totZChk > 0 && $totHChk > 0 && ($totHChk / $totZChk) >= 0.98) {
+                $skema_potongan = 0;
+            }
+        }
+
+        if ($jumlah_bayar <= 0 && $jumlah_bayar_2 <= 0) {
+            $jumlah_bayar = ($sisa_awal > 0.01) ? $sisa_awal : $grand_total;
+        }
+
+        $splits = [];
+        if ($jumlah_bayar > 0) {
+            $splits[] = ['metode' => $metode_pembayaran, 'jumlah' => $jumlah_bayar];
+        }
+        if ($jumlah_bayar_2 > 0) {
+            $splits[] = ['metode' => ($metode_pembayaran_2 !== '' ? $metode_pembayaran_2 : $metode_pembayaran), 'jumlah' => $jumlah_bayar_2];
+        }
+
+        if (empty($splits)) {
+            $this->session->set_flashdata('error', 'Nominal pelunasan untuk Faktur ' . $faktur['no_faktur'] . ' harus lebih dari 0.');
+            redirect($redirectTo);
+            return;
+        }
+
+        $pembagi = ($skema_potongan === 40) ? 0.6 : (($skema_potongan === 20) ? 0.8 : 1.0);
+        $this->load->model('M_Journal');
+        $this->db->trans_start();
+
+        // Hanya hapus jurnal bila belum ada riwayat pembayaran sebelumnya; bila cicilan lanjutan pertahankan jurnal termin lama
+        if ($sudah_bayar <= 0.01) {
+            if (!empty($faktur['id_jurnal_q'])) {
+                $this->M_Journal->delete_journal((int)$faktur['id_jurnal_q']);
+            }
+            if (!empty($faktur['id_jurnal_a'])) {
+                $this->M_Journal->delete_journal((int)$faktur['id_jurnal_a']);
+            }
+        }
+
+        $runningBayar     = $sudah_bayar;
+        $runningBruto     = round((float)($faktur['nominal_bruto'] ?? 0), 2);
+        $runningPot       = round((float)($faktur['nominal_potongan'] ?? 0), 2);
+        $runningMetode    = ($sudah_bayar > 0.01) ? (string)($faktur['metode_pembayaran'] ?? '') : '';
+        $jurnalQList      = [];
+        $jurnalAList      = [];
+        $lastJurnalRes    = ['id_jurnal_q' => null, 'nomor_jurnal_q' => null, 'id_jurnal_a' => null, 'nomor_jurnal_a' => null];
+        $status_baru      = 'belum_lunas';
+        $sisa_baru        = max(0.0, round($grand_total - $runningBayar, 2));
+        $total_dibayar_ok = 0.0;
+
+        foreach ($splits as $sp) {
+            $sisa_saat_ini = max(0.0, round($grand_total - $runningBayar, 2));
+            $nominal_sp    = round((float)$sp['jumlah'], 2);
+            if ($sisa_saat_ini > 0.01 && $nominal_sp > $sisa_saat_ini) {
+                $nominal_sp = $sisa_saat_ini;
+            }
+            if ($nominal_sp <= 0.01) {
+                continue;
+            }
+
+            $bruto_sp         = round($nominal_sp / $pembagi, 2);
+            $pot_sp           = max(0, round($bruto_sp - $nominal_sp, 2));
+            $runningBayar     = round($runningBayar + $nominal_sp, 2);
+            $runningBruto     = round($runningBruto + $bruto_sp, 2);
+            $runningPot       = round($runningPot + $pot_sp, 2);
+            $total_dibayar_ok = round($total_dibayar_ok + $nominal_sp, 2);
+
+            $sisa_baru = max(0.0, round($grand_total - $runningBayar, 2));
+            if ($sisa_baru <= 0.01) {
+                $runningBayar = $grand_total;
+                $sisa_baru    = 0.0;
+                $status_baru  = 'lunas';
+            } else {
+                $status_baru  = 'sebagian';
+            }
+
+            $paymentData = [
+                'tanggal_pembayaran' => $tanggal_pembayaran,
+                'metode_pembayaran'  => $sp['metode'],
+                'jumlah_bayar'       => $nominal_sp,
+                'skema_potongan'     => $skema_potongan,
+                'nominal_bruto'      => $bruto_sp,
+                'nominal_potongan'   => $pot_sp,
+                'parent_no_faktur'   => $parent_no_faktur ?: ($faktur['parent_no_faktur'] ?: ''),
+                'keterangan'         => $keterangan ?: (($status_baru === 'lunas' ? 'Pelunasan ' : 'Pembayaran Sebagian ') . 'Faktur Pecahan ' . $faktur['no_faktur']),
+            ];
+
+            $lastJurnalRes = $this->M_Journal->post_jurnal_pelunasan_faktur_z_pecah($faktur, $paymentData);
+            if (!empty($lastJurnalRes['nomor_jurnal_q'])) {
+                $jurnalQList[] = $lastJurnalRes['nomor_jurnal_q'];
+            }
+            if (!empty($lastJurnalRes['nomor_jurnal_a'])) {
+                $jurnalAList[] = $lastJurnalRes['nomor_jurnal_a'];
+            }
+            $runningMetode = $this->_mergePaymentLabels($runningMetode, $sp['metode'], ' + ', 100);
+        }
+
+        $updateData = [
+            'status_bayar'      => $status_baru,
+            'total_bayar'       => $runningBayar,
+            'sisa_tagihan'      => $sisa_baru,
+            'tanggal_bayar'     => $tanggal_pembayaran,
+            'metode_pembayaran' => $runningMetode ?: $metode_pembayaran,
+            'skema_potongan'    => $skema_potongan,
+            'nominal_bruto'     => $runningBruto,
+            'nominal_potongan'  => $runningPot,
+            'id_jurnal_q'       => $lastJurnalRes['id_jurnal_q'],
+            'nomor_jurnal_q'    => $lastJurnalRes['nomor_jurnal_q'],
+            'id_jurnal_a'       => $lastJurnalRes['id_jurnal_a'],
+            'nomor_jurnal_a'    => $lastJurnalRes['nomor_jurnal_a'],
+            'update_by'         => $this->_getUsername(),
+            'update_at'         => date('Y-m-d H:i:s'),
+        ];
+        if (!empty($parent_no_faktur)) {
+            $updateData['parent_no_faktur'] = $parent_no_faktur;
+        }
+
+        $this->db->where('id_pecah', $id_pecah)->update('tbso_faktur_z_pecah', $updateData);
+
+        $this->db->trans_complete();
+
+        if ($this->db->trans_status() === false) {
+            $this->session->set_flashdata('error', 'Gagal melunasi Faktur Pecahan ' . $faktur['no_faktur']);
+        } else {
+            $jurnalInfo = "Jurnal Q: <strong>" . (!empty($jurnalQList) ? implode(', ', $jurnalQList) : '-') . "</strong>";
+            if (!empty($jurnalAList)) {
+                $jurnalInfo .= " | Jurnal A: <strong>" . implode(', ', $jurnalAList) . "</strong>";
+            }
+            if ($status_baru === 'lunas') {
+                $this->session->set_flashdata('success', "Faktur Pecahan <strong>{$faktur['no_faktur']}</strong> berhasil dilunasi. ({$jurnalInfo})");
+            } else {
+                $this->session->set_flashdata('success', "Faktur Pecahan <strong>{$faktur['no_faktur']}</strong> berhasil dibayar sebagian sebesar <strong>Rp " . number_format($total_dibayar_ok, 0, ',', '.') . "</strong> (sisa tagihan Rp " . number_format($sisa_baru, 0, ',', '.') . "). ({$jurnalInfo})");
+            }
+        }
+
+        redirect($redirectTo);
+    }
+
+    /**
+     * Melunasi banyak Faktur Pecahan H (Sistem) sekaligus (Batch Pelunasan via Checkbox).
+     */
+    public function lunasi_faktur_z_pecah_batch()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $rawIds = $this->input->post('ids');
+        $ids = [];
+        if (is_array($rawIds)) {
+            $ids = array_filter(array_map('intval', $rawIds));
+        } elseif (is_string($rawIds) && trim($rawIds) !== '') {
+            $ids = array_filter(array_map('intval', explode(',', trim($rawIds))));
+        }
+        $redirectTo = $this->input->post('redirect_to') ?: 'sales_order/pecah_faktur#content-faktur-h';
+
+        if (empty($ids)) {
+            $this->session->set_flashdata('error', 'Tidak ada Faktur Pecahan H yang dipilih untuk dilunasi.');
+            redirect($redirectTo);
+            return;
+        }
+
+        $tanggal_pembayaran = trim((string)($this->input->post('tanggal_pembayaran', true) ?: ''));
+        $metode_pembayaran  = trim((string)($this->input->post('metode_pembayaran', true) ?: 'Q Mandiri'));
+        $raw_skema_batch    = $this->input->post('skema_potongan', true);
+        $useAutoSkema       = ($raw_skema_batch === null || $raw_skema_batch === '' || $raw_skema_batch === 'auto');
+        $skema_potongan     = $useAutoSkema ? null : (((int)$raw_skema_batch === 40) ? 40 : (((int)$raw_skema_batch === 0) ? 0 : 20));
+        $keterangan         = trim((string)$this->input->post('keterangan', true));
+        $username           = $this->_getUsername();
+
+        $this->load->model('M_Journal');
+        $successCount = 0;
+
+        foreach ($ids as $idPecah) {
+            $faktur = $this->db->select('
+                p.*,
+                COALESCE(fp.tanggal_faktur, p.tanggal_faktur) AS tanggal_faktur,
+                COALESCE(MAX(ca.kontak_person), "") AS kontak_person,
+                MAX(ca.nama_toko) AS nama_toko,
+                COALESCE(SUM(pd.total_harga), 0) AS grand_total
+            ')
+            ->from('tbso_faktur_z_pecah p')
+            ->join('tbso_faktur_penjualan fp', 'fp.id_faktur = p.parent_id_faktur', 'left')
+            ->join('tb_customer_acak ca', 'ca.kd_customer = p.kd_customer', 'left')
+            ->join('tbso_faktur_z_pecah_detail pd', 'pd.id_pecah = p.id_pecah', 'left')
+            ->where('p.id_pecah', (int)$idPecah)
+            ->group_by('p.id_pecah')
+            ->get()->row_array();
+
+            if (!$faktur) continue;
+
+            $grandTotal = round((float)$faktur['grand_total'], 2);
+            $sudahBayar = round((float)($faktur['total_bayar'] ?? 0), 2);
+            $jmlBayar   = max(0.0, round($grandTotal - $sudahBayar, 2));
+            if ($jmlBayar <= 0.01) continue;
+
+            $fakturSkemaDb = (isset($faktur['skema_potongan']) && $faktur['skema_potongan'] !== null && $faktur['skema_potongan'] !== '')
+                ? (int)$faktur['skema_potongan']
+                : 20;
+            $skemaFaktur = $useAutoSkema ? (($fakturSkemaDb === 40) ? 40 : (($fakturSkemaDb === 0) ? 0 : 20)) : $skema_potongan;
+            $parentIdChkB = (int)($faktur['parent_id_faktur'] ?? 0);
+            if ($fakturSkemaDb === 0) {
+                $skemaFaktur = 0;
+            } elseif ($parentIdChkB > 0) {
+                $totZChkB = (float)($this->db->select('COALESCE(SUM(total_harga), 0) AS tot', false)->where('id_faktur', $parentIdChkB)->get('tbso_faktur_detail')->row()->tot ?? 0);
+                $totHChkB = (float)($this->db->select('COALESCE(SUM(pd.total_harga), 0) AS tot', false)
+                    ->from('tbso_faktur_z_pecah p')
+                    ->join('tbso_faktur_z_pecah_detail pd', 'pd.id_pecah = p.id_pecah', 'inner')
+                    ->where('p.parent_id_faktur', $parentIdChkB)
+                    ->where('p.status !=', 'cancelled')
+                    ->get()->row()->tot ?? 0);
+                if ($totZChkB > 0 && $totHChkB > 0 && ($totHChkB / $totZChkB) >= 0.98) {
+                    $skemaFaktur = 0;
+                }
+            }
+            $pembagi     = ($skemaFaktur === 40) ? 0.6 : (($skemaFaktur === 20) ? 0.8 : 1.0);
+
+            $tgl = $tanggal_pembayaran !== '' ? $tanggal_pembayaran : (!empty($faktur['tanggal_faktur']) ? $faktur['tanggal_faktur'] : date('Y-m-d'));
+            $bruto = ($pembagi > 0 && $pembagi < 1.0) ? round($jmlBayar / $pembagi, 2) : $jmlBayar;
+            $pot   = max(0, round($bruto - $jmlBayar, 2));
+
+            $prevBruto = round((float)($faktur['nominal_bruto'] ?? 0), 2);
+            $prevPot   = round((float)($faktur['nominal_potongan'] ?? 0), 2);
+
+            $paymentData = [
+                'tanggal_pembayaran' => $tgl,
+                'metode_pembayaran'  => $metode_pembayaran,
+                'jumlah_bayar'       => $jmlBayar,
+                'skema_potongan'     => $skemaFaktur,
+                'nominal_bruto'      => $bruto,
+                'nominal_potongan'   => $pot,
+                'parent_no_faktur'   => $faktur['parent_no_faktur'] ?: '',
+                'keterangan'         => $keterangan ?: ('Pelunasan Faktur Pecahan ' . $faktur['no_faktur']),
+            ];
+
+            $this->db->trans_start();
+
+            if ($sudahBayar <= 0.01) {
+                if (!empty($faktur['id_jurnal_q'])) {
+                    $this->M_Journal->delete_journal((int)$faktur['id_jurnal_q']);
+                }
+                if (!empty($faktur['id_jurnal_a'])) {
+                    $this->M_Journal->delete_journal((int)$faktur['id_jurnal_a']);
+                }
+            }
+
+            $jurnalRes = $this->M_Journal->post_jurnal_pelunasan_faktur_z_pecah($faktur, $paymentData);
+
+            $updateData = [
+                'status_bayar'      => 'lunas',
+                'total_bayar'       => $grandTotal,
+                'sisa_tagihan'      => 0,
+                'tanggal_bayar'     => $tgl,
+                'metode_pembayaran' => $metode_pembayaran,
+                'skema_potongan'    => $skemaFaktur,
+                'nominal_bruto'     => round($prevBruto + $bruto, 2),
+                'nominal_potongan'  => round($prevPot + $pot, 2),
+                'id_jurnal_q'       => $jurnalRes['id_jurnal_q'],
+                'nomor_jurnal_q'    => $jurnalRes['nomor_jurnal_q'],
+                'id_jurnal_a'       => $jurnalRes['id_jurnal_a'],
+                'nomor_jurnal_a'    => $jurnalRes['nomor_jurnal_a'],
+                'update_by'         => $username,
+                'update_at'         => date('Y-m-d H:i:s'),
+            ];
+            $this->db->where('id_pecah', (int)$faktur['id_pecah'])->update('tbso_faktur_z_pecah', $updateData);
+
+            $this->db->trans_complete();
+
+            if ($this->db->trans_status() !== false) {
+                $successCount++;
+            }
+        }
+
+        if ($successCount > 0) {
+            $this->session->set_flashdata('success', "Berhasil melunasi <strong>{$successCount} Faktur Pecahan H</strong> sekaligus beserta pembuatan <strong>Jurnal Pembayaran Acak (Q)</strong> dan <strong>Jurnal Kas Masuk (A)</strong>.");
+        } else {
+            $this->session->set_flashdata('error', 'Gagal memproses pelunasan batch Faktur Pecahan H.');
+        }
+
+        redirect($redirectTo);
+    }
+
+    /**
+     * Membatalkan (Unpost) Pelunasan Faktur Pecahan H (Sistem) dan menghapus Jurnal Q & A terkait.
+     */
+    public function unpost_pelunasan_faktur_z_pecah($id_pecah)
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $redirectTo = $this->input->server('HTTP_REFERER') ?: 'sales_order/pecah_faktur#content-faktur-h';
+        $faktur = $this->db->get_where('tbso_faktur_z_pecah', ['id_pecah' => (int)$id_pecah])->row_array();
+        if (!$faktur) {
+            $this->session->set_flashdata('error', 'Faktur Pecahan H tidak ditemukan.');
+            redirect($redirectTo);
+            return;
+        }
+
+        $grandTotal = (float)($this->db->query(
+            'SELECT COALESCE(SUM(`total_harga`), 0) AS `total` FROM `tbso_faktur_z_pecah_detail` WHERE `id_pecah` = ?',
+            [(int)$id_pecah]
+        )->row()->total ?? 0);
+
+        $this->load->model('M_Journal');
+        $this->db->trans_start();
+
+        $this->_deleteJurnalPelunasanFakturHPecah($faktur);
+
+        $this->db->where('id_pecah', (int)$id_pecah)->update('tbso_faktur_z_pecah', [
+            'status_bayar'      => 'belum_lunas',
+            'total_bayar'       => 0,
+            'sisa_tagihan'      => $grandTotal,
+            'tanggal_bayar'     => null,
+            'metode_pembayaran' => null,
+            'nominal_bruto'     => 0,
+            'nominal_potongan'  => 0,
+            'id_jurnal_q'       => null,
+            'nomor_jurnal_q'    => null,
+            'id_jurnal_a'       => null,
+            'nomor_jurnal_a'    => null,
+            'update_by'         => $this->_getUsername(),
+            'update_at'         => date('Y-m-d H:i:s'),
+        ]);
+
+        $this->db->trans_complete();
+
+        if ($this->db->trans_status() === false) {
+            $this->session->set_flashdata('error', 'Gagal membatalkan pelunasan Faktur Pecahan ' . $faktur['no_faktur']);
+        } else {
+            $this->session->set_flashdata('success', 'Pelunasan Faktur Pecahan <strong>' . $faktur['no_faktur'] . '</strong> berhasil dibatalkan (Unpost). Jurnal pelunasan terkait telah dihapus.');
+        }
+
+        redirect($redirectTo);
+    }
+
+    /**
+     * Membatalkan (Unpost) Pelunasan Beberapa Faktur Pecahan H Sekaligus (Batch).
+     */
+    public function unpost_pelunasan_faktur_z_pecah_batch()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $redirectTo = $this->input->post('redirect_to') ?: ($this->input->server('HTTP_REFERER') ?: 'sales_order/pecah_faktur#content-faktur-h');
+        $rawIds = $this->input->post('ids');
+        $ids = [];
+        if (is_array($rawIds)) {
+            $ids = array_filter(array_map('intval', $rawIds));
+        } elseif (is_string($rawIds) && trim($rawIds) !== '') {
+            $ids = array_filter(array_map('intval', explode(',', trim($rawIds))));
+        }
+
+        if (empty($ids)) {
+            $this->session->set_flashdata('error', 'Pilih minimal satu Faktur Pecahan H untuk dibatalkan pelunasannya.');
+            redirect($redirectTo);
+            return;
+        }
+
+        $fakturs = $this->db->where_in('id_pecah', $ids)->get('tbso_faktur_z_pecah')->result_array();
+        if (empty($fakturs)) {
+            $this->session->set_flashdata('error', 'Data Faktur Pecahan H tidak ditemukan.');
+            redirect($redirectTo);
+            return;
+        }
+
+        $this->load->model('M_Journal');
+        $success = 0;
+        $username = $this->_getUsername();
+
+        foreach ($fakturs as $f) {
+            $grandTotal = (float)($this->db->query(
+                'SELECT COALESCE(SUM(`total_harga`), 0) AS `total` FROM `tbso_faktur_z_pecah_detail` WHERE `id_pecah` = ?',
+                [(int)$f['id_pecah']]
+            )->row()->total ?? 0);
+
+            $this->db->trans_start();
+
+            $this->_deleteJurnalPelunasanFakturHPecah($f);
+
+            $this->db->where('id_pecah', (int)$f['id_pecah'])->update('tbso_faktur_z_pecah', [
+                'status_bayar'      => 'belum_lunas',
+                'total_bayar'       => 0,
+                'sisa_tagihan'      => $grandTotal,
+                'tanggal_bayar'     => null,
+                'metode_pembayaran' => null,
+                'nominal_bruto'     => 0,
+                'nominal_potongan'  => 0,
+                'id_jurnal_q'       => null,
+                'nomor_jurnal_q'    => null,
+                'id_jurnal_a'       => null,
+                'nomor_jurnal_a'    => null,
+                'update_by'         => $username,
+                'update_at'         => date('Y-m-d H:i:s'),
+            ]);
+
+            $this->db->trans_complete();
+            if ($this->db->trans_status() !== false) {
+                $success++;
+            }
+        }
+
+        $this->session->set_flashdata('success', "Sebanyak <strong>{$success} Faktur Pecahan H</strong> berhasil dibatalkan pelunasannya (Unpost).");
+        redirect($redirectTo);
+    }
+
+    /**
+     * Menghapus seluruh jurnal pelunasan/cicilan (Jurnal Q & A) yang terhubung ke satu Faktur Pecahan H.
+     */
+    private function _deleteJurnalPelunasanFakturHPecah(array $faktur)
+    {
+        $idPecah = (int)($faktur['id_pecah'] ?? 0);
+        $noFakturH = trim((string)($faktur['no_faktur'] ?? ''));
+        $jurnalIds = [];
+
+        if (!empty($faktur['id_jurnal_q'])) {
+            $jurnalIds[] = (int)$faktur['id_jurnal_q'];
+        }
+        if (!empty($faktur['id_jurnal_a'])) {
+            $jurnalIds[] = (int)$faktur['id_jurnal_a'];
+        }
+
+        if ($idPecah > 0) {
+            $rows = $this->db->select('id_jurnal')
+                ->from('tbkeu_jurnal')
+                ->where('source_module', 'KEUANGAN')
+                ->where('source_type', 'PEMBAYARAN_FAKTUR_PECAH')
+                ->where('source_id', (string)$idPecah)
+                ->get()->result_array();
+            foreach ($rows as $row) {
+                $jurnalIds[] = (int)$row['id_jurnal'];
+            }
+        }
+
+        if ($noFakturH !== '') {
+            $rowsByNo = $this->db->select('id_jurnal')
+                ->from('tbkeu_jurnal')
+                ->where('source_module', 'KEUANGAN')
+                ->where_in('source_type', ['PEMBAYARAN_FAKTUR_PECAH', 'PEMBAYARAN_FAKTUR'])
+                ->where('source_no', $noFakturH)
+                ->get()->result_array();
+            foreach ($rowsByNo as $rowNo) {
+                $jurnalIds[] = (int)$rowNo['id_jurnal'];
+            }
+        }
+
+        $jurnalIds = array_values(array_unique(array_filter($jurnalIds)));
+        foreach ($jurnalIds as $jid) {
+            $this->M_Journal->delete_journal($jid);
+        }
+    }
+
+    /**
+     * Mengambil data rincian ayat jurnal pelunasan (Jurnal Q & Jurnal A) Faktur Pecahan H dalam format JSON untuk modal pop-up.
+     */
+    public function jurnal_pelunasan_faktur_z_pecah_json($id_pecah)
+    {
+        $this->output->set_content_type('application/json');
+
+        if (!$this->session->userdata('logged_in')) {
+            echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
+            return;
+        }
+
+        try {
+            $faktur = $this->db->select('p.*, ca.kontak_person, ca.nama_toko')
+                ->from('tbso_faktur_z_pecah p')
+                ->join('tb_customer_acak ca', 'ca.kd_customer = p.kd_customer', 'left')
+                ->where('p.id_pecah', (int)$id_pecah)
+                ->get()->row_array();
+
+            if (!$faktur) {
+                echo json_encode(['status' => 'error', 'message' => 'Faktur Pecahan H tidak ditemukan.']);
+                return;
+            }
+
+            $this->load->model('M_Journal');
+
+            // Ambil seluruh jurnal termin pelunasan/cicilan yang tercatat untuk Faktur Pecahan H ini
+            $jurnalRows = $this->db->select('id_jurnal, keterangan')
+                ->from('tbkeu_jurnal')
+                ->where('source_module', 'KEUANGAN')
+                ->where('source_type', 'PEMBAYARAN_FAKTUR_PECAH')
+                ->where('source_id', (string)(int)$id_pecah)
+                ->order_by('id_jurnal', 'ASC')
+                ->get()->result_array();
+
+            $jurnals_q = [];
+            $jurnals_a = [];
+            $seenIds   = [];
+
+            foreach ($jurnalRows as $jr) {
+                $jid = (int)$jr['id_jurnal'];
+                if ($jid <= 0 || isset($seenIds[$jid])) continue;
+                $seenIds[$jid] = true;
+
+                $detail = $this->M_Journal->accounting_journal_detail_with_accounts($jid);
+                if (!$detail) continue;
+
+                if (stripos((string)($jr['keterangan'] ?? ''), 'PND u/Pot') !== false) {
+                    $jurnals_a[] = $detail;
+                } else {
+                    $jurnals_q[] = $detail;
+                }
+            }
+
+            $jurnal_q = !empty($jurnals_q) ? end($jurnals_q) : (!empty($faktur['id_jurnal_q'])
+                ? $this->M_Journal->accounting_journal_detail_with_accounts((int)$faktur['id_jurnal_q'])
+                : null);
+            $jurnal_a = !empty($jurnals_a) ? end($jurnals_a) : (!empty($faktur['id_jurnal_a'])
+                ? $this->M_Journal->accounting_journal_detail_with_accounts((int)$faktur['id_jurnal_a'])
+                : null);
+
+            if (empty($jurnals_q) && $jurnal_q) {
+                $jurnals_q[] = $jurnal_q;
+            }
+            if (empty($jurnals_a) && $jurnal_a) {
+                $jurnals_a[] = $jurnal_a;
+            }
+
+            echo json_encode([
+                'status'    => 'success',
+                'faktur'    => $faktur,
+                'jurnal_q'  => $jurnal_q,
+                'jurnal_a'  => $jurnal_a,
+                'jurnals_q' => $jurnals_q,
+                'jurnals_a' => $jurnals_a,
+            ]);
+        } catch (\Throwable $e) {
+            echo json_encode([
+                'status'  => 'error',
+                'message' => 'Gagal memuat jurnal pelunasan: ' . $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * Mengambil detail Jurnal Penjualan (SJ) dan Jurnal HPP (Goods Issue) milik Faktur Pecahan H dalam format JSON.
+     */
+    public function jurnal_penjualan_faktur_z_pecah_json($id_pecah)
+    {
+        $this->output->set_content_type('application/json');
+
+        if (!$this->session->userdata('logged_in')) {
+            echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
+            return;
+        }
+
+        try {
+            $faktur = $this->db->select('p.*, ca.kontak_person, ca.nama_toko')
+                ->from('tbso_faktur_z_pecah p')
+                ->join('tb_customer_acak ca', 'ca.kd_customer = p.kd_customer', 'left')
+                ->where('p.id_pecah', (int)$id_pecah)
+                ->get()->row_array();
+
+            if (!$faktur) {
+                echo json_encode(['status' => 'error', 'message' => 'Faktur Pecahan H tidak ditemukan.']);
+                return;
+            }
+
+            $this->load->model('M_Journal');
+            // Jika belum punya id_jurnal_penjualan, generate otomatis
+            if (empty($faktur['id_jurnal_penjualan'])) {
+                $this->M_Journal->post_jurnal_penjualan_faktur_h((int)$id_pecah);
+                if (!empty($faktur['parent_no_faktur'])) {
+                    $this->M_Journal->void_jurnal_faktur_z_induk($faktur['parent_no_faktur']);
+                }
+                $faktur = $this->db->select('p.*, ca.kontak_person, ca.nama_toko')
+                    ->from('tbso_faktur_z_pecah p')
+                    ->join('tb_customer_acak ca', 'ca.kd_customer = p.kd_customer', 'left')
+                    ->where('p.id_pecah', (int)$id_pecah)
+                    ->get()->row_array();
+            }
+
+            $jurnal_penjualan = !empty($faktur['id_jurnal_penjualan'])
+                ? $this->M_Journal->accounting_journal_detail_with_accounts((int)$faktur['id_jurnal_penjualan'])
+                : null;
+            $jurnal_hpp = !empty($faktur['id_jurnal_hpp'])
+                ? $this->M_Journal->accounting_journal_detail_with_accounts((int)$faktur['id_jurnal_hpp'])
+                : null;
+
+            echo json_encode([
+                'status'           => 'success',
+                'faktur'           => $faktur,
+                'jurnal_penjualan' => $jurnal_penjualan,
+                'jurnal_hpp'       => $jurnal_hpp,
+            ]);
+        } catch (\Throwable $e) {
+            echo json_encode([
+                'status'  => 'error',
+                'message' => 'Gagal memuat jurnal penjualan: ' . $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * Menjalankan sinkronisasi massal Jurnal Penjualan untuk seluruh Faktur Pecahan H
+     * dan memastikan seluruh Faktur Z Induk terkait status jurnalnya di-void (digantikan oleh H).
+     */
+    public function sinkronkan_jurnal_penjualan_faktur_h()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $this->load->model('M_Journal');
+        $this->load->model('M_SalesOrder');
+        $this->M_SalesOrder->ensure_faktur_z_pecah_tables();
+
+        $fakturs = $this->db->select('id_pecah, no_faktur, parent_no_faktur')
+            ->from('tbso_faktur_z_pecah')
+            ->where('status !=', 'cancelled')
+            ->get()->result_array();
+
+        $count = 0;
+        $parentsVoided = [];
+        foreach ($fakturs as $fh) {
+            $this->M_Journal->post_jurnal_penjualan_faktur_h((int)$fh['id_pecah']);
+            $count++;
+            if (!empty($fh['parent_no_faktur']) && !isset($parentsVoided[$fh['parent_no_faktur']])) {
+                $this->M_Journal->void_jurnal_faktur_z_induk($fh['parent_no_faktur']);
+                $parentsVoided[$fh['parent_no_faktur']] = true;
+            }
+        }
+
+        $this->session->set_flashdata('success', "Berhasil mensinkronkan Jurnal Penjualan untuk <strong>{$count}</strong> Faktur Pecahan H. Seluruh jurnal penjualan resmi telah diakui dan siap masuk ke Laporan Neraca & Laba Rugi.");
+
+        $redirect = $this->input->server('HTTP_REFERER') ?: 'sales_order/pecah_faktur#content-faktur-h';
+        redirect($redirect);
+    }
+
+    /**
+     * Mengekspor Faktur Pecahan Kode H (Sistem) yang sudah menerima pembayaran, termasuk pembayaran sebagian, beserta jurnal Q dan A ke Excel (.xlsx).
+     * Format kolom, warna legend, dan struktur persis Report Jurnal Keuangan (C_ReportJurnal::export_excel).
+     */
+    public function export_faktur_z_pecah_lunas()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            redirect('Auth');
+            return;
+        }
+
+        $this->_loadPhpSpreadsheetForFakturZ();
+
+        $this->load->model('M_Journal');
+        $this->M_Journal->sync_status_bayar_faktur_h_by_induk();
+
+        $rawIds = $this->input->post('ids') ?: $this->input->get('ids');
+        $ids = [];
+        if (is_array($rawIds)) {
+            $ids = array_filter(array_map('intval', $rawIds));
+        } elseif (is_string($rawIds) && trim($rawIds) !== '') {
+            $ids = array_filter(array_map('intval', explode(',', trim($rawIds))));
+        }
+
+        $filter = [
+            'date1'        => $this->input->get('date1', true),
+            'date2'        => $this->input->get('date2', true),
+            'bulan'        => $this->input->get('bulan', true),
+            'search'       => $this->input->get('search', true),
+            'status_bayar' => 'terbayar',
+        ];
+        if ($this->_isRestrictedSalesUser()) {
+            $filter['create_by'] = $this->_getUsername();
+        }
+
+        $this->db->select('
+            p.*,
+            COALESCE(fp.tanggal_faktur, p.tanggal_faktur) AS tanggal_faktur,
+            COALESCE(MAX(ca.kontak_person), "") AS kontak_person,
+            MAX(ca.nama_toko) AS nama_toko,
+            MAX(ca.kota) AS kota,
+            MAX(c.kd_rute) AS kd_rute,
+            COALESCE(SUM(pd.total_harga), 0) AS grand_total
+        ');
+        $this->db->from('tbso_faktur_z_pecah p');
+        $this->db->join('tbso_faktur_penjualan fp', 'fp.id_faktur = p.parent_id_faktur', 'left');
+        $this->db->join('tb_customer_acak ca', 'ca.kd_customer = p.kd_customer', 'left');
+        $this->db->join('tb_customer c', 'c.kd_customer = p.kd_customer OR c.kd_customer = ca.kd_customer_induk', 'left');
+        $this->db->join('tbso_faktur_z_pecah_detail pd', 'pd.id_pecah = p.id_pecah', 'left');
+        $this->db->where_in('p.status_bayar', ['lunas', 'sebagian']);
+        $this->db->where('p.total_bayar >', 0);
+        if (in_array((string)$filter['bulan'], ['10', '11'], true)) {
+            $bulanPelunasan = (int)$filter['bulan'];
+            $kondisiPelunasan = "EXISTS (
+                SELECT 1
+                FROM tbkeu_jurnal jp
+                WHERE jp.source_module = 'KEUANGAN'
+                  AND jp.status = 'POSTED'
+                  AND MONTH(jp.tanggal_transaksi) = {$bulanPelunasan}
+                  AND jp.source_type = 'PEMBAYARAN_FAKTUR_PECAH'
+                  AND CAST(jp.source_id AS UNSIGNED) = p.id_pecah
+            )";
+            if ($this->db->table_exists('tbkeu_pembayaran_faktur')) {
+                $kondisiPelunasan = "({$kondisiPelunasan} OR EXISTS (
+                    SELECT 1
+                    FROM tbkeu_jurnal jp
+                    INNER JOIN tbkeu_pembayaran_faktur pfb ON pfb.id_pembayaran = CAST(jp.source_id AS UNSIGNED)
+                    WHERE jp.source_module = 'KEUANGAN'
+                      AND jp.status = 'POSTED'
+                      AND jp.source_type = 'PEMBAYARAN_FAKTUR'
+                      AND jp.source_no = p.no_faktur
+                      AND MONTH(jp.tanggal_transaksi) = {$bulanPelunasan}
+                      AND pfb.id_faktur = p.parent_id_faktur
+                      AND COALESCE(pfb.status, 'POSTED') = 'POSTED'
+                ))";
+            }
+            $this->db->where($kondisiPelunasan, null, false);
+        }
+
+        if (!empty($ids)) {
+            $this->db->where_in('p.id_pecah', $ids);
+        } else {
+            if (!empty($filter['date1'])) {
+                $this->db->group_start();
+                $this->db->where('p.tanggal_faktur >=', $filter['date1']);
+                $this->db->or_where('fp.tanggal_faktur >=', $filter['date1']);
+                $this->db->group_end();
+            }
+            if (!empty($filter['date2'])) {
+                $this->db->group_start();
+                $this->db->where('p.tanggal_faktur <=', $filter['date2']);
+                $this->db->or_where('fp.tanggal_faktur <=', $filter['date2']);
+                $this->db->group_end();
+            }
+            if (!empty($filter['create_by'])) {
+                $this->db->where('p.create_by', $filter['create_by']);
+            }
+            if (!empty($filter['search'])) {
+                $q = trim((string)$filter['search']);
+                $this->db->group_start();
+                $this->db->like('p.no_faktur', $q);
+                $this->db->or_like('p.parent_no_faktur', $q);
+                $this->db->or_like('p.customer_name', $q);
+                $this->db->or_like('ca.kontak_person', $q);
+                $this->db->or_like('p.nomor_jurnal_q', $q);
+                $this->db->or_like('p.nomor_jurnal_a', $q);
+                $this->db->group_end();
+            }
+        }
+        $this->db->group_by('p.id_pecah');
+        $this->db->order_by('p.id_pecah', 'DESC');
+        $faktursLunas = $this->db->get()->result_array();
+
+        if (empty($faktursLunas)) {
+            $this->session->set_flashdata('error', 'Tidak ada Faktur Pecahan H yang memiliki pembayaran untuk diekspor.');
+            redirect('sales_order/pecah_faktur#content-faktur-h');
+            return;
+        }
+
+        // Kumpulkan ID Jurnal pelunasan khusus Faktur Pecahan H (Q & A), terisolasi berdasarkan id_pecah
+        // agar tidak menarik jurnal yatim atau jurnal modul lain yang kebetulan memiliki nomor faktur sama
+        $jurnalIds = [];
+        $pecahIds  = [];
+        $pecahIdToNoH = [];
+        $fakturHasDirectPecah = [];
+        $jurnalToFakturH = [];
+
+        foreach ($faktursLunas as $f) {
+            $idPecah   = (int)($f['id_pecah'] ?? 0);
+            $noFakturH = trim((string)($f['no_faktur'] ?? ''));
+            if ($idPecah > 0) {
+                $pecahIds[] = (string)$idPecah;
+                if ($noFakturH !== '') {
+                    $pecahIdToNoH[$idPecah] = $noFakturH;
+                }
+            }
+            if (!empty($f['id_jurnal_q'])) {
+                $idJq = (int)$f['id_jurnal_q'];
+                $jurnalIds[] = $idJq;
+                if ($noFakturH !== '') {
+                    $jurnalToFakturH[$idJq] = $noFakturH;
+                }
+            }
+            if (!empty($f['id_jurnal_a'])) {
+                $idJa = (int)$f['id_jurnal_a'];
+                $jurnalIds[] = $idJa;
+                if ($noFakturH !== '') {
+                    $jurnalToFakturH[$idJa] = $noFakturH;
+                }
+            }
+        }
+        $pecahIds = array_values(array_unique(array_filter($pecahIds)));
+
+        // 1. Ambil seluruh termin Jurnal Pembayaran Pecah (Q & A) berstatus POSTED yang source_id = id_pecah
+        if ($this->db->table_exists('tbkeu_jurnal') && !empty($pecahIds)) {
+            $directJurnals = $this->db->select('id_jurnal, source_id, source_no')
+                ->from('tbkeu_jurnal')
+                ->where('source_module', 'KEUANGAN')
+                ->where('source_type', 'PEMBAYARAN_FAKTUR_PECAH')
+                ->where('status', 'POSTED')
+                ->where_in('source_id', $pecahIds)
+                ->get()->result_array();
+            foreach ($directJurnals as $dj) {
+                $jid = (int)$dj['id_jurnal'];
+                $sid = (int)$dj['source_id'];
+                $jurnalIds[] = $jid;
+                $fakturHasDirectPecah[$sid] = true;
+                if (isset($pecahIdToNoH[$sid])) {
+                    $jurnalToFakturH[$jid] = $pecahIdToNoH[$sid];
+                }
+            }
+        }
+
+        // 2. Hanya untuk Faktur H yang belum memiliki jurnal PEMBAYARAN_FAKTUR_PECAH langsung,
+        // cek pembayaran dari modul Keuangan Induk (PEMBAYARAN_FAKTUR yang terhubung valid ke tbkeu_pembayaran_faktur milik parent_id_faktur)
+        if ($this->db->table_exists('tbkeu_jurnal') && $this->db->table_exists('tbkeu_pembayaran_faktur')) {
+            $fallbackHMap = [];
+            foreach ($faktursLunas as $f) {
+                $idPecah = (int)($f['id_pecah'] ?? 0);
+                $parentId = (int)($f['parent_id_faktur'] ?? 0);
+                $noH = trim((string)($f['no_faktur'] ?? ''));
+                if ($idPecah > 0 && empty($fakturHasDirectPecah[$idPecah]) && $parentId > 0 && $noH !== '') {
+                    $fallbackHMap[$noH] = $parentId;
+                }
+            }
+            if (!empty($fallbackHMap)) {
+                $parentJurnals = $this->db->select('j.id_jurnal, j.source_no, pf.id_faktur')
+                    ->from('tbkeu_jurnal j')
+                    ->join('tbkeu_pembayaran_faktur pf', 'pf.id_pembayaran = CAST(j.source_id AS UNSIGNED)', 'inner')
+                    ->where('j.source_module', 'KEUANGAN')
+                    ->where('j.source_type', 'PEMBAYARAN_FAKTUR')
+                    ->where('j.status', 'POSTED')
+                    ->where("COALESCE(pf.status, 'POSTED') = 'POSTED'", null, false)
+                    ->where_in('j.source_no', array_keys($fallbackHMap))
+                    ->group_start()
+                        ->where('j.idempotency_key IS NULL', null, false)
+                        ->or_not_like('j.idempotency_key', 'PAYMENT_FH_IMPORT_', 'after')
+                    ->group_end()
+                    ->get()->result_array();
+                foreach ($parentJurnals as $pj) {
+                    $sNo = trim((string)$pj['source_no']);
+                    if (isset($fallbackHMap[$sNo]) && (int)$pj['id_faktur'] === $fallbackHMap[$sNo]) {
+                        $jid = (int)$pj['id_jurnal'];
+                        $jurnalIds[] = $jid;
+                        $jurnalToFakturH[$jid] = $sNo;
+                    }
+                }
+            }
+        }
+        $jurnalIds = array_values(array_unique(array_filter($jurnalIds)));
+
+        $journalRows = [];
+        if (!empty($jurnalIds)) {
+            $this->db->select('
+                j.id_jurnal,
+                j.nomor_jurnal,
+                j.tanggal_transaksi,
+                j.keterangan AS keterangan_jurnal,
+                j.source_module,
+                j.source_type,
+                j.source_id,
+                j.source_no,
+                j.status,
+                jj.kode_jenis_jurnal,
+                jj.nama_jenis_jurnal,
+                d.id_jurnal_detail,
+                d.nomor_baris,
+                d.id_akun,
+                d.keterangan AS keterangan_detail,
+                d.debit,
+                d.kredit,
+                a.kode_akun,
+                a.nama_akun
+            ');
+            $this->db->from('tbkeu_jurnal j');
+            $this->db->join('tbkeu_jenis_jurnal jj', 'jj.id_jenis_jurnal = j.id_jenis_jurnal', 'left');
+            $this->db->join('tbkeu_jurnal_detail d', 'd.id_jurnal = j.id_jurnal', 'inner');
+            $this->db->join('tbkeu_akun a', 'a.id_akun = d.id_akun', 'left');
+            $this->db->where_in('j.id_jurnal', $jurnalIds);
+            if (in_array((string)$filter['bulan'], ['10', '11'], true)) {
+                $this->db->where('MONTH(j.tanggal_transaksi) =', (int)$filter['bulan'], false);
+            }
+            $this->db->order_by('j.tanggal_transaksi', 'ASC');
+            $this->db->order_by('j.id_jurnal', 'ASC');
+            $this->db->order_by('d.nomor_baris', 'ASC');
+            $journalRows = $this->db->get()->result_array();
+        }
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+
+        // SHEET 1: REPORT JURNAL
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Report Jurnal');
+
+        $sheet->setCellValue('A1', 'KARISMA ERP - REPORT JURNAL TRANSAKSI');
+        $periodeStr = in_array((string)$filter['bulan'], ['10', '11'], true)
+            ? 'Periode pelunasan: Bulan ' . ((int)$filter['bulan'] === 10 ? 'Oktober' : 'November')
+            : ((!empty($filter['date1']) || !empty($filter['date2']))
+            ? 'Periode: ' . (!empty($filter['date1']) ? date('d/m/Y', strtotime($filter['date1'])) : 'Awal') . ' s/d ' . (!empty($filter['date2']) ? date('d/m/Y', strtotime($filter['date2'])) : 'Akhir')
+            : 'Periode: Pembayaran Faktur Pecahan H (' . date('d/m/Y') . ')');
+        $sheet->setCellValue('A2', $periodeStr);
+        $sheet->mergeCells('A1:L1');
+        $sheet->mergeCells('A2:L2');
+        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
+        $sheet->getStyle('A2')->getFont()->setItalic(true)->setSize(10);
+
+        $sheet->setCellValue('A3', 'PANDUAN WARNA:');
+        $sheet->mergeCells('A3:B3');
+        $sheet->getStyle('A3')->getFont()->setBold(true)->setSize(9);
+        $sheet->getStyle('A3')->getAlignment()->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
+
+        $sheet->setCellValue('C3', '■ Jurnal Asli (Z - Faktur Induk)');
+        $sheet->mergeCells('C3:E3');
+        $sheet->getStyle('C3:E3')->getFont()->setBold(true)->setSize(9)->getColor()->setRGB('1B4F72');
+        $sheet->getStyle('C3:E3')->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('E8F4F8');
+        $sheet->getStyle('C3:E3')->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)->getColor()->setRGB('A9CCE3');
+        $sheet->getStyle('C3')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+
+        $sheet->setCellValue('F3', '■ Jurnal Acak (Q - Faktur Pecahan H)');
+        $sheet->mergeCells('F3:G3');
+        $sheet->getStyle('F3:G3')->getFont()->setBold(true)->setSize(9)->getColor()->setRGB('7D6608');
+        $sheet->getStyle('F3:G3')->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('FFFDE7');
+        $sheet->getStyle('F3:G3')->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)->getColor()->setRGB('F9E79F');
+        $sheet->getStyle('F3')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+
+        $sheet->setCellValue('H3', '■ Jurnal (A) Kas Masuk (Potongan KIU / Tax)');
+        $sheet->mergeCells('H3:J3');
+        $sheet->getStyle('H3:J3')->getFont()->setBold(true)->setSize(9)->getColor()->setRGB('78281F');
+        $sheet->getStyle('H3:J3')->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB('FFEBEE');
+        $sheet->getStyle('H3:J3')->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)->getColor()->setRGB('F5B7B1');
+        $sheet->getStyle('H3')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+
+        $sheet->getRowDimension(3)->setRowHeight(22);
+
+        $headers = [
+            'A5' => 'No.',
+            'B5' => 'Ref.',
+            'C5' => 'Date',
+            'D5' => 'No. Bukti',
+            'E5' => 'No. Bukti',
+            'F5' => 'Kategori Jurnal',
+            'G5' => 'Ref Faktur',
+            'H5' => 'No. Perk',
+            'I5' => 'Descriptions AKUN',
+            'J5' => 'Descriptions',
+            'K5' => 'Debit',
+            'L5' => 'Credit'
+        ];
+        foreach ($headers as $cell => $text) {
+            $sheet->setCellValue($cell, $text);
+        }
+
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => '000000']],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'D6DBDF']],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => 'A6ACAF']]]
+        ];
+        $sheet->getStyle('A5:L5')->applyFromArray($headerStyle);
+        $sheet->getRowDimension(5)->setRowHeight(26);
+
+        $rowIdx = 6;
+        $no = 1;
+        $total_debit = 0.0;
+        $total_kredit = 0.0;
+
+        foreach ($journalRows as $r) {
+            $deb = (float)$r['debit'];
+            $kre = (float)$r['kredit'];
+            $total_debit  += $deb;
+            $total_kredit += $kre;
+
+            $kode_jenis = strtoupper(trim((string)$r['kode_jenis_jurnal']));
+            $ref = 'CR';
+            if ($kode_jenis === 'KK' || $kode_jenis === 'CD' || $kode_jenis === 'BK') {
+                $ref = 'CD';
+            } elseif ($kode_jenis === 'JU' || $kode_jenis === 'GL') {
+                $ref = 'JU';
+            } elseif ($kode_jenis === 'MR' || $kode_jenis === 'KM' || $kode_jenis === 'BC' || $kode_jenis === 'BR') {
+                $ref = 'CR';
+            } else {
+                $ref = !empty($kode_jenis) ? $kode_jenis : 'CR';
+            }
+
+            $no_perk = $this->_format_no_perk($r['kode_akun']);
+            $dateStr = !empty($r['tanggal_transaksi']) ? date('d/m/Y', strtotime($r['tanggal_transaksi'])) : '-';
+            $prefix = !empty($kode_jenis) ? $kode_jenis : substr((string)$r['nomor_jurnal'], 0, 2);
+            $raw_desc = $r['keterangan_detail'] ?: ($r['keterangan_jurnal'] ?: '-');
+
+            $kat_info = $this->_detect_kategori_jurnal($r);
+            $formatted_desc = $raw_desc;
+
+            $refFaktur = trim((string)($r['source_no'] ?? ''));
+            if (isset($jurnalToFakturH[(int)$r['id_jurnal']]) && stripos($refFaktur, 'H') !== 0) {
+                $refFaktur = $jurnalToFakturH[(int)$r['id_jurnal']];
+            }
+
+            $sheet->setCellValue('A' . $rowIdx, $no++);
+            $sheet->setCellValue('B' . $rowIdx, $ref);
+            $sheet->setCellValue('C' . $rowIdx, $dateStr);
+            $sheet->setCellValue('D' . $rowIdx, $prefix);
+            $sheet->setCellValue('E' . $rowIdx, $r['nomor_jurnal']);
+            $sheet->setCellValue('F' . $rowIdx, $kat_info['kategori']);
+            $sheet->setCellValue('G' . $rowIdx, $refFaktur ?: '-');
             $sheet->setCellValueExplicit('H' . $rowIdx, $no_perk, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
             $sheet->setCellValue('I' . $rowIdx, $r['nama_akun'] ?: '-');
             $sheet->setCellValue('J' . $rowIdx, $formatted_desc);
@@ -9078,15 +12282,13 @@ class C_SalesOrder extends CI_Controller
         $sheet->getStyle($contentRange)->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)->getColor()->setRGB('BDC3C7');
         $sheet->setAutoFilter('A5:L' . ($rowIdx - 1));
 
-        foreach (range('A', 'L') as $col) {
-            $sheet->getColumnDimension($col)->setAutoSize(true);
-        }
+        $this->_applyReportJurnalColumnWidths($sheet);
 
         // SHEET 2: REKAP FAKTUR H LUNAS
         $sheet2 = $spreadsheet->createSheet();
-        $sheet2->setTitle('Rekap Faktur H Lunas');
+        $sheet2->setTitle('Rekap Pembayaran H');
 
-        $sheet2->setCellValue('A1', 'LAPORAN REKAP FAKTUR PECAHAN H LUNAS & JURNAL PELUNASAN');
+        $sheet2->setCellValue('A1', 'LAPORAN REKAP PEMBAYARAN FAKTUR H & JURNAL');
         $sheet2->setCellValue('A2', 'PT. Karisma Indoagro Universal');
         $sheet2->setCellValue('A3', $periodeStr . ' | Total: ' . count($faktursLunas) . ' Faktur');
 
@@ -9192,9 +12394,12 @@ class C_SalesOrder extends CI_Controller
         $sheet2->getStyle('B6:D' . ($row2 - 1))->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
         $sheet2->getStyle('L6:N' . ($row2 - 1))->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
 
-        foreach (range('A', 'R') as $col) {
+        foreach ($rangeCols2 = range('A', 'R') as $col) {
             $sheet2->getColumnDimension($col)->setAutoSize(true);
         }
+
+        // Hapus kolom No. Bukti prefix kedua agar konsisten dengan Report Jurnal standar
+        $sheet->removeColumn('E');
 
         $spreadsheet->setActiveSheetIndex(0);
 
@@ -9207,6 +12412,178 @@ class C_SalesOrder extends CI_Controller
         header('Cache-Control: max-age=0');
         (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
         exit;
+    }
+
+    /**
+     * Menambahkan baris kredit Q Kas yang belum ada pada jurnal Q selain pembayaran Q Kas langsung.
+     */
+    private function _appendMissingQKasOffsetRows(array $journalRows, array $faktursLunas)
+    {
+        $fakturByNo = [];
+        foreach ($faktursLunas as $faktur) {
+            $metode = strtolower(trim((string)($faktur['metode_pembayaran'] ?? '')));
+            if ($metode !== 'q kas') {
+                $fakturByNo[(string)$faktur['no_faktur']] = $faktur;
+            }
+        }
+
+        $groups = [];
+        foreach ($journalRows as $index => $row) {
+            $noFaktur = (string)($row['source_no'] ?? '');
+            $ket = (string)($row['keterangan_jurnal'] ?? '');
+            $ketDetail = (string)($row['keterangan_detail'] ?? '');
+            if (!isset($fakturByNo[$noFaktur]) || stripos($ket . ' ' . $ketDetail, 'Penerimaan dari') === false) {
+                continue;
+            }
+            $idJurnal = (int)($row['id_jurnal'] ?? 0);
+            if ($idJurnal <= 0) continue;
+            $groups[$idJurnal]['no_faktur'] = $noFaktur;
+            $groups[$idJurnal]['indices'][] = $index;
+            if (($row['kode_akun'] ?? '') === '11010' && (float)($row['kredit'] ?? 0) > 0) {
+                $groups[$idJurnal]['has_qkas_offset'] = true;
+            }
+        }
+
+        $akunQKas = 'Q Kas';
+        if ($this->db->table_exists('tbkeu_akun')) {
+            $akun = $this->db->get_where('tbkeu_akun', ['kode_akun' => '11010'])->row_array();
+            if (!empty($akun['nama_akun'])) $akunQKas = $akun['nama_akun'];
+        }
+
+        foreach ($groups as $idJurnal => $group) {
+            if (!empty($group['has_qkas_offset'])) continue;
+            $debit = 0.0;
+            $kreditPiutang = 0.0;
+            $representative = $journalRows[$group['indices'][0]];
+            foreach ($group['indices'] as $index) {
+                $row = $journalRows[$index];
+                if (($row['kode_akun'] ?? '') === '13099') {
+                    $kreditPiutang += (float)($row['kredit'] ?? 0);
+                } else {
+                    $debit += (float)($row['debit'] ?? 0);
+                }
+            }
+            $potongan = round(max(0, $debit - $kreditPiutang), 2);
+            if ($potongan <= 0) continue;
+
+            $journalRows[] = [
+                'id_jurnal' => $idJurnal,
+                'nomor_jurnal' => $representative['nomor_jurnal'] ?? '',
+                'tanggal_transaksi' => $representative['tanggal_transaksi'] ?? '',
+                'keterangan_jurnal' => $representative['keterangan_jurnal'] ?? '',
+                'source_no' => $group['no_faktur'],
+                'source_type' => $representative['source_type'] ?? '',
+                'kode_jenis_jurnal' => $representative['kode_jenis_jurnal'] ?? 'KM',
+                'keterangan_detail' => $representative['keterangan_jurnal'] ?? '',
+                'debit' => 0,
+                'kredit' => $potongan,
+                'kode_akun' => '11010',
+                'nama_akun' => $akunQKas,
+            ];
+        }
+        return $journalRows;
+    }
+
+    /**
+     * Menyusun baris jurnal Q dan A dari data faktur jika jurnal tersimpan belum ditemukan.
+     */
+    private function _buildFallbackJournalRowsFromFakturs(array $faktursLunas)
+    {
+        $akunMap = [
+            '11010' => 'Q Kas', '11030' => 'A Kas', '12011' => 'Q BCA',
+            '12013' => 'Q Danamon', '12014' => 'Q Mandiri', '12016' => 'Q BRI',
+            '12121' => 'Q BNI', '12123' => 'Q CIMB', '13036' => 'A PND atas Pendapatan Pot Penj KIU (Tax)',
+            '13041' => 'A PND atas Pendapatan Pot Penj KIU (Fee Petugas)', '13099' => 'Piutang Usaha',
+        ];
+        if ($this->db->table_exists('tbkeu_akun')) {
+            $akunRows = $this->db->select('kode_akun, nama_akun')
+                ->where_in('kode_akun', array_keys($akunMap))->get('tbkeu_akun')->result_array();
+            foreach ($akunRows as $akun) {
+                $akunMap[$akun['kode_akun']] = $akun['nama_akun'];
+            }
+        }
+
+        $rows = [];
+        $journalId = 1;
+        foreach ($faktursLunas as $faktur) {
+            $netto = round((float)($faktur['total_bayar'] ?: $faktur['grand_total'] ?: 0), 2);
+            if ($netto <= 0) continue;
+
+            $skema = isset($faktur['skema_potongan']) ? (int)$faktur['skema_potongan'] : 20;
+            $faktorNetto = ($skema === 40) ? 0.6 : (($skema === 0) ? 1.0 : 0.8);
+            $bruto = round((float)($faktur['nominal_bruto'] ?: ($netto / $faktorNetto)), 2);
+            $potongan = round((float)($faktur['nominal_potongan'] ?? max(0, $bruto - $netto)), 2);
+            $metode = strtolower((string)($faktur['metode_pembayaran'] ?? ''));
+            $isQKasOnly = ($metode === 'q kas');
+            $kodeKas = strpos($metode, 'bca') !== false ? '12011' : (strpos($metode, 'bri') !== false ? '12016' : (strpos($metode, 'bni') !== false ? '12121' : (strpos($metode, 'cimb') !== false ? '12123' : (strpos($metode, 'danamon') !== false ? '12013' : (strpos($metode, 'mandiri') !== false ? '12014' : '11010')))));
+            $tanggal = $faktur['tanggal_bayar'] ?: $faktur['tanggal_faktur'];
+            $namaQ = trim((string)($faktur['kontak_person'] ?? '')) ?: 'Pelanggan';
+            $ketQ = 'Penerimaan dari ' . $namaQ;
+            $noH = (string)$faktur['no_faktur'];
+            $noQ = $faktur['nomor_jurnal_q'] ?: ('Q-' . $noH);
+
+            $debitKas = $isQKasOnly ? $netto : $bruto;
+            foreach ([[$kodeKas, $akunMap[$kodeKas], $ketQ, $debitKas, 0], ['13099', $akunMap['13099'], $ketQ, 0, $netto]] as $line) {
+                $rows[] = ['id_jurnal' => $journalId, 'nomor_jurnal' => $noQ, 'tanggal_transaksi' => $tanggal, 'keterangan_jurnal' => $ketQ, 'source_no' => $noH, 'kode_jenis_jurnal' => 'KM', 'keterangan_detail' => $line[2], 'debit' => $line[3], 'kredit' => $line[4], 'kode_akun' => $line[0], 'nama_akun' => $line[1]];
+            }
+            if (!$isQKasOnly && $potongan > 0) {
+                $rows[] = ['id_jurnal' => $journalId, 'nomor_jurnal' => $noQ, 'tanggal_transaksi' => $tanggal, 'keterangan_jurnal' => $ketQ, 'source_no' => $noH, 'kode_jenis_jurnal' => 'KM', 'keterangan_detail' => $ketQ, 'debit' => 0, 'kredit' => $potongan, 'kode_akun' => '11010', 'nama_akun' => $akunMap['11010']];
+            }
+            $journalId++;
+
+            if ($potongan > 0 && $skema > 0) {
+                $namaA = trim((string)($faktur['customer_name'] ?? '')) ?: 'Pelanggan';
+                $parentNo = trim((string)($faktur['parent_no_faktur'] ?? ''));
+                if ($parentNo !== '') {
+                    $parent = $this->db->select('f.customer_name, c.nama_kios, c.nama_customer')
+                        ->from('tbso_faktur_penjualan f')
+                        ->join('tb_customer c', 'c.kd_customer = f.kd_customer', 'left')
+                        ->where('f.no_faktur', $parentNo)->get()->row_array();
+                    if ($parent) $namaA = trim((string)($parent['nama_kios'] ?: $parent['nama_customer'] ?: $parent['customer_name']));
+                }
+                $ketA = 'PND u/Pot ' . $namaA . ' F.' . ($parentNo ?: $noH) . ($skema === 40 ? ' (Tax & Fee Petugas)' : ' (Tax)');
+                $noA = $faktur['nomor_jurnal_a'] ?: ('KM-A-' . $noH);
+                $rows[] = ['id_jurnal' => $journalId, 'nomor_jurnal' => $noA, 'tanggal_transaksi' => $tanggal, 'keterangan_jurnal' => $ketA, 'source_no' => $noH, 'kode_jenis_jurnal' => 'KM', 'keterangan_detail' => $ketA, 'debit' => $potongan, 'kredit' => 0, 'kode_akun' => '11030', 'nama_akun' => $akunMap['11030']];
+                $tax = ($skema === 40) ? round($potongan / 2, 2) : $potongan;
+                $rows[] = ['id_jurnal' => $journalId, 'nomor_jurnal' => $noA, 'tanggal_transaksi' => $tanggal, 'keterangan_jurnal' => $ketA, 'source_no' => $noH, 'kode_jenis_jurnal' => 'KM', 'keterangan_detail' => $ketA, 'debit' => 0, 'kredit' => $tax, 'kode_akun' => '13036', 'nama_akun' => $akunMap['13036']];
+                if ($skema === 40) {
+                    $rows[] = ['id_jurnal' => $journalId, 'nomor_jurnal' => $noA, 'tanggal_transaksi' => $tanggal, 'keterangan_jurnal' => $ketA, 'source_no' => $noH, 'kode_jenis_jurnal' => 'KM', 'keterangan_detail' => $ketA, 'debit' => 0, 'kredit' => $potongan - $tax, 'kode_akun' => '13041', 'nama_akun' => $akunMap['13041']];
+                }
+                $journalId++;
+            }
+        }
+        return $rows;
+    }
+
+    /**
+     * Mengatur lebar kolom Report Jurnal agar kolom No. tetap ringkas dan header dengan AutoFilter tidak terpotong
+     *
+     * @param \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet
+     */
+    private function _applyReportJurnalColumnWidths($sheet)
+    {
+        foreach (range('B', 'L') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+        $sheet->calculateColumnWidths();
+
+        // Kunci lebar kolom No. agar tidak melebar mengikuti teks judul/periode
+        $sheet->getColumnDimension('A')->setAutoSize(false)->setWidth(8);
+
+        // Pastikan kolom sempit yang memiliki panah AutoFilter tidak terpotong
+        $minWidths = [
+            'B' => 9,
+            'C' => 13,
+            'D' => 14,
+            'G' => 14,
+            'H' => 13,
+        ];
+        foreach ($minWidths as $col => $minW) {
+            $dim = $sheet->getColumnDimension($col);
+            if ($dim->getWidth() < $minW) {
+                $dim->setAutoSize(false)->setWidth($minW);
+            }
+        }
     }
 
     /**
@@ -9275,6 +12652,143 @@ class C_SalesOrder extends CI_Controller
             'excel_color'      => 'FFFFFF',
             'excel_text_color' => '000000'
         ];
+    }
+
+    /**
+     * Menggabungkan label metode pembayaran (mis. cicilan / split 2 bank) tanpa duplikasi dan aman dari batas panjang kolom.
+     */
+    private function _mergePaymentLabels($existing, $newLabel, $separator = ' + ', $maxLength = 100)
+    {
+        $parts = [];
+        foreach ([$existing, $newLabel] as $raw) {
+            foreach (explode($separator, (string)$raw) as $item) {
+                $clean = trim($item);
+                if ($clean !== '' && !in_array($clean, $parts, true)) {
+                    $parts[] = $clean;
+                }
+            }
+        }
+        $merged = implode($separator, $parts);
+        return strlen($merged) > $maxLength ? substr($merged, 0, $maxLength) : $merged;
+    }
+
+    /**
+     * Membuat peta alias header Excel/CSV untuk import pelunasan Faktur Z.
+     *
+     * @param int $maxPaymentSlots Jumlah maksimal termin pembayaran dalam satu baris.
+     * @param bool $allowFakturFallback Izinkan header umum no_faktur dipakai sebagai nomor Faktur Z.
+     * @return array
+     */
+    private function _buildPelunasanImportHeaderAliases($maxPaymentSlots = 20, $allowFakturFallback = false)
+    {
+        $aliases = [
+            'no_faktur_z'          => 'no_faktur_z',
+            'nomor_faktur_z'       => 'no_faktur_z',
+            'faktur_z'             => 'no_faktur_z',
+            'no_faktur_induk'      => 'no_faktur_z',
+            'nomor_faktur_induk'   => 'no_faktur_z',
+            'parent_no_faktur'     => 'parent_no_faktur',
+            'no_faktur_parent'     => 'parent_no_faktur',
+            'tanggal_pembayaran'   => 'tanggal_pembayaran',
+            'tgl_pembayaran'       => 'tanggal_pembayaran',
+            'tanggal_bayar'        => 'tanggal_pembayaran',
+            'tgl_bayar'            => 'tanggal_pembayaran',
+            'skema_potongan'       => 'skema_potongan',
+            'skema_potongan_z'     => 'skema_potongan',
+            'potongan'             => 'skema_potongan',
+            'keterangan'           => 'keterangan',
+            'catatan'              => 'keterangan',
+        ];
+
+        if ($allowFakturFallback) {
+            $aliases['no_faktur'] = 'no_faktur_fallback';
+            $aliases['nomor_faktur'] = 'no_faktur_fallback';
+        } else {
+            // Terima juga format lama yang hanya memiliki kolom nomor faktur.
+            $aliases['no_faktur'] = 'no_faktur_z';
+            $aliases['nomor_faktur'] = 'no_faktur_z';
+        }
+
+        $maxPaymentSlots = max(1, min(20, (int)$maxPaymentSlots));
+        for ($slot = 1; $slot <= $maxPaymentSlots; $slot++) {
+            $suffix = (string)$slot;
+            $methodKey = 'metode_pembayaran_' . $slot;
+            $amountKey = 'jumlah_pembayaran_' . $slot;
+            $dateKey = 'tanggal_pembayaran_' . $slot;
+
+            if ($slot === 1) {
+                $aliases['metode_pembayaran'] = $methodKey;
+                $aliases['jumlah_pembayaran'] = $amountKey;
+                $aliases['nominal_pembayaran'] = $amountKey;
+                $aliases['tanggal_pembayaran_1'] = $dateKey;
+                $aliases['tanggal_bayar_1'] = $dateKey;
+                $aliases['metode_pembayaran1'] = $methodKey;
+                $aliases['jumlah_pembayaran1'] = $amountKey;
+            }
+
+            foreach (['metode_pembayaran', 'metode_bayar', 'cara_pembayaran'] as $prefix) {
+                $aliases[$prefix . '_' . $suffix] = $methodKey;
+                $aliases[$prefix . $suffix] = $methodKey;
+            }
+            foreach (['jumlah_pembayaran', 'nominal_pembayaran', 'jumlah_bayar', 'nominal_bayar'] as $prefix) {
+                $aliases[$prefix . '_' . $suffix] = $amountKey;
+                $aliases[$prefix . $suffix] = $amountKey;
+            }
+            foreach (['tanggal_pembayaran', 'tanggal_bayar', 'tgl_pembayaran', 'tgl_bayar'] as $prefix) {
+                $aliases[$prefix . '_' . $suffix] = $dateKey;
+                $aliases[$prefix . $suffix] = $dateKey;
+            }
+        }
+
+        return $aliases;
+    }
+
+    /**
+     * Mengambil daftar termin pembayaran dari baris import.
+     *
+     * @param callable $getVal Pembaca nilai berdasarkan nama kolom kanonis.
+     * @param string $defaultMetode Metode pembayaran bawaan.
+     * @param string $defaultTanggal Tanggal pembayaran bawaan.
+     * @param int $maxPaymentSlots Jumlah maksimal termin yang dibaca.
+     * @return array
+     */
+    private function _extractPelunasanPaymentSplits($getVal, $defaultMetode, $defaultTanggal, $maxPaymentSlots = 20)
+    {
+        $splits = [];
+        $maxPaymentSlots = max(1, min(20, (int)$maxPaymentSlots));
+
+        for ($slot = 1; $slot <= $maxPaymentSlots; $slot++) {
+            $methodKey = 'metode_pembayaran_' . $slot;
+            $amountKey = 'jumlah_pembayaran_' . $slot;
+            $dateKey = 'tanggal_pembayaran_' . $slot;
+
+            $amountRaw = $getVal($amountKey, '');
+            $amount = $this->_parseImportNumber($amountRaw);
+            if ($amount <= 0) {
+                continue;
+            }
+
+            $method = trim((string)$getVal($methodKey, ''));
+            if ($method === '') {
+                $method = trim((string)$defaultMetode);
+            }
+            if ($method === '') {
+                $method = 'Q Mandiri';
+            }
+
+            $paymentDate = trim((string)$getVal($dateKey, ''));
+            $paymentDate = $paymentDate !== ''
+                ? $this->_parseImportExcelDate($paymentDate, $defaultTanggal)
+                : trim((string)$defaultTanggal);
+
+            $splits[] = [
+                'metode'  => $method,
+                'jumlah'  => round($amount, 2),
+                'tanggal' => $paymentDate,
+            ];
+        }
+
+        return $splits;
     }
 
     /**

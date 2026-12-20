@@ -2981,15 +2981,21 @@ class M_Journal extends CI_Model
 
         // Deteksi skema potongan otomatis dari faktur pecahan (tbso_faktur_z_pecah)
         $select_skema = $this->db->field_exists('skema_potongan', 'tbso_faktur_z_pecah') ? 'p.skema_potongan,' : '';
+        $has_ca_table = $this->db->table_exists('tb_customer_acak');
+        $select_kontak = $has_ca_table ? 'MAX(ca.kontak_person) AS kontak_person,' : '';
 
+        $this->db->select('p.id_pecah, p.no_faktur, ' . $select_skema . ' ' . $select_kontak . ' p.kd_customer, p.customer_name, p.tanggal_faktur, COALESCE(SUM(pd.total_harga), 0) AS total_pecahan');
+        $this->db->from('tbso_faktur_z_pecah p');
+        $this->db->join('tbso_faktur_z_pecah_detail pd', 'pd.id_pecah = p.id_pecah', 'left');
+        if ($has_ca_table) {
+            $this->db->join('tb_customer_acak ca', 'ca.kd_customer = p.kd_customer', 'left');
+        }
         $pecahans = $this->db
-            ->select('p.id_pecah, p.no_faktur, ' . $select_skema . ' p.kd_customer, p.customer_name, p.tanggal_faktur, COALESCE(SUM(pd.total_harga), 0) AS total_pecahan')
-            ->from('tbso_faktur_z_pecah p')
-            ->join('tbso_faktur_z_pecah_detail pd', 'pd.id_pecah = p.id_pecah', 'left')
             ->where('p.parent_id_faktur', $id_faktur)
             ->where("p.status !=", 'cancelled')
             ->group_by('p.id_pecah')
             ->order_by('p.tanggal_faktur', 'ASC')
+            ->order_by('p.no_faktur', 'ASC')
             ->order_by('p.id_pecah', 'ASC')
             ->get()
             ->result_array();
@@ -3047,7 +3053,7 @@ class M_Journal extends CI_Model
         }
         $id_akun_fee = $akun_fee ? (int)$akun_fee['id_akun'] : null;
 
-        // ── Deteksi Skema Potongan Otomatis (0%, 20%, atau 40%) ──
+        // â”€â”€ Deteksi Skema Potongan Otomatis (0%, 20%, atau 40%) â”€â”€
         $skema_potongan_z = 20; // Default standar Karisma
         $tot_z_induk = (float)($this->db->select('SUM(total_harga) AS tot')->where('id_faktur', $id_faktur)->get('tbso_faktur_detail')->row()->tot ?? 0);
         $tot_h_pecahan = 0.0;
@@ -3072,7 +3078,7 @@ class M_Journal extends CI_Model
         // Tentukan faktor pembagi untuk mendapatkan nilai bruto dasar
         $pembagi_bruto = ($skema_potongan_z === 40) ? 0.6 : (($skema_potongan_z === 20) ? 0.8 : 1.0);
 
-        // ── Bersihkan Jurnal Pecahan (Q) & Jurnal A Lama Milik id_pembayaran ini jika pernah ada (Idempotence) ──
+        // â”€â”€ Bersihkan Jurnal Pecahan (Q) & Jurnal A Lama Milik id_pembayaran ini jika pernah ada (Idempotence) â”€â”€
         $h_nos = array_column($pecahans, 'no_faktur');
         if (!empty($h_nos)) {
             $old_q = $this->db->select('id_jurnal')
@@ -3104,17 +3110,29 @@ class M_Journal extends CI_Model
             $this->db->where_in('id_jurnal', $oa_ids)->delete('tbkeu_jurnal');
         }
 
-        // ── Ambil Total Pembayaran Bruto yang SUDAH DIBAYAR untuk Masing-Masing Faktur H dari Pembayaran Sebelumnya ──
+        // â”€â”€ Ambil Total Pembayaran Bruto yang SUDAH DIBAYAR untuk Masing-Masing Faktur H dari Pembayaran Sebelumnya â”€â”€
         $existing_paid_h = [];
         if (!empty($h_nos)) {
+            // Sertakan pembayaran reguler maupun pelunasan/cicilan pecahan (kecuali Jurnal A potongan)
+            $this->db->select('source_no, COALESCE(SUM(total_debit), 0) AS total_sudah_bayar');
+            $this->db->from('tbkeu_jurnal');
+            $this->db->where('source_module', 'KEUANGAN');
+            $this->db->where_in('source_no', $h_nos);
+            $this->db->where('status', 'POSTED');
+            $this->db->group_start();
+                $this->db->group_start();
+                    $this->db->where('source_type', 'PEMBAYARAN_FAKTUR');
+                    $this->db->where('source_id !=', $id_pembayaran);
+                $this->db->group_end();
+                $this->db->or_group_start();
+                    $this->db->where('source_type', 'PEMBAYARAN_FAKTUR_PECAH');
+                    $this->db->group_start();
+                        $this->db->where('keterangan IS NULL', null, false);
+                        $this->db->or_not_like('keterangan', 'PND u/Pot');
+                    $this->db->group_end();
+                $this->db->group_end();
+            $this->db->group_end();
             $prev_jurnals = $this->db
-                ->select('source_no, COALESCE(SUM(total_debit), 0) AS total_sudah_bayar')
-                ->from('tbkeu_jurnal')
-                ->where('source_module', 'KEUANGAN')
-                ->where('source_type', 'PEMBAYARAN_FAKTUR')
-                ->where_in('source_no', $h_nos)
-                ->where('source_id !=', $id_pembayaran)
-                ->where('status', 'POSTED')
                 ->group_by('source_no')
                 ->get()
                 ->result_array();
@@ -3123,7 +3141,7 @@ class M_Journal extends CI_Model
             }
         }
 
-        // ── 1. PEMBUATAN JURNAL ACAK (Q) DENGAN PRIORITAS FIFO (URUTAN PECAHAN LAMA LUNAS DULU) ──
+        // â”€â”€ 1. PEMBUATAN JURNAL ACAK (Q) DENGAN PRIORITAS FIFO (URUTAN PECAHAN LAMA LUNAS DULU) â”€â”€
         $sisa_dana_bayar = (float)$jumlah;
         $total_seluruh_potongan = 0.0;
         $count_pecahan = count($pecahans);
@@ -3176,6 +3194,28 @@ class M_Journal extends CI_Model
             $total_seluruh_potongan += $potongan_pecahan;
 
             $no_jurnal_q = $this->generate_no_jurnal($metode);
+            $is_q_kas_only = (strtolower(trim((string)$metode)) === 'q kas');
+            // Pastikan Jurnal Acak Q menggunakan akun Q (bukan akun A bila metode pembayaran Induk memakai rekening A)
+            $id_akun_debit_q = $id_akun_debit;
+            if (preg_match('/^a\s+/i', trim((string)$metode))) {
+                $mLower = strtolower((string)$metode);
+                $qAkun = null;
+                if (strpos($mLower, 'bca') !== false) {
+                    $qAkun = $this->db->get_where('tbkeu_akun', ['kode_akun' => '12011'])->row_array();
+                } elseif (strpos($mLower, 'bri') !== false) {
+                    $qAkun = $this->db->get_where('tbkeu_akun', ['kode_akun' => '12016'])->row_array();
+                } elseif (strpos($mLower, 'mandiri') !== false) {
+                    $qAkun = $this->db->get_where('tbkeu_akun', ['kode_akun' => '12014'])->row_array();
+                } elseif (strpos($mLower, 'ayat silang') !== false) {
+                    $qAkun = $this->db->get_where('tbkeu_akun', ['kode_akun' => '11020'])->row_array();
+                } elseif (strpos($mLower, 'kas') !== false) {
+                    $qAkun = $this->db->get_where('tbkeu_akun', ['kode_akun' => '11010'])->row_array();
+                    $is_q_kas_only = true;
+                }
+                if ($qAkun && !empty($qAkun['id_akun'])) {
+                    $id_akun_debit_q = (int)$qAkun['id_akun'];
+                }
+            }
             $nama_cust_q = !empty($pec['kontak_person']) && trim((string)$pec['kontak_person']) !== '-'
                 ? trim((string)$pec['kontak_person'])
                 : (!empty($pec['customer_name']) ? $pec['customer_name'] : $pec['kd_customer']);
@@ -3191,8 +3231,8 @@ class M_Journal extends CI_Model
                 'source_type'       => 'PEMBAYARAN_FAKTUR',
                 'source_id'         => $id_pembayaran,
                 'source_no'         => $pec['no_faktur'],
-                'total_debit'       => $bruto_pecahan,
-                'total_kredit'      => $bruto_pecahan,
+                'total_debit'       => $is_q_kas_only ? $netto_pecahan : $bruto_pecahan,
+                'total_kredit'      => $is_q_kas_only ? $netto_pecahan : $bruto_pecahan,
                 'created_by'        => $userId,
                 'created_at'        => date('Y-m-d H:i:s'),
                 'posted_by'         => $userId,
@@ -3206,9 +3246,9 @@ class M_Journal extends CI_Model
             $this->db->insert('tbkeu_jurnal_detail', [
                 'id_jurnal'   => $id_jurnal_q,
                 'nomor_baris' => $line_q++,
-                'id_akun'     => $id_akun_debit,
+                'id_akun'     => $id_akun_debit_q,
                 'keterangan'  => $ket_q,
-                'debit'       => $bruto_pecahan,
+                'debit'       => $is_q_kas_only ? $netto_pecahan : $bruto_pecahan,
                 'kredit'      => 0
             ]);
 
@@ -3223,7 +3263,7 @@ class M_Journal extends CI_Model
             ]);
 
             // Baris Kredit: Q Kas (Selisih potongan pada jurnal acak)
-            if ($potongan_pecahan > 0 && $id_akun_q_kas) {
+            if (!$is_q_kas_only && $potongan_pecahan > 0 && $id_akun_q_kas) {
                 $this->db->insert('tbkeu_jurnal_detail', [
                     'id_jurnal'   => $id_jurnal_q,
                     'nomor_baris' => $line_q++,
@@ -3235,7 +3275,7 @@ class M_Journal extends CI_Model
             }
         }
 
-        // ── 2. PEMBUATAN JURNAL (A) DENGAN KODE KM (KAS MASUK) ────────
+        // â”€â”€ 2. PEMBUATAN JURNAL (A) DENGAN KODE KM (KAS MASUK) â”€â”€â”€â”€â”€â”€â”€â”€
         if (($skema_potongan_z === 20 || $skema_potongan_z === 40) && $total_seluruh_potongan > 0 && $id_akun_a_kas) {
             $jenis_km = $this->db->get_where('tbkeu_jenis_jurnal', ['kode_jenis_jurnal' => 'KM'])->row();
             if (!$jenis_km) {
@@ -3326,10 +3366,281 @@ class M_Journal extends CI_Model
             }
         }
 
+        // â”€â”€ 3. SINKRONISASI STATUS PELUNASAN & ID JURNAL KE TABEL tbso_faktur_z_pecah â”€â”€
+        $this->sync_status_bayar_faktur_h_by_induk($id_faktur);
+
         return true;
     }
 
-/**
+    /**
+     * Sinkronisasi status pelunasan (status_bayar, total_bayar, sisa_tagihan, nominal_bruto, nominal_potongan,
+     * id_jurnal_q, nomor_jurnal_q, id_jurnal_a, nomor_jurnal_a) pada tabel tbso_faktur_z_pecah
+     * berdasarkan akumulasi Jurnal Pembayaran (Q & A) yang berstatus POSTED dari Faktur Z Induk.
+     *
+     * Dipanggil saat:
+     * - Pembayaran Faktur Z disimpan / diposting
+     * - Pembayaran Faktur Z di-unpost / dibatalkan / dihapus draft
+     * - Saat halaman / export Faktur Pecahan H membutuhkan penyelarasan data historis
+     *
+     * @param int|null $id_faktur_induk Jika null/0, akan menyinkronkan seluruh Faktur Z Induk yang memiliki pecahan H
+     * @return void
+     */
+    public function sync_status_bayar_faktur_h_by_induk($id_faktur_induk = null)
+    {
+        if (!$this->db->table_exists('tbso_faktur_z_pecah') || !$this->db->table_exists('tbkeu_jurnal')) {
+            return;
+        }
+
+        // Pastikan kolom-kolom status pelunasan tersedia di tbso_faktur_z_pecah
+        $cols = [
+            'total_bayar'       => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `total_bayar` DECIMAL(18,2) DEFAULT 0 AFTER `status`",
+            'sisa_tagihan'      => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `sisa_tagihan` DECIMAL(18,2) DEFAULT 0 AFTER `total_bayar`",
+            'status_bayar'      => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `status_bayar` VARCHAR(20) DEFAULT 'belum_lunas' AFTER `sisa_tagihan`",
+            'tanggal_bayar'     => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `tanggal_bayar` DATE DEFAULT NULL AFTER `status_bayar`",
+            'metode_pembayaran' => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `metode_pembayaran` VARCHAR(100) DEFAULT NULL AFTER `tanggal_bayar`",
+            'skema_potongan'    => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `skema_potongan` INT DEFAULT 20 AFTER `metode_pembayaran`",
+            'nominal_bruto'     => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `nominal_bruto` DECIMAL(18,2) DEFAULT 0 AFTER `metode_pembayaran`",
+            'nominal_potongan'  => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `nominal_potongan` DECIMAL(18,2) DEFAULT 0 AFTER `nominal_bruto`",
+            'id_jurnal_q'       => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `id_jurnal_q` INT DEFAULT NULL AFTER `nominal_potongan`",
+            'nomor_jurnal_q'    => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `nomor_jurnal_q` VARCHAR(50) DEFAULT NULL AFTER `id_jurnal_q`",
+            'id_jurnal_a'       => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `id_jurnal_a` INT DEFAULT NULL AFTER `nomor_jurnal_q`",
+            'nomor_jurnal_a'    => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `nomor_jurnal_a` VARCHAR(50) DEFAULT NULL AFTER `id_jurnal_a`",
+        ];
+        foreach ($cols as $colName => $sql) {
+            if (!$this->db->field_exists($colName, 'tbso_faktur_z_pecah')) {
+                $this->db->query($sql);
+            }
+        }
+
+        $parentIds = [];
+        if ((int)$id_faktur_induk > 0) {
+            $parentIds = [(int)$id_faktur_induk];
+        } else {
+            // Cari semua parent_id_faktur yang punya pembayaran atau jurnal di tbkeu_pembayaran_faktur
+            if ($this->db->table_exists('tbkeu_pembayaran_faktur')) {
+                $rows = $this->db->select('DISTINCT(p.parent_id_faktur) AS pid', false)
+                    ->from('tbso_faktur_z_pecah p')
+                    ->join('tbkeu_pembayaran_faktur pf', 'pf.id_faktur = p.parent_id_faktur', 'inner')
+                    ->where('p.parent_id_faktur >', 0)
+                    ->get()->result_array();
+                foreach ($rows as $r) {
+                    if ((int)$r['pid'] > 0) {
+                        $parentIds[] = (int)$r['pid'];
+                    }
+                }
+            }
+        }
+
+        if (empty($parentIds)) {
+            return;
+        }
+
+        foreach ($parentIds as $pid) {
+            $pecahans = $this->db
+                ->select('p.id_pecah, p.no_faktur, p.parent_no_faktur, p.skema_potongan, p.status_bayar, p.id_jurnal_q, COALESCE(SUM(pd.total_harga), 0) AS total_pecahan')
+                ->from('tbso_faktur_z_pecah p')
+                ->join('tbso_faktur_z_pecah_detail pd', 'pd.id_pecah = p.id_pecah', 'left')
+                ->where('p.parent_id_faktur', $pid)
+                ->where("p.status !=", 'cancelled')
+                ->group_by('p.id_pecah')
+                ->order_by('p.tanggal_faktur', 'ASC')
+                ->order_by('p.no_faktur', 'ASC')
+                ->order_by('p.id_pecah', 'ASC')
+                ->get()
+                ->result_array();
+
+            if (empty($pecahans)) {
+                continue;
+            }
+
+            $parentNoFaktur = trim((string)($pecahans[0]['parent_no_faktur'] ?? ''));
+            if ($parentNoFaktur === '' && $this->db->table_exists('tbso_faktur_penjualan')) {
+                $fRow = $this->db->select('no_faktur')->where('id_faktur', $pid)->get('tbso_faktur_penjualan')->row();
+                if ($fRow) {
+                    $parentNoFaktur = trim((string)$fRow->no_faktur);
+                }
+            }
+
+            // Deteksi skema potongan (prioritaskan rasio aktual 100% tanpa potongan terhadap Faktur Z Induk)
+            $tot_z_sync = (float)($this->db->select('SUM(total_harga) AS tot')->where('id_faktur', $pid)->get('tbso_faktur_detail')->row()->tot ?? 0);
+            $tot_h_sync = 0.0;
+            foreach ($pecahans as $p_sync) {
+                $tot_h_sync += (float)($p_sync['total_pecahan'] ?? 0);
+            }
+            if ($tot_z_sync > 0 && $tot_h_sync > 0 && ($tot_h_sync / $tot_z_sync) >= 0.98) {
+                $skema_potongan_z = 0;
+            } else {
+                $skema_potongan_z = (isset($pecahans[0]['skema_potongan']) && $pecahans[0]['skema_potongan'] !== null && $pecahans[0]['skema_potongan'] !== '')
+                    ? (int)$pecahans[0]['skema_potongan']
+                    : 20;
+            }
+            $pembagi_bruto = ($skema_potongan_z === 40) ? 0.6 : (($skema_potongan_z === 20) ? 0.8 : 1.0);
+
+            // Ambil Jurnal A terakhir yang POSTED untuk Faktur Z Induk ini (dari pembayaran keuangan)
+            $jurnalA = null;
+            if ($parentNoFaktur !== '') {
+                $jurnalA = $this->db->select('id_jurnal, nomor_jurnal')
+                    ->from('tbkeu_jurnal')
+                    ->where('source_module', 'KEUANGAN')
+                    ->where('source_type', 'PEMBAYARAN_FAKTUR')
+                    ->where('source_no', $parentNoFaktur)
+                    ->where('status', 'POSTED')
+                    ->like('keterangan', 'PND u/Pot')
+                    ->order_by('id_jurnal', 'DESC')
+                    ->limit(1)
+                    ->get()->row_array();
+            }
+
+            // Ambil info pembayaran terakhir yang POSTED di tbkeu_pembayaran_faktur untuk Faktur Z Induk ini
+            $lastPayment = null;
+            if ($this->db->table_exists('tbkeu_pembayaran_faktur')) {
+                $lastPayment = $this->db->select('id_pembayaran, tanggal_pembayaran, metode_pembayaran')
+                    ->from('tbkeu_pembayaran_faktur')
+                    ->where('id_faktur', $pid)
+                    ->where("COALESCE(status, 'POSTED') = 'POSTED'", null, false)
+                    ->where("COALESCE(status_bg, 'not_bg') != 'pending'", null, false)
+                    ->where("COALESCE(status_kasir, 'valid') != 'pending_kasir'", null, false)
+                    ->order_by('id_pembayaran', 'DESC')
+                    ->limit(1)
+                    ->get()->row_array();
+            }
+
+            foreach ($pecahans as $pec) {
+                $id_pecah = (int)$pec['id_pecah'];
+                $no_h = trim((string)$pec['no_faktur']);
+                $val_netto = round((float)$pec['total_pecahan'], 2);
+
+                // Cek apakah Faktur H ini dilunasi langsung via Import Pelunasan Faktur H (source_type = PEMBAYARAN_FAKTUR_PECAH)
+                $directJurnalQ = $this->db->select('id_jurnal, nomor_jurnal, tanggal_transaksi, total_debit')
+                    ->from('tbkeu_jurnal')
+                    ->where('source_module', 'KEUANGAN')
+                    ->where('source_type', 'PEMBAYARAN_FAKTUR_PECAH')
+                    ->where('source_no', $no_h)
+                    ->where('status', 'POSTED')
+                    ->not_like('keterangan', 'PND u/Pot')
+                    ->order_by('id_jurnal', 'DESC')
+                    ->limit(1)
+                    ->get()->row_array();
+
+                if ($directJurnalQ) {
+                    // Jangan timpa jika sudah lunas dari import langsung Faktur H
+                    continue;
+                }
+
+        // Ambil seluruh Jurnal Q yang POSTED dari pembayaran Faktur Z Induk yang valid (bukan jurnal Faktur H Import)
+                $qJournals = $this->db->select('j.id_jurnal, j.nomor_jurnal, j.tanggal_transaksi, j.source_id, j.total_debit')
+                    ->from('tbkeu_jurnal j')
+                    ->join('tbkeu_pembayaran_faktur pf', 'pf.id_pembayaran = CAST(j.source_id AS UNSIGNED)', 'inner')
+                    ->where('j.source_module', 'KEUANGAN')
+                    ->where('j.source_type', 'PEMBAYARAN_FAKTUR')
+                    ->where('j.source_no', $no_h)
+                    ->where('j.status', 'POSTED')
+                    ->where('pf.id_faktur', $pid)
+                    ->where("COALESCE(pf.status, 'POSTED') = 'POSTED'", null, false)
+                    ->group_start()
+                        ->where('j.idempotency_key IS NULL', null, false)
+                        ->or_not_like('j.idempotency_key', 'PAYMENT_FH_IMPORT_', 'after')
+                    ->group_end()
+                    ->order_by('j.id_jurnal', 'ASC')
+                    ->get()->result_array();
+
+                if (!empty($qJournals)) {
+                    $total_bruto_h = 0.0;
+                    $last_q = end($qJournals);
+                    foreach ($qJournals as $qj) {
+                        $total_bruto_h += (float)$qj['total_debit'];
+                    }
+                    $total_bruto_h = round($total_bruto_h, 2);
+
+                    if ($skema_potongan_z === 20) {
+                        $potongan_h = round($total_bruto_h * 0.20, 2);
+                        $netto_dibayar_h = round($total_bruto_h - $potongan_h, 2);
+                    } elseif ($skema_potongan_z === 40) {
+                        $potongan_h = round($total_bruto_h * 0.40, 2);
+                        $netto_dibayar_h = round($total_bruto_h - $potongan_h, 2);
+                    } else {
+                        $potongan_h = 0.0;
+                        $netto_dibayar_h = $total_bruto_h;
+                    }
+
+                    // Jika selisih pembulatan <= Rp 5 dari tagihan netto Faktur H, samakan dengan nilai tagihan netto penuh
+                    if ($val_netto > 0 && abs($val_netto - $netto_dibayar_h) <= 5.0) {
+                        $netto_dibayar_h = $val_netto;
+                    }
+
+                    $sisa_tagihan_h = max(0.0, round($val_netto - $netto_dibayar_h, 2));
+                    $status_bayar_h = ($sisa_tagihan_h <= 1.0 && $val_netto > 0)
+                        ? 'lunas'
+                        : (($netto_dibayar_h > 0) ? 'sebagian' : 'belum_lunas');
+
+                    // Cari metode pembayaran dari record tbkeu_pembayaran_faktur terkait
+                    $metode_h = $lastPayment['metode_pembayaran'] ?? 'Q Mandiri';
+                    $tgl_bayar_h = $last_q['tanggal_transaksi'] ?: ($lastPayment['tanggal_pembayaran'] ?? date('Y-m-d'));
+                    if (!empty($last_q['source_id']) && $this->db->table_exists('tbkeu_pembayaran_faktur')) {
+                        $payRow = $this->db->select('metode_pembayaran, tanggal_pembayaran')
+                            ->where('id_pembayaran', (int)$last_q['source_id'])
+                            ->get('tbkeu_pembayaran_faktur')->row_array();
+                        if ($payRow) {
+                            if (!empty($payRow['metode_pembayaran'])) $metode_h = $payRow['metode_pembayaran'];
+                            if (!empty($payRow['tanggal_pembayaran'])) $tgl_bayar_h = $payRow['tanggal_pembayaran'];
+                        }
+                    }
+
+                    // Cari Jurnal A yang berasal dari source_id pembayaran yang sama (atau fallback ke Jurnal A induk terakhir)
+                    $jurnalA_pecah = $jurnalA;
+                    if (!empty($last_q['source_id']) && $parentNoFaktur !== '') {
+                        $jaRow = $this->db->select('id_jurnal, nomor_jurnal')
+                            ->from('tbkeu_jurnal')
+                            ->where('source_module', 'KEUANGAN')
+                            ->where('source_type', 'PEMBAYARAN_FAKTUR')
+                            ->where('source_id', $last_q['source_id'])
+                            ->where('source_no', $parentNoFaktur)
+                            ->where('status', 'POSTED')
+                            ->like('keterangan', 'PND u/Pot')
+                            ->limit(1)
+                            ->get()->row_array();
+                        if ($jaRow) {
+                            $jurnalA_pecah = $jaRow;
+                        }
+                    }
+
+                    $this->db->where('id_pecah', $id_pecah)->update('tbso_faktur_z_pecah', [
+                        'status_bayar'      => $status_bayar_h,
+                        'total_bayar'       => $netto_dibayar_h,
+                        'sisa_tagihan'      => $sisa_tagihan_h,
+                        'tanggal_bayar'     => $tgl_bayar_h,
+                        'metode_pembayaran' => $metode_h,
+                        'skema_potongan'    => $skema_potongan_z,
+                        'nominal_bruto'     => $total_bruto_h,
+                        'nominal_potongan'  => $potongan_h,
+                        'id_jurnal_q'       => (int)$last_q['id_jurnal'],
+                        'nomor_jurnal_q'    => $last_q['nomor_jurnal'],
+                        'id_jurnal_a'       => $jurnalA_pecah ? (int)$jurnalA_pecah['id_jurnal'] : null,
+                        'nomor_jurnal_a'    => $jurnalA_pecah ? $jurnalA_pecah['nomor_jurnal'] : null,
+                        'update_at'         => date('Y-m-d H:i:s'),
+                    ]);
+                } else {
+                    // Tidak ada Jurnal Q POSTED untuk Faktur H ini (misal belum dibayar atau sudah di-unpost)
+                    $this->db->where('id_pecah', $id_pecah)->update('tbso_faktur_z_pecah', [
+                        'status_bayar'      => 'belum_lunas',
+                        'total_bayar'       => 0,
+                        'sisa_tagihan'      => $val_netto,
+                        'tanggal_bayar'     => null,
+                        'metode_pembayaran' => null,
+                        'nominal_bruto'     => 0,
+                        'nominal_potongan'  => 0,
+                        'id_jurnal_q'       => null,
+                        'nomor_jurnal_q'    => null,
+                        'id_jurnal_a'       => null,
+                        'nomor_jurnal_a'    => null,
+                        'update_at'         => date('Y-m-d H:i:s'),
+                    ]);
+                }
+            }
+        }
+    }
+
+    /**
      * Membuat Jurnal Penjualan (SJ) dan Jurnal HPP (Goods Issue) untuk Faktur Pecahan Kode H.
      * Jurnal ini yang diakui resmi di laporan keuangan (Neraca & Laba Rugi) menggantikan Faktur Z.
      *
@@ -3360,8 +3671,6 @@ class M_Journal extends CI_Model
         if (!$faktur || strtolower((string)$faktur['status']) === 'cancelled') {
             return $res;
         }
-        $tglJurnal = $faktur['tanggal_faktur'] ?: date('Y-m-d');
-        if (!$this->periode_fiskal_terbuka($tglJurnal)) return $res;
 
         $items = $this->db->select('d.*, b.kelompok_dagang, b.kode_akun_penjualan, b.kode_akun_harga_pokok, b.kode_akun_persediaan')
             ->from('tbso_faktur_z_pecah_detail d')
@@ -3520,8 +3829,8 @@ class M_Journal extends CI_Model
             'posted_by'         => $userId,
             'posted_at'         => date('Y-m-d H:i:s'),
         ];
-        $id_jurnal_sj = $this->insert_jurnal_periode($jurnal_sj_header);
-        if (!$id_jurnal_sj) return $res;
+        $this->db->insert('tbkeu_jurnal', $jurnal_sj_header);
+        $id_jurnal_sj = (int)$this->db->insert_id();
 
         $line_sj = 1;
         // Baris 1 Debit: Piutang Usaha
@@ -3592,8 +3901,8 @@ class M_Journal extends CI_Model
                 'posted_by'         => $userId,
                 'posted_at'         => date('Y-m-d H:i:s'),
             ];
-            $id_jurnal_hpp = $this->insert_jurnal_periode($jurnal_hpp_header);
-            if (!$id_jurnal_hpp) return $res;
+            $this->db->insert('tbkeu_jurnal', $jurnal_hpp_header);
+            $id_jurnal_hpp = (int)$this->db->insert_id();
 
             $line_hpp = 1;
             // Baris Debit: HPP
@@ -3777,10 +4086,129 @@ class M_Journal extends CI_Model
         return true;
     }
 
+/**
+     * Membuat Jurnal Penjualan (SJ) dan Jurnal HPP (Goods Issue) untuk Faktur Pecahan Kode H.
+     * Jurnal ini yang diakui resmi di laporan keuangan (Neraca & Laba Rugi) menggantikan Faktur Z.
+     *
+     * @param int $id_pecah
+     * @param int|null $userId
+     * @return array [id_jurnal_penjualan, nomor_jurnal_penjualan, id_jurnal_hpp, nomor_jurnal_hpp]
+     */
+    public function delete_jurnal_pelunasan_faktur_h_import($id_import_h, $no_faktur = '', $id_jurnal_q = 0, $id_jurnal_a = 0)
+    {
+        if (!$this->db->table_exists('tbkeu_jurnal') || !$this->db->table_exists('tbkeu_jurnal_detail')) {
+            return false;
+        }
+
+        $jurnal_ids = [];
+        if ((int)$id_jurnal_q > 0) {
+            $jurnal_ids[] = (int)$id_jurnal_q;
+        }
+        if ((int)$id_jurnal_a > 0) {
+            $jurnal_ids[] = (int)$id_jurnal_a;
+        }
+
+        $id_import_h = (int)$id_import_h;
+        $no_faktur   = trim((string)$no_faktur);
+
+        if ($id_import_h > 0 || $no_faktur !== '') {
+            $this->db->select('id_jurnal');
+            $this->db->from('tbkeu_jurnal');
+            $this->db->where('source_module', 'KEUANGAN');
+            $this->db->where('source_type', 'PEMBAYARAN_FAKTUR');
+            $this->db->group_start();
+            if ($id_import_h > 0) {
+                $this->db->where('idempotency_key', 'PAYMENT_FH_IMPORT_Q_' . $id_import_h);
+                $this->db->or_where('idempotency_key', 'PAYMENT_FH_IMPORT_A_' . $id_import_h);
+            }
+            if ($no_faktur !== '') {
+                $this->db->or_where('idempotency_key', 'PAYMENT_FH_IMPORT_Q_' . $no_faktur);
+                $this->db->or_where('idempotency_key', 'PAYMENT_FH_IMPORT_A_' . $no_faktur);
+            }
+            $this->db->group_end();
+            $rows = $this->db->get()->result_array();
+            foreach ($rows as $r) {
+                $jurnal_ids[] = (int)$r['id_jurnal'];
+            }
+        }
+
+        $jurnal_ids = array_values(array_unique(array_filter($jurnal_ids)));
+        if (empty($jurnal_ids)) {
+            return false;
+        }
+
+        $this->db->where_in('id_jurnal', $jurnal_ids)->delete('tbkeu_jurnal_detail');
+        $this->db->where_in('id_jurnal', $jurnal_ids)->delete('tbkeu_jurnal');
+        return true;
+    }
+
+    /**
+     * Menghapus satu record jurnal beserta detail ayatnya berdasarkan id_jurnal.
+     *
+     * @param int $id_jurnal
+     * @return bool
+     */
+    public function delete_journal($id_jurnal)
+    {
+        $id_jurnal = (int)$id_jurnal;
+        if ($id_jurnal <= 0 || !$this->db->table_exists('tbkeu_jurnal') || !$this->db->table_exists('tbkeu_jurnal_detail')) {
+            return false;
+        }
+
+        $this->db->where('id_jurnal', $id_jurnal)->delete('tbkeu_jurnal_detail');
+        $this->db->where('id_jurnal', $id_jurnal)->delete('tbkeu_jurnal');
+        return true;
+    }
+
+    /**
+     * Membuat Jurnal Pembayaran Acak (Q) dan Jurnal Kas Masuk (A) untuk Pelunasan Faktur H Import (tbso_faktur_h_import)
+     *
+     * @param array $faktur
+     * @param array $paymentData
+     * @return array
+     */
+    public function post_jurnal_pelunasan_faktur_h_import($faktur, $paymentData = [])
+    {
+        $id_import_h = (int)($faktur['id_import_h'] ?? 0);
+        return $this->_post_jurnal_pelunasan_faktur_h_core(
+            $faktur,
+            $paymentData,
+            $id_import_h,
+            'PEMBAYARAN_FAKTUR',
+            'PAYMENT_FH_IMPORT_'
+        );
+    }
+
     /**
      * Membuat Jurnal Pembayaran Acak (Q) dan Jurnal Kas Masuk (A) untuk Pelunasan Faktur Pecahan Kode H dari Sistem (tbso_faktur_z_pecah)
+     *
+     * @param array $faktur
+     * @param array $paymentData
+     * @return array
      */
     public function post_jurnal_pelunasan_faktur_z_pecah($faktur, $paymentData = [])
+    {
+        $id_pecah = (int)($faktur['id_pecah'] ?? 0);
+        return $this->_post_jurnal_pelunasan_faktur_h_core(
+            $faktur,
+            $paymentData,
+            $id_pecah,
+            'PEMBAYARAN_FAKTUR_PECAH',
+            'PAYMENT_FZ_PECAH_'
+        );
+    }
+
+    /**
+     * Helper inti pembuatan Jurnal Pembayaran Acak (Q) dan Jurnal Kas Masuk (A) untuk pelunasan Faktur H
+     *
+     * @param array $faktur
+     * @param array $paymentData
+     * @param int $idRef
+     * @param string $sourceType
+     * @param string $keyPrefix
+     * @return array
+     */
+    private function _post_jurnal_pelunasan_faktur_h_core($faktur, $paymentData, $idRef, $sourceType, $keyPrefix)
     {
         $result = [
             'id_jurnal_q'    => null,
@@ -3793,12 +4221,14 @@ class M_Journal extends CI_Model
             return $result;
         }
 
-        $id_pecah         = (int)($faktur['id_pecah'] ?? 0);
+        $idRef            = (int)$idRef;
         $no_faktur_h      = trim((string)($faktur['no_faktur'] ?? ''));
         $parent_no_faktur = trim((string)($paymentData['parent_no_faktur'] ?? $faktur['parent_no_faktur'] ?? ''));
         $tanggal          = !empty($paymentData['tanggal_pembayaran']) ? $paymentData['tanggal_pembayaran'] : ($faktur['tanggal_faktur'] ?? date('Y-m-d'));
         if (!$this->periode_fiskal_terbuka($tanggal)) return $result;
         $metode           = trim((string)($paymentData['metode_pembayaran'] ?? 'Q Mandiri'));
+        $metode_lower     = strtolower($metode);
+        $is_q_kas_only    = ($metode_lower === 'q kas');
         $skema_raw        = isset($paymentData['skema_potongan']) ? (int)$paymentData['skema_potongan'] : (int)($faktur['skema_potongan'] ?? 20);
         $skema_potongan   = ($skema_raw === 40) ? 40 : (($skema_raw === 0) ? 0 : 20);
 
@@ -3807,13 +4237,36 @@ class M_Journal extends CI_Model
             return $result;
         }
 
+        // Proteksi universal: jika Faktur Pecahan H dipecah 100% utuh tanpa potongan (rasio >= 0.98 terhadap Faktur Z Induk),
+        // maka jurnal pelunasan wajib tanpa potongan (skema 0%, tanpa selisih Q Kas dan tanpa Jurnal A)
+        $parent_id_chk = (int)($faktur['parent_id_faktur'] ?? 0);
+        $force_no_discount = false;
+        if ($sourceType === 'PEMBAYARAN_FAKTUR_PECAH' && $parent_id_chk > 0 && $this->db->table_exists('tbso_faktur_detail')) {
+            $tot_z_chk = (float)($this->db->select('SUM(total_harga) AS tot')->where('id_faktur', $parent_id_chk)->get('tbso_faktur_detail')->row()->tot ?? 0);
+            $tot_h_chk = (float)($this->db->select('COALESCE(SUM(pd.total_harga), 0) AS tot', false)
+                ->from('tbso_faktur_z_pecah p')
+                ->join('tbso_faktur_z_pecah_detail pd', 'pd.id_pecah = p.id_pecah', 'inner')
+                ->where('p.parent_id_faktur', $parent_id_chk)
+                ->where('p.status !=', 'cancelled')
+                ->get()->row()->tot ?? 0);
+            if ($tot_z_chk > 0 && $tot_h_chk > 0 && ($tot_h_chk / $tot_z_chk) >= 0.98) {
+                $skema_potongan = 0;
+                $force_no_discount = true;
+            }
+        }
+
         $pembagi_bruto = ($skema_potongan === 40) ? 0.6 : (($skema_potongan === 20) ? 0.8 : 1.0);
-        $bruto_pecahan = isset($paymentData['nominal_bruto']) && (float)$paymentData['nominal_bruto'] > 0
-            ? round((float)$paymentData['nominal_bruto'], 2)
-            : (($pembagi_bruto > 0 && $pembagi_bruto < 1.0) ? round($netto_pecahan / $pembagi_bruto, 2) : $netto_pecahan);
-        $potongan_pecahan = isset($paymentData['nominal_potongan']) && (float)$paymentData['nominal_potongan'] >= 0
-            ? round((float)$paymentData['nominal_potongan'], 2)
-            : max(0, round($bruto_pecahan - $netto_pecahan, 2));
+        if ($force_no_discount || $skema_potongan === 0) {
+            $bruto_pecahan    = $netto_pecahan;
+            $potongan_pecahan = 0.0;
+        } else {
+            $bruto_pecahan = isset($paymentData['nominal_bruto']) && (float)$paymentData['nominal_bruto'] > 0
+                ? round((float)$paymentData['nominal_bruto'], 2)
+                : round($netto_pecahan / $pembagi_bruto, 2);
+            $potongan_pecahan = isset($paymentData['nominal_potongan']) && (float)$paymentData['nominal_potongan'] >= 0
+                ? round((float)$paymentData['nominal_potongan'], 2)
+                : max(0, round($bruto_pecahan - $netto_pecahan, 2));
+        }
 
         $userId = (int)($this->session->userdata('id_karyawan')
             ?: $this->session->userdata('id')
@@ -3823,12 +4276,11 @@ class M_Journal extends CI_Model
             $userId = null;
         }
 
-        // Nama untuk Keterangan Jurnal Acak (Q) harus menggunakan Kontak Person
+        // Deskripsi jurnal Q tetap menggunakan kontak person faktur pecahan.
         $kontak_q = trim((string)($faktur['kontak_person'] ?? ''));
         if ($kontak_q === '-' || strtolower($kontak_q) === 'null') {
             $kontak_q = '';
         }
-
         if ($kontak_q !== '') {
             $nama_cust_q = $kontak_q;
         } elseif (!empty($faktur['customer_name']) && trim((string)$faktur['customer_name']) !== '-') {
@@ -3838,7 +4290,6 @@ class M_Journal extends CI_Model
         } else {
             $nama_cust_q = 'Pelanggan';
         }
-
         // Cari Akun-akun untuk Jurnal Acak (Q) dan Jurnal (A)
         // 1. Akun Piutang Usaha (13099)
         $akun_piutang = $this->db->get_where('tbkeu_akun', ['kode_akun' => '13099'])->row();
@@ -3848,19 +4299,55 @@ class M_Journal extends CI_Model
         }
         $id_akun_piutang = $akun_piutang ? (int)$akun_piutang->id_akun : 196;
 
-        // 2. Akun Kas / Bank sesuai metode pembayaran
+        // 2. Akun Kas / Bank sesuai metode pembayaran (Pastikan Jurnal Acak Q selalu menggunakan akun Q, bukan akun A)
         $akun_kas = null;
-        if (!empty($metode)) {
-            $this->db->where('LOWER(nama_akun)', strtolower($metode));
+        $metodeClean = trim((string)$metode);
+        if (preg_match('/^a\s+/i', $metodeClean)) {
+            // Konversi awalan akun A menjadi Q untuk Jurnal Acak Q (mis. "A BCA (Annelia)" -> cari akun Q BCA)
+            $metodeClean = 'Q ' . preg_replace('/^a\s+/i', '', $metodeClean);
+            $metodeClean = trim(preg_replace('/\([^)]*\)/', '', $metodeClean));
+        }
+        $metodeLower = strtolower($metodeClean);
+        if (!empty($metodeClean)) {
+            $this->db->where('LOWER(nama_akun)', $metodeLower);
+            $this->db->not_like('nama_akun', 'A ', 'after');
             $akun_kas = $this->db->get('tbkeu_akun')->row();
 
             if (!$akun_kas) {
-                $this->db->where('kode_akun', $metode);
+                $this->db->where('kode_akun', $metodeClean);
+                $this->db->not_like('nama_akun', 'A ', 'after');
                 $akun_kas = $this->db->get('tbkeu_akun')->row();
             }
             if (!$akun_kas) {
-                $this->db->like('nama_akun', $metode);
+                $this->db->like('nama_akun', $metodeClean);
+                $this->db->not_like('nama_akun', 'A ', 'after');
                 $akun_kas = $this->db->get('tbkeu_akun')->row();
+            }
+            // Pencocokan cerdas berdasarkan kata kunci bila nama metode (mis. "Q Kas Ayat Silang") belum terdaftar persis di tbkeu_akun
+            if (!$akun_kas) {
+                if (strpos($metodeLower, 'ayat silang') !== false) {
+                    $akun_kas = $this->db->get_where('tbkeu_akun', ['kode_akun' => '11020'])->row()
+                        ?: $this->db->get_where('tbkeu_akun', ['kode_akun' => '11010'])->row();
+                } elseif (strpos($metodeLower, 'kas') !== false) {
+                    $akun_kas = $this->db->get_where('tbkeu_akun', ['kode_akun' => '11010'])->row()
+                        ?: $this->db->like('nama_akun', 'Q Kas')->get('tbkeu_akun')->row();
+                } elseif (strpos($metodeLower, 'bca') !== false) {
+                    $akun_kas = $this->db->get_where('tbkeu_akun', ['kode_akun' => '12011'])->row()
+                        ?: $this->db->like('nama_akun', 'Q BCA')->get('tbkeu_akun')->row();
+                } elseif (strpos($metodeLower, 'bri') !== false) {
+                    $akun_kas = $this->db->get_where('tbkeu_akun', ['kode_akun' => '12016'])->row()
+                        ?: $this->db->like('nama_akun', 'Q BRI')->get('tbkeu_akun')->row();
+                } elseif (strpos($metodeLower, 'bni') !== false) {
+                    $akun_kas = $this->db->get_where('tbkeu_akun', ['kode_akun' => '12121'])->row()
+                        ?: $this->db->like('nama_akun', 'Q BNI')->get('tbkeu_akun')->row();
+                } elseif (strpos($metodeLower, 'cimb') !== false) {
+                    $akun_kas = $this->db->get_where('tbkeu_akun', ['kode_akun' => '12123'])->row()
+                        ?: $this->db->like('nama_akun', 'Q CIMB')->get('tbkeu_akun')->row();
+                } elseif (strpos($metodeLower, 'danamon') !== false) {
+                    $akun_kas = $this->db->get_where('tbkeu_akun', ['kode_akun' => '12013'])->row();
+                } elseif (strpos($metodeLower, 'mandiri') !== false) {
+                    $akun_kas = $this->db->get_where('tbkeu_akun', ['kode_akun' => '12014'])->row();
+                }
             }
         }
         if (!$akun_kas) {
@@ -3872,14 +4359,14 @@ class M_Journal extends CI_Model
         // Tentukan prefix jurnal Q (KM, MR, BC, BR)
         $prefix_jurnal_q = 'MR';
         $nama_akun_kas_lower = strtolower($akun_kas ? $akun_kas->nama_akun : $metode);
-        if (strpos($nama_akun_kas_lower, 'mandiri') !== false) {
+        if (strpos($metodeLower, 'ayat silang') !== false || strpos($nama_akun_kas_lower, 'kas') !== false) {
+            $prefix_jurnal_q = 'KM';
+        } elseif (strpos($nama_akun_kas_lower, 'mandiri') !== false) {
             $prefix_jurnal_q = 'MR';
         } elseif (strpos($nama_akun_kas_lower, 'bca') !== false) {
             $prefix_jurnal_q = 'BC';
         } elseif (strpos($nama_akun_kas_lower, 'bri') !== false) {
             $prefix_jurnal_q = 'BR';
-        } elseif (strpos($nama_akun_kas_lower, 'kas') !== false) {
-            $prefix_jurnal_q = 'KM';
         }
         $jenis_q = $this->db->get_where('tbkeu_jenis_jurnal', ['kode_jenis_jurnal' => $prefix_jurnal_q])->row();
         if (!$jenis_q) {
@@ -3935,6 +4422,23 @@ class M_Journal extends CI_Model
         // =========================================================================
         $no_jurnal_q = $this->generate_no_jurnal('pembayaran', $prefix_jurnal_q);
         $ket_q       = 'Penerimaan dari ' . $nama_cust_q;
+        $ref_key_id  = $idRef > 0 ? $idRef : $no_faktur_h;
+
+        // Pastikan idempotency_key unik untuk setiap termin cicilan agar tidak bentrok dengan uk_tbkeu_jurnal_idempotency
+        $base_idem_q = $keyPrefix . 'Q_' . $ref_key_id;
+        $base_idem_a = $keyPrefix . 'A_' . $ref_key_id;
+        $idem_suffix = '';
+        $existsIdem = $this->db->where('idempotency_key', $base_idem_q)->count_all_results('tbkeu_jurnal');
+        if ($existsIdem > 0) {
+            $seqTermin   = (int)$this->db
+                ->where('source_module', 'KEUANGAN')
+                ->where('source_type', $sourceType)
+                ->where('source_id', (string)$idRef)
+                ->count_all_results('tbkeu_jurnal') + 1;
+            $idem_suffix = '_T' . $seqTermin . '_' . substr(md5(uniqid('', true)), 0, 6);
+        }
+        $idem_key_q = $base_idem_q . $idem_suffix;
+        $idem_key_a = $base_idem_a . $idem_suffix;
 
         $jurnal_q_header = [
             'nomor_jurnal'      => $no_jurnal_q,
@@ -3943,12 +4447,12 @@ class M_Journal extends CI_Model
             'keterangan'        => $ket_q,
             'status'            => 'POSTED',
             'source_module'     => 'KEUANGAN',
-            'source_type'       => 'PEMBAYARAN_FAKTUR_PECAH',
-            'source_id'         => (string)$id_pecah,
+            'source_type'       => $sourceType,
+            'source_id'         => (string)$idRef,
             'source_no'         => $no_faktur_h,
-            'idempotency_key'   => 'PAYMENT_FZ_PECAH_Q_' . ($id_pecah > 0 ? $id_pecah : $no_faktur_h),
-            'total_debit'       => $bruto_pecahan,
-            'total_kredit'      => $bruto_pecahan,
+            'idempotency_key'   => $idem_key_q,
+            'total_debit'       => $is_q_kas_only ? $netto_pecahan : $bruto_pecahan,
+            'total_kredit'      => $is_q_kas_only ? $netto_pecahan : $bruto_pecahan,
             'created_by'        => $userId,
             'created_at'        => date('Y-m-d H:i:s'),
             'posted_by'         => $userId,
@@ -3958,13 +4462,13 @@ class M_Journal extends CI_Model
             if (!$id_jurnal_q) return $result;
 
         $line_q = 1;
-        // Baris 1 (Debit): Kas/Bank yang dipilih (sebesar Bruto)
+        // Baris 1 (Debit): Kas/Bank yang dipilih sebesar netto yang diterima.
         $this->db->insert('tbkeu_jurnal_detail', [
             'id_jurnal'   => $id_jurnal_q,
             'nomor_baris' => $line_q++,
             'id_akun'     => $id_akun_kas,
             'keterangan'  => $ket_q,
-            'debit'       => $bruto_pecahan,
+            'debit'       => $is_q_kas_only ? $netto_pecahan : $bruto_pecahan,
             'kredit'      => 0
         ]);
 
@@ -3978,8 +4482,8 @@ class M_Journal extends CI_Model
             'kredit'      => $netto_pecahan
         ]);
 
-        // Baris 3 (Kredit): Q Kas 11010 (sebesar Potongan jika > 0)
-        if ($potongan_pecahan > 0 && $id_akun_q_kas) {
+        // Hanya Q Kas langsung yang tidak memerlukan baris kredit penyeimbang potongan.
+        if (!$is_q_kas_only && $potongan_pecahan > 0 && $id_akun_q_kas) {
             $this->db->insert('tbkeu_jurnal_detail', [
                 'id_jurnal'   => $id_jurnal_q,
                 'nomor_baris' => $line_q++,
@@ -3994,7 +4498,7 @@ class M_Journal extends CI_Model
         $result['nomor_jurnal_q'] = $no_jurnal_q;
 
         // =========================================================================
-        // B. BUAT JURNAL KAS MASUK (A) — Jika terdapat Potongan (Skema 20% atau 40%)
+        // B. BUAT JURNAL KAS MASUK (A) â€” Jika terdapat Potongan (Skema 20% atau 40%)
         // =========================================================================
         if ($potongan_pecahan > 0 && $id_akun_a_kas && ($id_akun_tax || $id_akun_fee)) {
             $jenis_km = $this->db->get_where('tbkeu_jenis_jurnal', ['kode_jenis_jurnal' => 'KM'])->row();
@@ -4006,21 +4510,16 @@ class M_Journal extends CI_Model
             $ref_faktur_a = $parent_no_faktur !== '' ? $parent_no_faktur : $no_faktur_h;
             $nama_cust_a  = $nama_cust_q;
             if ($parent_no_faktur !== '' && $this->db->table_exists('tbso_faktur_penjualan')) {
-                $parentRow = $this->db->select('customer_name, kd_customer')
-                    ->where('no_faktur', $parent_no_faktur)
-                    ->get('tbso_faktur_penjualan')
+                $parentRow = $this->db->select('f.customer_name, c.nama_kios, c.nama_customer')
+                    ->from('tbso_faktur_penjualan f')
+                    ->join('tb_customer c', 'c.kd_customer = f.kd_customer', 'left')
+                    ->where('f.no_faktur', $parent_no_faktur)
+                    ->get()
                     ->row_array();
-                if ($parentRow && !empty($parentRow['customer_name'])) {
-                    $nama_cust_a = trim($parentRow['customer_name']);
-                    if (!empty($parentRow['kd_customer']) && $this->db->table_exists('tb_customer')) {
-                        $cRow = $this->db->get_where('tb_customer', ['kd_customer' => $parentRow['kd_customer']])->row_array();
-                        if ($cRow && !empty($cRow['nama_kios']) && stripos($nama_cust_a, $cRow['nama_kios']) === false) {
-                            $nama_cust_a .= ' (' . trim($cRow['nama_kios']) . ')';
-                        }
-                    }
+                if ($parentRow) {
+                    $nama_cust_a = trim((string)($parentRow['nama_kios'] ?: $parentRow['nama_customer'] ?: $parentRow['customer_name']));
                 }
             }
-
             $ket_a = ($skema_potongan === 40)
                 ? ('PND u/Pot ' . $nama_cust_a . ' F.' . $ref_faktur_a . ' (Tax & Fee Petugas)')
                 : ('PND u/Pot ' . $nama_cust_a . ' F.' . $ref_faktur_a . ' (Tax)');
@@ -4032,10 +4531,10 @@ class M_Journal extends CI_Model
                 'keterangan'        => $ket_a,
                 'status'            => 'POSTED',
                 'source_module'     => 'KEUANGAN',
-                'source_type'       => 'PEMBAYARAN_FAKTUR_PECAH',
-                'source_id'         => (string)$id_pecah,
+                'source_type'       => $sourceType,
+                'source_id'         => (string)$idRef,
                 'source_no'         => $no_faktur_h,
-                'idempotency_key'   => 'PAYMENT_FZ_PECAH_A_' . ($id_pecah > 0 ? $id_pecah : $no_faktur_h),
+                'idempotency_key'   => $idem_key_a,
                 'total_debit'       => $potongan_pecahan,
                 'total_kredit'      => $potongan_pecahan,
                 'created_by'        => $userId,

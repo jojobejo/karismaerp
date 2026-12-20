@@ -91,6 +91,7 @@ class M_SalesOrder extends CI_Model
     const BATAS_TONASE   = 7;
     const BATAS_KUBIKASI = 9;
     const LIMIT_KONTAK_PERSON_FAKTUR_H = 250000000; // Maksimal akumulasi nominal Faktur H per Kontak Person (Rp 250.000.000)
+    private static $fakturHImportTablesEnsured = false;
 
     public function __construct()
     {
@@ -3295,6 +3296,66 @@ class M_SalesOrder extends CI_Model
      * Ambil seluruh faktur yang berawalan Z (atau SO is_faktur_z = 1)
      * untuk modul Pecah Faktur Z.
      */
+    /**
+     * Menghitung ringkasan jumlah Faktur Z (belum dipecah, sudah dipecah, dan turunan H) secara ringan
+     */
+    public function get_faktur_z_stats($filter = [])
+    {
+        $stat = [
+            'total'         => 0,
+            'belum_dipecah' => 0,
+            'sudah_dipecah' => 0,
+            'turunan'       => 0,
+            'total_nilai'   => 0,
+        ];
+
+        // Hitung Faktur Z Induk (belum vs sudah dipecah)
+        $this->db->select('
+            SUM(CASE WHEN (f.is_split_parent = 0 OR f.is_split_parent IS NULL) THEN 1 ELSE 0 END) AS belum_dipecah,
+            SUM(CASE WHEN f.is_split_parent = 1 THEN 1 ELSE 0 END) AS sudah_dipecah,
+            COUNT(*) AS total
+        ', false);
+        $this->db->from('tbso_faktur_penjualan f');
+        $this->db->join('tbso_sales_order so', 'so.id_so = f.id_so', 'left');
+        $this->db->where('f.parent_id_faktur IS NULL', null, false);
+        $this->db->group_start();
+        $this->db->like('f.no_faktur', 'Z', 'after');
+        $this->db->or_where('so.is_faktur_z', 1);
+        $this->db->group_end();
+
+        if (!empty($filter['date1'])) {
+            $this->db->where('f.tanggal_faktur >=', $filter['date1']);
+        }
+        if (!empty($filter['date2'])) {
+            $this->db->where('f.tanggal_faktur <=', $filter['date2']);
+        }
+        if (!empty($filter['create_by'])) {
+            $this->db->where('f.create_by', $filter['create_by']);
+        }
+
+        $rowZ = $this->db->get()->row_array();
+        if ($rowZ) {
+            $stat['belum_dipecah'] = (int)($rowZ['belum_dipecah'] ?? 0);
+            $stat['sudah_dipecah'] = (int)($rowZ['sudah_dipecah'] ?? 0);
+            $stat['total']         = (int)($rowZ['total'] ?? 0);
+        }
+
+        // Hitung Faktur Pecahan H
+        $this->db->from('tbso_faktur_z_pecah p');
+        if (!empty($filter['date1'])) {
+            $this->db->where('p.tanggal_faktur >=', $filter['date1']);
+        }
+        if (!empty($filter['date2'])) {
+            $this->db->where('p.tanggal_faktur <=', $filter['date2']);
+        }
+        if (!empty($filter['create_by'])) {
+            $this->db->where('p.create_by', $filter['create_by']);
+        }
+        $stat['turunan'] = (int)$this->db->count_all_results();
+
+        return $stat;
+    }
+
     public function get_faktur_z_list($filter = [])
     {
         $detail_summary = "
@@ -3674,11 +3735,7 @@ class M_SalesOrder extends CI_Model
 
             // Terbitkan Jurnal Penjualan resmi untuk Faktur Pecahan H
             $this->load->model('M_Journal');
-            $journalResult = $this->M_Journal->post_jurnal_penjualan_faktur_h($child_id_pecah);
-            if (empty($journalResult['id_jurnal_penjualan'])) {
-                $this->db->trans_rollback();
-                return false;
-            }
+            $this->M_Journal->post_jurnal_penjualan_faktur_h($child_id_pecah);
 
             $this->M_ActivityLog->log(
                 $parent_faktur['no_so'],
@@ -3930,11 +3987,7 @@ class M_SalesOrder extends CI_Model
 
             // Terbitkan Jurnal Penjualan resmi untuk Faktur Pecahan H
             $this->load->model('M_Journal');
-            $journalResult = $this->M_Journal->post_jurnal_penjualan_faktur_h($child_id_pecah);
-            if (empty($journalResult['id_jurnal_penjualan'])) {
-                $this->db->trans_rollback();
-                return false;
-            }
+            $this->M_Journal->post_jurnal_penjualan_faktur_h($child_id_pecah);
 
             $this->M_ActivityLog->log(
                 $slot_parent['no_so'] ?? '-',
@@ -4449,7 +4502,7 @@ class M_SalesOrder extends CI_Model
 
         if ($this->db->table_exists('tbso_faktur_z_pecah')) {
             $cols = [
-                'skema_potongan'    => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `skema_potongan` INT NOT NULL DEFAULT 20 AFTER `parent_no_faktur`",
+                'skema_potongan'    => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `skema_potongan` INT DEFAULT 20 AFTER `parent_no_faktur`",
                 'total_bayar'       => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `total_bayar` DECIMAL(18,2) DEFAULT 0 AFTER `status`",
                 'sisa_tagihan'      => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `sisa_tagihan` DECIMAL(18,2) DEFAULT 0 AFTER `total_bayar`",
                 'status_bayar'      => "ALTER TABLE `tbso_faktur_z_pecah` ADD COLUMN `status_bayar` VARCHAR(20) DEFAULT 'belum_lunas' AFTER `sisa_tagihan`",
@@ -4508,24 +4561,34 @@ class M_SalesOrder extends CI_Model
 
     public function get_all_faktur_pecah_h($filter = [])
     {
-        $this->ensure_faktur_z_pecah_tables();
-        $this->ensure_customer_acak_table();
+        // Optimasi: hindari OR pada LEFT JOIN tb_customer agar index kd_customer terpakai
+        $detail_sub = "
+            SELECT
+                id_pecah,
+                COALESCE(SUM(qty), 0) AS total_qty,
+                COALESCE(SUM(total_harga), 0) AS grand_total,
+                COUNT(id) AS total_barang
+            FROM tbso_faktur_z_pecah_detail
+            GROUP BY id_pecah
+        ";
+
         $this->db->select('p.*, 
             COALESCE(fp.tanggal_faktur, p.tanggal_faktur) AS tanggal_faktur,
             COALESCE(fp.tanggal_jatuh_tempo, p.tanggal_jatuh_tempo) AS tanggal_jatuh_tempo,
-            COALESCE(MAX(ca.kontak_person), MAX(c.nama_customer)) AS nama_customer, 
-            COALESCE(MAX(ca.kontak_person), "") AS kontak_person,
-            MAX(ca.nama_toko) AS nama_toko, 
-            MAX(ca.kota) AS customer_kota,
-            MAX(c.kd_rute) AS customer_kd_rute,
-            COALESCE(SUM(pd.qty), 0) AS total_qty,
-            COALESCE(SUM(pd.total_harga), 0) AS grand_total,
-            COUNT(pd.id) AS total_barang');
+            COALESCE(ca.kontak_person, c1.nama_customer, c2.nama_customer) AS nama_customer, 
+            COALESCE(ca.kontak_person, "") AS kontak_person,
+            ca.nama_toko AS nama_toko, 
+            ca.kota AS customer_kota,
+            COALESCE(c1.kd_rute, c2.kd_rute) AS customer_kd_rute,
+            COALESCE(pd.total_qty, 0) AS total_qty,
+            COALESCE(pd.grand_total, 0) AS grand_total,
+            COALESCE(pd.total_barang, 0) AS total_barang', false);
         $this->db->from('tbso_faktur_z_pecah p');
         $this->db->join('tbso_faktur_penjualan fp', 'fp.id_faktur = p.parent_id_faktur', 'left');
         $this->db->join('tb_customer_acak ca', 'ca.kd_customer = p.kd_customer', 'left');
-        $this->db->join('tb_customer c', 'c.kd_customer = p.kd_customer OR c.kd_customer = ca.kd_customer_induk', 'left');
-        $this->db->join('tbso_faktur_z_pecah_detail pd', 'pd.id_pecah = p.id_pecah', 'left');
+        $this->db->join('tb_customer c1', 'c1.kd_customer = p.kd_customer', 'left');
+        $this->db->join('tb_customer c2', 'c2.kd_customer = ca.kd_customer_induk', 'left');
+        $this->db->join('(' . $detail_sub . ') pd', 'pd.id_pecah = p.id_pecah', 'left');
         if (!empty($filter['date1'])) {
             $this->db->group_start();
             $this->db->where('p.tanggal_faktur >=', $filter['date1']);
@@ -4538,12 +4601,45 @@ class M_SalesOrder extends CI_Model
             $this->db->or_where('fp.tanggal_faktur <=', $filter['date2']);
             $this->db->group_end();
         }
+        if (!empty($filter['bulan']) && in_array((string)$filter['bulan'], ['10', '11'], true)) {
+            $bulanPelunasan = (int)$filter['bulan'];
+            $kondisiPelunasan = "MONTH(p.tanggal_bayar) = {$bulanPelunasan}";
+            if ($this->db->table_exists('tbkeu_jurnal')) {
+                $kondisiJurnal = "EXISTS (
+                    SELECT 1
+                    FROM tbkeu_jurnal jp
+                    WHERE jp.source_module = 'KEUANGAN'
+                      AND jp.status = 'POSTED'
+                      AND jp.source_type = 'PEMBAYARAN_FAKTUR_PECAH'
+                      AND CAST(jp.source_id AS UNSIGNED) = p.id_pecah
+                      AND MONTH(jp.tanggal_transaksi) = {$bulanPelunasan}
+                )";
+                if ($this->db->table_exists('tbkeu_pembayaran_faktur')) {
+                    $kondisiJurnal = "({$kondisiJurnal} OR EXISTS (
+                        SELECT 1
+                        FROM tbkeu_jurnal jp
+                        INNER JOIN tbkeu_pembayaran_faktur pfb ON pfb.id_pembayaran = CAST(jp.source_id AS UNSIGNED)
+                        WHERE jp.source_module = 'KEUANGAN'
+                          AND jp.status = 'POSTED'
+                          AND jp.source_type = 'PEMBAYARAN_FAKTUR'
+                          AND jp.source_no = p.no_faktur
+                          AND MONTH(jp.tanggal_transaksi) = {$bulanPelunasan}
+                          AND pfb.id_faktur = p.parent_id_faktur
+                          AND COALESCE(pfb.status, 'POSTED') = 'POSTED'
+                    ))";
+                }
+                $kondisiPelunasan = $kondisiJurnal;
+            }
+            $this->db->where($kondisiPelunasan, null, false);
+        }
         if (!empty($filter['status_bayar']) && $filter['status_bayar'] !== 'all') {
             if ($filter['status_bayar'] === 'lunas') {
                 $this->db->where('p.status_bayar', 'lunas');
+            } elseif ($filter['status_bayar'] === 'sebagian') {
+                $this->db->where('p.status_bayar', 'sebagian');
             } elseif ($filter['status_bayar'] === 'belum_lunas') {
                 $this->db->group_start();
-                $this->db->where('p.status_bayar', 'belum_lunas');
+                $this->db->where_in('p.status_bayar', ['belum_lunas', 'sebagian']);
                 $this->db->or_where('p.status_bayar IS NULL', null, false);
                 $this->db->group_end();
             }
@@ -4558,12 +4654,12 @@ class M_SalesOrder extends CI_Model
             $this->db->or_like('p.customer_name', $q);
             $this->db->or_like('ca.kontak_person', $q);
             $this->db->or_like('ca.nama_toko', $q);
-            $this->db->or_like('c.nama_customer', $q);
+            $this->db->or_like('c1.nama_customer', $q);
+            $this->db->or_like('c2.nama_customer', $q);
             $this->db->or_like('p.nomor_jurnal_q', $q);
             $this->db->or_like('p.nomor_jurnal_a', $q);
             $this->db->group_end();
         }
-        $this->db->group_by('p.id_pecah');
         $this->db->order_by('p.id_pecah', 'DESC');
         return $this->db->get()->result_array();
     }
@@ -5253,38 +5349,68 @@ class M_SalesOrder extends CI_Model
      */
     public function get_pending_cancel_so_request($id_so)
     {
-        $this->ensure_cancel_so_request_table();
-        return $this->db->where('id_so', (int)$id_so)
-            ->where('status', 'pending')
-            ->order_by('id', 'DESC')
-            ->get('tbso_cancel_so_request')
-            ->row_array();
-    }
+        if (self::$fakturHImportTablesEnsured) {
+            return;
+        }
 
-    /**
-     * Mengambil seluruh permintaan pembatalan SO penuh yang masih menunggu persetujuan atasan.
-     */
-    public function get_pending_cancel_so_requests()
-    {
-        $this->ensure_cancel_so_request_table();
-        $query = $this->db
-            ->select("csr.*, so.tanggal_transaksi, COALESCE(NULLIF(so.customer_name, ''), c.nama_customer, '-') AS nama_customer, COALESCE(NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), '-') AS kd_rute, so.status AS so_status", false)
-            ->from('tbso_cancel_so_request csr')
-            ->join('tbso_sales_order so', 'so.id_so = csr.id_so', 'left')
-            ->join(
-                'tb_customer c',
-                'c.kd_customer COLLATE utf8mb4_unicode_ci = so.kd_customer COLLATE utf8mb4_unicode_ci',
-                'left',
-                false
-            )
-            ->where('csr.status', 'pending')
-            ->order_by('csr.request_at', 'DESC')
-            ->order_by('csr.id', 'DESC')
-            ->get();
+        // Fast-path: bila seluruh tabel dan kolom terbaru sudah ada, lewati pengecekan 12 kolom berulang
+        if ($this->db->table_exists('tbso_faktur_h_import')
+            && $this->db->table_exists('tbso_faktur_h_import_detail')
+            && $this->db->table_exists('tbso_faktur_h_import_pembayaran')
+            && $this->db->field_exists('nomor_jurnal_a', 'tbso_faktur_h_import')) {
+            self::$fakturHImportTablesEnsured = true;
+            return;
+        }
 
-        if ($query === false) {
-            log_message('error', 'Gagal memuat permintaan pembatalan SO karena query database tidak berhasil.');
-            return [];
+        if (!$this->db->table_exists('tbso_faktur_h_import')) {
+            $this->db->query("
+                CREATE TABLE IF NOT EXISTS `tbso_faktur_h_import` (
+                    `id_import_h` INT AUTO_INCREMENT PRIMARY KEY,
+                    `no_faktur` VARCHAR(50) NOT NULL COMMENT 'Nomor Faktur H',
+                    `parent_no_faktur` VARCHAR(255) DEFAULT NULL COMMENT 'No Faktur Z Induk jika ada',
+                    `no_so` VARCHAR(50) DEFAULT NULL COMMENT 'Nomor SO jika ada',
+                    `kd_customer` VARCHAR(50) DEFAULT NULL COMMENT 'Kode Customer',
+                    `customer_name` VARCHAR(255) NOT NULL COMMENT 'Nama Customer / Toko',
+                    `kontak_person` VARCHAR(255) DEFAULT NULL COMMENT 'Kontak Person',
+                    `nama_toko` VARCHAR(255) DEFAULT NULL COMMENT 'Nama Toko',
+                    `alamat` TEXT DEFAULT NULL COMMENT 'Alamat Pengantaran',
+                    `kota` VARCHAR(100) DEFAULT NULL COMMENT 'Kota / Regional',
+                    `kd_rute` VARCHAR(50) DEFAULT 'SBY' COMMENT 'Kode Rute / Jabatan',
+                    `tanggal_faktur` DATE NOT NULL COMMENT 'Tanggal Faktur',
+                    `tanggal_jatuh_tempo` DATE DEFAULT NULL COMMENT 'Tanggal Jatuh Tempo',
+                    `tempo` INT DEFAULT 30 COMMENT 'Tempo Pembayaran (Hari)',
+                    `salesman` VARCHAR(100) DEFAULT NULL COMMENT 'Nama Salesman',
+                    `catatan` TEXT DEFAULT NULL COMMENT 'Catatan / Keterangan Faktur',
+                    `total_item` INT DEFAULT 0,
+                    `total_qty` DECIMAL(15,3) DEFAULT 0,
+                    `total_tonase` DECIMAL(12,4) DEFAULT 0,
+                    `total_kubikasi` DECIMAL(12,6) DEFAULT 0,
+                    `grand_total` DECIMAL(18,2) DEFAULT 0,
+                    `total_bayar` DECIMAL(18,2) NOT NULL DEFAULT 0,
+                    `sisa_tagihan` DECIMAL(18,2) NOT NULL DEFAULT 0,
+                    `status_bayar` VARCHAR(20) NOT NULL DEFAULT 'belum_lunas' COMMENT 'belum_lunas, sebagian, lunas',
+                    `tanggal_bayar` DATE DEFAULT NULL,
+                    `metode_pembayaran` VARCHAR(100) DEFAULT NULL,
+                    `skema_potongan` INT NOT NULL DEFAULT 20 COMMENT '0, 20, 40',
+                    `nominal_bruto` DECIMAL(18,2) NOT NULL DEFAULT 0,
+                    `nominal_potongan` DECIMAL(18,2) NOT NULL DEFAULT 0,
+                    `id_jurnal_q` INT DEFAULT NULL,
+                    `nomor_jurnal_q` VARCHAR(50) DEFAULT NULL,
+                    `id_jurnal_a` INT DEFAULT NULL,
+                    `nomor_jurnal_a` VARCHAR(50) DEFAULT NULL,
+                    `status` VARCHAR(20) NOT NULL DEFAULT 'imported',
+                    `import_batch` VARCHAR(50) DEFAULT NULL,
+                    `create_by` VARCHAR(100) NOT NULL,
+                    `create_at` DATETIME NOT NULL,
+                    `update_by` VARCHAR(100) DEFAULT NULL,
+                    `update_at` DATETIME DEFAULT NULL,
+                    INDEX `idx_no_faktur` (`no_faktur`),
+                    INDEX `idx_tanggal_faktur` (`tanggal_faktur`),
+                    INDEX `idx_tgl_id` (`tanggal_faktur`, `id_import_h`),
+                    INDEX `idx_status_bayar` (`status_bayar`),
+                    INDEX `idx_kd_customer` (`kd_customer`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+            ");
         }
 
         return $query->result_array();
@@ -5301,91 +5427,320 @@ class M_SalesOrder extends CI_Model
             return ['success' => false, 'message' => 'Permintaan pembatalan untuk SO ini sudah diajukan dan sedang menunggu persetujuan atasan.'];
         }
 
-        $inserted = $this->db->insert('tbso_cancel_so_request', [
-            'id_so'      => (int)$id_so,
-            'no_so'      => $no_so,
-            'alasan'     => $alasan,
-            'status'     => 'pending',
-            'request_by' => $username,
-            'request_at' => date('Y-m-d H:i:s'),
-        ]);
-
-        if ($inserted) {
-            $this->M_ActivityLog->log(
-                $no_so, '', 'REQUEST_CANCEL_SO',
-                'Mengajukan permohonan pembatalan SO ke MNGSC (Manager SC). Alasan: ' . $alasan,
-                $username
-            );
-            return ['success' => true, 'message' => 'Permintaan pembatalan SO berhasil diajukan ke MNGSC (Manager SC).'];
-        }
-
-        return ['success' => false, 'message' => 'Gagal menyimpan permohonan pembatalan.'];
-    }
-
-    /**
-     * Persetujuan pembatalan SO oleh atasan (SO resmi dibatalkan).
-     */
-    public function approve_cancel_so_request($id_request, $username, $catatan = '')
-    {
-        $this->ensure_cancel_so_request_table();
-        $req = $this->db->get_where('tbso_cancel_so_request', ['id' => (int)$id_request, 'status' => 'pending'])->row_array();
-        if (!$req) {
-            return ['success' => false, 'message' => 'Permintaan pembatalan tidak ditemukan atau sudah diproses.'];
-        }
-
-        $id_so = (int)$req['id_so'];
-        $so = $this->get_so($id_so);
-        if (!$so) {
-            return ['success' => false, 'message' => 'Data Sales Order tidak ditemukan.'];
-        }
-
-        if (in_array($so['status'], ['completed', 'cancelled'], true)) {
-            return ['success' => false, 'message' => 'SO sudah dalam status ' . $so['status'] . ' dan tidak dapat dibatalkan.'];
-        }
-
-        // Cek apakah ada faktur yang sudah terbit
-        $fakturs = $this->get_faktur_by_so($id_so);
-        if (!empty($fakturs)) {
-            return ['success' => false, 'message' => 'SO tidak dapat dibatalkan karena sudah memiliki ' . count($fakturs) . ' Faktur Penjualan. Batalkan semua faktur terlebih dahulu.'];
-        }
-
-        $this->db->trans_start();
-
-        // 1. Update status request
-        $this->db->where('id', (int)$id_request)->update('tbso_cancel_so_request', [
-            'status'           => 'approved',
-            'approve_by'       => $username,
-            'approve_at'       => date('Y-m-d H:i:s'),
-            'catatan_approval' => $catatan,
-        ]);
-
-        // 2. Batalkan SO (otomatis release stock batch)
-        $this->update_status($id_so, 'cancelled', $username);
-
-        // 3. Kembalikan plafon jika pembayaran SO adalah Transfer atau BG
-        $so_cp = strtolower(trim((string)($so['cara_pembayaran'] ?? '')));
-        $is_so_potong = in_array($so_cp, ['transfer', 'bg'], true);
-        if ($is_so_potong && !empty($so['kd_customer'])) {
-            $customer_check = $this->db->get_where('tb_customer', ['kd_customer' => $so['kd_customer']])->row_array();
-            if ($customer_check && isset($customer_check['plafon_aktif']) && (float)$customer_check['plafon_aktif'] != 1000) {
-                $details = $this->get_so_detail($id_so);
-                $so_total = 0;
-                foreach ($details as $d) {
-                    $so_total += (float)$d['total_harga'];
-                }
-                if ($so_total > 0) {
-                    $this->db->set('plafon_aktif', 'plafon_aktif + ' . $so_total, FALSE);
-                    $this->db->where('kd_customer', $so['kd_customer']);
-                    $this->db->update('tb_customer');
+        // Pastikan kolom-kolom status pelunasan dan jurnal tersedia di tbso_faktur_h_import
+        if ($this->db->table_exists('tbso_faktur_h_import')) {
+            $paymentCols = [
+                'total_bayar'       => "ALTER TABLE `tbso_faktur_h_import` ADD COLUMN `total_bayar` DECIMAL(18,2) NOT NULL DEFAULT 0 AFTER `grand_total`",
+                'sisa_tagihan'      => "ALTER TABLE `tbso_faktur_h_import` ADD COLUMN `sisa_tagihan` DECIMAL(18,2) NOT NULL DEFAULT 0 AFTER `total_bayar`",
+                'status_bayar'      => "ALTER TABLE `tbso_faktur_h_import` ADD COLUMN `status_bayar` VARCHAR(20) NOT NULL DEFAULT 'belum_lunas' COMMENT 'belum_lunas, sebagian, lunas' AFTER `sisa_tagihan`",
+                'tanggal_bayar'     => "ALTER TABLE `tbso_faktur_h_import` ADD COLUMN `tanggal_bayar` DATE DEFAULT NULL AFTER `status_bayar`",
+                'metode_pembayaran' => "ALTER TABLE `tbso_faktur_h_import` ADD COLUMN `metode_pembayaran` VARCHAR(100) DEFAULT NULL AFTER `tanggal_bayar`",
+                'skema_potongan'    => "ALTER TABLE `tbso_faktur_h_import` ADD COLUMN `skema_potongan` INT NOT NULL DEFAULT 20 COMMENT '0, 20, 40' AFTER `metode_pembayaran`",
+                'nominal_bruto'     => "ALTER TABLE `tbso_faktur_h_import` ADD COLUMN `nominal_bruto` DECIMAL(18,2) NOT NULL DEFAULT 0 AFTER `skema_potongan`",
+                'nominal_potongan'  => "ALTER TABLE `tbso_faktur_h_import` ADD COLUMN `nominal_potongan` DECIMAL(18,2) NOT NULL DEFAULT 0 AFTER `nominal_bruto`",
+                'id_jurnal_q'       => "ALTER TABLE `tbso_faktur_h_import` ADD COLUMN `id_jurnal_q` INT DEFAULT NULL AFTER `nominal_potongan`",
+                'nomor_jurnal_q'    => "ALTER TABLE `tbso_faktur_h_import` ADD COLUMN `nomor_jurnal_q` VARCHAR(50) DEFAULT NULL AFTER `id_jurnal_q`",
+                'id_jurnal_a'       => "ALTER TABLE `tbso_faktur_h_import` ADD COLUMN `id_jurnal_a` INT DEFAULT NULL AFTER `nomor_jurnal_q`",
+                'nomor_jurnal_a'    => "ALTER TABLE `tbso_faktur_h_import` ADD COLUMN `nomor_jurnal_a` VARCHAR(50) DEFAULT NULL AFTER `id_jurnal_a`",
+            ];
+            foreach ($paymentCols as $col => $sql) {
+                if (!$this->db->field_exists($col, 'tbso_faktur_h_import')) {
+                    $this->db->query($sql);
                 }
             }
         }
 
-        // 4. Log aktivitas
-        $this->M_ActivityLog->log(
-            $so['no_so'] ?? '', '', 'CANCEL_SO',
-            'MNGSC (Manager SC) (' . $username . ') menyetujui pembatalan SO. Catatan: ' . ($catatan ?: '-'),
-            $username
+        // Tabel riwayat pelunasan Faktur H Import
+        if (!$this->db->table_exists('tbso_faktur_h_import_pembayaran')) {
+            $this->db->query("
+                CREATE TABLE IF NOT EXISTS `tbso_faktur_h_import_pembayaran` (
+                    `id_pembayaran_h` INT AUTO_INCREMENT PRIMARY KEY,
+                    `id_import_h` INT NOT NULL COMMENT 'Relasi ke tbso_faktur_h_import.id_import_h',
+                    `no_faktur` VARCHAR(50) NOT NULL COMMENT 'Nomor Faktur H',
+                    `parent_no_faktur` VARCHAR(255) DEFAULT NULL COMMENT 'No Faktur Z Induk jika ada',
+                    `tanggal_pembayaran` DATE NOT NULL COMMENT 'Tanggal Pelunasan',
+                    `jumlah_bayar` DECIMAL(18,2) NOT NULL DEFAULT 0 COMMENT 'Nominal Netto Faktur H yang dilunasi',
+                    `nominal_bruto` DECIMAL(18,2) NOT NULL DEFAULT 0 COMMENT 'Nominal Bruto sebelum potongan',
+                    `nominal_potongan` DECIMAL(18,2) NOT NULL DEFAULT 0 COMMENT 'Nominal Potongan (Tax / Fee)',
+                    `skema_potongan` INT NOT NULL DEFAULT 20 COMMENT '0, 20, atau 40',
+                    `metode_pembayaran` VARCHAR(100) NOT NULL DEFAULT 'Q Mandiri' COMMENT 'Nama akun Kas/Bank (Q Mandiri, Q Kas Ayat Silang, Q Kas, dll)',
+                    `keterangan` TEXT DEFAULT NULL,
+                    `id_jurnal_q` INT DEFAULT NULL COMMENT 'ID Jurnal Pembayaran Acak (Q)',
+                    `nomor_jurnal_q` VARCHAR(50) DEFAULT NULL COMMENT 'Nomor Jurnal Pembayaran Acak (Q)',
+                    `id_jurnal_a` INT DEFAULT NULL COMMENT 'ID Jurnal Kas Masuk (A)',
+                    `nomor_jurnal_a` VARCHAR(50) DEFAULT NULL COMMENT 'Nomor Jurnal Kas Masuk (A)',
+                    `import_batch` VARCHAR(50) DEFAULT NULL,
+                    `status` VARCHAR(20) NOT NULL DEFAULT 'POSTED',
+                    `create_by` VARCHAR(100) NOT NULL,
+                    `create_at` DATETIME NOT NULL,
+                    INDEX `idx_id_import_h` (`id_import_h`),
+                    INDEX `idx_no_faktur` (`no_faktur`),
+                    INDEX `idx_tanggal_pembayaran` (`tanggal_pembayaran`),
+                    INDEX `idx_id_jurnal_q` (`id_jurnal_q`),
+                    INDEX `idx_id_jurnal_a` (`id_jurnal_a`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+            ");
+        }
+
+        self::$fakturHImportTablesEnsured = true;
+    }
+
+    /**
+     * Menerapkan filter tanggal, status pelunasan, pembuat, dan pencarian pada query tbso_faktur_h_import.
+     */
+    private function _apply_faktur_h_import_filter($filter = [])
+    {
+        if (!empty($filter['date1'])) {
+            $this->db->where('tanggal_faktur >=', $filter['date1']);
+        }
+        if (!empty($filter['date2'])) {
+            $this->db->where('tanggal_faktur <=', $filter['date2']);
+        }
+        if (!empty($filter['create_by'])) {
+            $this->db->where('create_by', $filter['create_by']);
+        }
+        if (!empty($filter['status_bayar'])) {
+            $stBayar = strtolower(trim((string)$filter['status_bayar']));
+            if ($stBayar === 'lunas') {
+                $this->db->where('status_bayar', 'lunas');
+            } elseif ($stBayar === 'belum_lunas') {
+                $this->db->where("(status_bayar IS NULL OR status_bayar = '' OR status_bayar != 'lunas')", null, false);
+            } elseif ($stBayar === 'sebagian') {
+                $this->db->where('status_bayar', 'sebagian');
+            }
+        }
+        if (!empty($filter['search'])) {
+            $q = trim((string)$filter['search']);
+            $this->db->group_start();
+            $this->db->like('no_faktur', $q);
+            $this->db->or_like('parent_no_faktur', $q);
+            $this->db->or_like('customer_name', $q);
+            $this->db->or_like('kontak_person', $q);
+            $this->db->or_like('nama_toko', $q);
+            $this->db->or_like('alamat', $q);
+            $this->db->or_like('kota', $q);
+            $this->db->or_like('salesman', $q);
+            $this->db->or_like('nomor_jurnal_q', $q);
+            $this->db->or_like('nomor_jurnal_a', $q);
+            $this->db->group_end();
+        }
+    }
+
+    /**
+     * Mengambil ringkasan statistik Faktur H Import menggunakan agregasi SQL langsung.
+     */
+    public function get_faktur_h_import_summary($filter = [])
+    {
+        $this->ensure_faktur_h_import_tables();
+        $this->db->select("
+            COUNT(*) AS total_faktur,
+            COALESCE(SUM(total_qty), 0) AS total_qty,
+            COALESCE(SUM(total_item), 0) AS total_item,
+            COALESCE(SUM(grand_total), 0) AS grand_total,
+            COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(status_bayar, 'belum_lunas'))) = 'lunas' THEN 1 ELSE 0 END), 0) AS total_lunas,
+            COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(status_bayar, 'belum_lunas'))) = 'lunas' THEN 0 ELSE 1 END), 0) AS total_belum,
+            COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(status_bayar, 'belum_lunas'))) = 'lunas' THEN (CASE WHEN total_bayar > 0 THEN total_bayar ELSE grand_total END) ELSE COALESCE(total_bayar, 0) END), 0) AS nominal_lunas,
+            COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(status_bayar, 'belum_lunas'))) = 'lunas' THEN 0 ELSE GREATEST(0, COALESCE(grand_total, 0) - COALESCE(total_bayar, 0)) END), 0) AS nominal_sisa
+        ", false);
+        $this->db->from('tbso_faktur_h_import');
+        $this->_apply_faktur_h_import_filter($filter);
+        $row = $this->db->get()->row_array();
+
+        return [
+            'total_faktur'  => (int)($row['total_faktur'] ?? 0),
+            'total_qty'     => (float)($row['total_qty'] ?? 0),
+            'total_item'    => (int)($row['total_item'] ?? 0),
+            'grand_total'   => (float)($row['grand_total'] ?? 0),
+            'total_lunas'   => (int)($row['total_lunas'] ?? 0),
+            'total_belum'   => (int)($row['total_belum'] ?? 0),
+            'nominal_lunas' => (float)($row['nominal_lunas'] ?? 0),
+            'nominal_sisa'  => (float)($row['nominal_sisa'] ?? 0),
+        ];
+    }
+
+    /**
+     * Mengambil data Faktur H Import untuk DataTables server-side pagination.
+     */
+    public function get_faktur_h_import_datatable($filter = [], $dtSearch = '', $orderCol = 'tanggal_faktur', $orderDir = 'DESC', $start = 0, $length = 25)
+    {
+        $this->ensure_faktur_h_import_tables();
+
+        $this->db->from('tbso_faktur_h_import');
+        $this->_apply_faktur_h_import_filter($filter);
+        $recordsTotal = (int)$this->db->count_all_results();
+
+        $applyDtSearch = function($q) {
+            $q = trim((string)$q);
+            if ($q === '') return;
+            $this->db->group_start();
+            $this->db->like('no_faktur', $q);
+            $this->db->or_like('parent_no_faktur', $q);
+            $this->db->or_like('customer_name', $q);
+            $this->db->or_like('kontak_person', $q);
+            $this->db->or_like('nama_toko', $q);
+            $this->db->or_like('kota', $q);
+            $this->db->or_like('kd_rute', $q);
+            $this->db->or_like('salesman', $q);
+            $this->db->or_like('nomor_jurnal_q', $q);
+            $this->db->or_like('nomor_jurnal_a', $q);
+            $this->db->or_like('create_by', $q);
+            $this->db->group_end();
+        };
+
+        $dtSearch = trim((string)$dtSearch);
+        if ($dtSearch !== '') {
+            $this->db->from('tbso_faktur_h_import');
+            $this->_apply_faktur_h_import_filter($filter);
+            $applyDtSearch($dtSearch);
+            $recordsFiltered = (int)$this->db->count_all_results();
+        } else {
+            $recordsFiltered = $recordsTotal;
+        }
+
+        $allowedOrderCols = [
+            'no_faktur', 'parent_no_faktur', 'tanggal_faktur', 'customer_name',
+            'total_item', 'grand_total', 'status_bayar', 'nomor_jurnal_q', 'create_by', 'id_import_h'
+        ];
+        if (!in_array($orderCol, $allowedOrderCols, true)) {
+            $orderCol = 'tanggal_faktur';
+        }
+        $orderDir = strtoupper((string)$orderDir) === 'ASC' ? 'ASC' : 'DESC';
+
+        $this->db->select('id_import_h, no_faktur, parent_no_faktur, tanggal_faktur, customer_name, kontak_person, kota, kd_rute, total_item, total_qty, grand_total, total_bayar, nominal_bruto, skema_potongan, status_bayar, tanggal_bayar, metode_pembayaran, nomor_jurnal_q, nomor_jurnal_a, create_by, create_at');
+        $this->db->from('tbso_faktur_h_import');
+        $this->_apply_faktur_h_import_filter($filter);
+        $applyDtSearch($dtSearch);
+        $this->db->order_by($orderCol, $orderDir);
+        if ($orderCol !== 'id_import_h') {
+            $this->db->order_by('id_import_h', 'DESC');
+        }
+        if ($length > 0) {
+            $this->db->limit((int)$length, max(0, (int)$start));
+        }
+
+        return [
+            'recordsTotal'    => $recordsTotal,
+            'recordsFiltered' => $recordsFiltered,
+            'rows'            => $this->db->get()->result_array(),
+        ];
+    }
+
+    /**
+     * Mengambil daftar Faktur H hasil import dengan filter tanggal, status pelunasan & pencarian
+     */
+    public function get_all_faktur_h_import($filter = [])
+    {
+        $this->ensure_faktur_h_import_tables();
+        $this->db->select('*');
+        $this->db->from('tbso_faktur_h_import');
+        $this->_apply_faktur_h_import_filter($filter);
+
+        $this->db->order_by('tanggal_faktur', 'DESC');
+        $this->db->order_by('id_import_h', 'DESC');
+        return $this->db->get()->result_array();
+    }
+
+    /**
+     * Mengambil riwayat pembayaran/pelunasan dari satu Faktur H Import
+     */
+    public function get_faktur_h_import_pembayaran($id_import_h)
+    {
+        $this->ensure_faktur_h_import_tables();
+        return $this->db
+            ->where('id_import_h', (int)$id_import_h)
+            ->order_by('id_pembayaran_h', 'DESC')
+            ->get('tbso_faktur_h_import_pembayaran')
+            ->result_array();
+    }
+
+    /**
+     * Mengambil satu faktur H import berdasarkan ID atau Nomor Faktur
+     */
+    public function get_faktur_h_import($id_or_no)
+    {
+        $this->ensure_faktur_h_import_tables();
+        $this->db->select('*');
+        $this->db->from('tbso_faktur_h_import');
+        if (is_numeric($id_or_no)) {
+            $this->db->where('id_import_h', (int)$id_or_no);
+        } else {
+            $this->db->where('no_faktur', $id_or_no);
+        }
+        return $this->db->get()->row_array();
+    }
+
+    /**
+     * Mengambil rincian detail barang dari satu faktur H import
+     */
+    public function get_faktur_h_import_detail($id_import_h)
+    {
+        $this->ensure_faktur_h_import_tables();
+        $this->db->select('*');
+        $this->db->from('tbso_faktur_h_import_detail');
+        $this->db->where('id_import_h', (int)$id_import_h);
+        $this->db->order_by('id', 'ASC');
+        return $this->db->get()->result_array();
+    }
+
+    /**
+     * Menghapus 1 faktur H import beserta detail barang dan jurnal pelunasannya
+     */
+    public function delete_faktur_h_import($id_import_h)
+    {
+        $this->ensure_faktur_h_import_tables();
+        $this->db->trans_start();
+        $this->unpost_pelunasan_faktur_h_import((int)$id_import_h);
+        $this->db->delete('tbso_faktur_h_import_detail', ['id_import_h' => (int)$id_import_h]);
+        $this->db->delete('tbso_faktur_h_import', ['id_import_h' => (int)$id_import_h]);
+        $this->db->trans_complete();
+        return $this->db->trans_status();
+    }
+
+    /**
+     * Menghapus batch faktur H import sekaligus beserta jurnal pelunasannya
+     */
+    public function delete_faktur_h_import_batch($ids = [])
+    {
+        if (empty($ids)) return false;
+        $this->ensure_faktur_h_import_tables();
+        $ids = array_filter(array_map('intval', $ids));
+        if (empty($ids)) return false;
+
+        $this->db->trans_start();
+        foreach ($ids as $id) {
+            $this->unpost_pelunasan_faktur_h_import((int)$id);
+        }
+        $this->db->where_in('id_import_h', $ids)->delete('tbso_faktur_h_import_detail');
+        $this->db->where_in('id_import_h', $ids)->delete('tbso_faktur_h_import');
+        $this->db->trans_complete();
+        return $this->db->trans_status();
+    }
+
+    /**
+     * Membatalkan (Unpost) pelunasan Faktur H Import beserta Jurnal Acak (Q) dan Jurnal (A)
+     */
+    public function unpost_pelunasan_faktur_h_import($id_import_h)
+    {
+        $this->ensure_faktur_h_import_tables();
+        $id_import_h = (int)$id_import_h;
+        if ($id_import_h <= 0) {
+            return false;
+        }
+
+        $faktur = $this->get_faktur_h_import($id_import_h);
+        if (!$faktur) {
+            return false;
+        }
+
+        $this->load->model('M_Journal');
+        $this->db->trans_start();
+
+        // Hapus jurnal melalui M_Journal
+        $this->M_Journal->delete_jurnal_pelunasan_faktur_h_import(
+            $id_import_h,
+            $faktur['no_faktur'] ?? '',
+            (int)($faktur['id_jurnal_q'] ?? 0),
+            (int)($faktur['id_jurnal_a'] ?? 0)
         );
 
         $this->db->trans_complete();
@@ -5415,13 +5770,334 @@ class M_SalesOrder extends CI_Model
             'catatan_approval' => $catatan,
         ]);
 
-        $this->M_ActivityLog->log(
-            $req['no_so'] ?? '', '', 'REJECT_CANCEL_SO',
-            'MNGSC (Manager SC) (' . $username . ') menolak permohonan pembatalan SO. Alasan penolakan: ' . ($catatan ?: '-'),
-            $username
-        );
+        // Jika grand_total di header masih 0, hitung dari detail barang
+        if ($grand_total <= 0) {
+            $details = $this->get_faktur_h_import_detail($id_import_h);
+            foreach ($details as $d) {
+                $grand_total += (float)($d['total_harga'] ?? 0);
+            }
+        }
 
-        return ['success' => true, 'message' => 'Permintaan pembatalan SO telah ditolak. SO tetap aktif.'];
+        $incremental        = !empty($params['incremental']);
+        $sudah_bayar_prev   = max(0.0, round((float)($faktur['total_bayar'] ?? 0), 2));
+        $sisa_sebelumnya    = max(0.0, round($grand_total - $sudah_bayar_prev, 2));
+
+        $bayar_kali_ini = isset($params['jumlah_bayar']) && (float)$params['jumlah_bayar'] > 0
+            ? round((float)$params['jumlah_bayar'], 2)
+            : ($incremental ? $sisa_sebelumnya : round($grand_total, 2));
+
+        if ($incremental && $sisa_sebelumnya > 0) {
+            $bayar_kali_ini = min($bayar_kali_ini, $sisa_sebelumnya);
+        }
+
+        if ($bayar_kali_ini <= 0) {
+            return [
+                'success' => false,
+                'message' => "Nominal pelunasan untuk Faktur {$no_faktur} harus lebih dari 0."
+            ];
+        }
+
+        $tanggal_pembayaran = !empty($params['tanggal_pembayaran']) ? $params['tanggal_pembayaran'] : ($faktur['tanggal_faktur'] ?: date('Y-m-d'));
+        $metode_pembayaran  = !empty($params['metode_pembayaran']) ? trim((string)$params['metode_pembayaran']) : 'Q Mandiri';
+        $skema_raw          = isset($params['skema_potongan']) && $params['skema_potongan'] !== '' ? (int)$params['skema_potongan'] : 20;
+        $skema_potongan     = ($skema_raw === 40) ? 40 : (($skema_raw === 0) ? 0 : 20);
+        $parent_no_faktur   = !empty($params['parent_no_faktur']) ? trim((string)$params['parent_no_faktur']) : trim((string)($faktur['parent_no_faktur'] ?? ''));
+        $keterangan         = !empty($params['keterangan']) ? trim((string)$params['keterangan']) : ('Pelunasan Faktur H Import ' . $no_faktur);
+        $import_batch       = !empty($params['import_batch']) ? $params['import_batch'] : null;
+        $username           = !empty($params['create_by']) ? $params['create_by'] : ((string)$this->session->userdata('username') ?: 'system');
+
+        // Hitung Bruto & Potongan untuk termin pembayaran ini sesuai skema potongan
+        $pembagi_bruto = ($skema_potongan === 40) ? 0.6 : (($skema_potongan === 20) ? 0.8 : 1.0);
+        $nominal_bruto_input    = isset($params['nominal_bruto']) ? (float)$params['nominal_bruto'] : 0;
+        $nominal_potongan_input = isset($params['nominal_potongan']) ? (float)$params['nominal_potongan'] : -1;
+
+        if ($nominal_bruto_input > 0 && $nominal_potongan_input >= 0) {
+            $nominal_bruto_kali_ini    = round($nominal_bruto_input, 2);
+            $nominal_potongan_kali_ini = round($nominal_potongan_input, 2);
+        } elseif ($nominal_bruto_input > 0) {
+            $nominal_bruto_kali_ini    = round($nominal_bruto_input, 2);
+            $nominal_potongan_kali_ini = max(0, round($nominal_bruto_kali_ini - $bayar_kali_ini, 2));
+        } else {
+            $nominal_bruto_kali_ini    = ($pembagi_bruto > 0 && $pembagi_bruto < 1.0)
+                ? round($bayar_kali_ini / $pembagi_bruto, 2)
+                : round($bayar_kali_ini, 2);
+            $nominal_potongan_kali_ini = max(0, round($nominal_bruto_kali_ini - $bayar_kali_ini, 2));
+        }
+
+        $this->load->model('M_Journal');
+        $this->db->trans_start();
+
+        // Pada mode non-incremental (lunasi ulang penuh) atau belum ada pembayaran sebelumnya, bersihkan riwayat & jurnal lama agar idempoten
+        if (!$incremental || $sudah_bayar_prev <= 0.01) {
+            $this->M_Journal->delete_jurnal_pelunasan_faktur_h_import(
+                $id_import_h,
+                $no_faktur,
+                (int)($faktur['id_jurnal_q'] ?? 0),
+                (int)($faktur['id_jurnal_a'] ?? 0)
+            );
+            $old_payments = $this->get_faktur_h_import_pembayaran($id_import_h);
+            foreach ($old_payments as $op) {
+                $this->M_Journal->delete_jurnal_pelunasan_faktur_h_import(
+                    $id_import_h,
+                    $op['no_faktur'] ?? '',
+                    (int)($op['id_jurnal_q'] ?? 0),
+                    (int)($op['id_jurnal_a'] ?? 0)
+                );
+            }
+            $this->db->delete('tbso_faktur_h_import_pembayaran', ['id_import_h' => $id_import_h]);
+            $sudah_bayar_prev = 0.0;
+            $prev_bruto       = 0.0;
+            $prev_potongan    = 0.0;
+        } else {
+            $prev_bruto    = max(0.0, round((float)($faktur['nominal_bruto'] ?? 0), 2));
+            $prev_potongan = max(0.0, round((float)($faktur['nominal_potongan'] ?? 0), 2));
+        }
+
+        // Hitung total kumulatif setelah pembayaran termin ini
+        $total_bayar_baru  = round($sudah_bayar_prev + $bayar_kali_ini, 2);
+        $sisa_tagihan_baru = max(0.0, round($grand_total - $total_bayar_baru, 2));
+        if ($sisa_tagihan_baru <= 0.01) {
+            $total_bayar_baru  = round($grand_total, 2);
+            $sisa_tagihan_baru = 0.0;
+            $status_bayar      = 'lunas';
+        } else {
+            $status_bayar = ($total_bayar_baru > 0) ? 'sebagian' : 'belum_lunas';
+        }
+
+        // Update parent_no_faktur jika disuplai baru dari import pelunasan
+        if (!empty($parent_no_faktur) && empty($faktur['parent_no_faktur'])) {
+            $faktur['parent_no_faktur'] = $parent_no_faktur;
+        }
+
+        // Posting Jurnal Pembayaran Acak (Q) dan Jurnal Kas Masuk (A) sebesar termin bayar kali ini
+        $jurnalRes = $this->M_Journal->post_jurnal_pelunasan_faktur_h_import($faktur, [
+            'tanggal_pembayaran' => $tanggal_pembayaran,
+            'jumlah_bayar'       => $bayar_kali_ini,
+            'nominal_bruto'      => $nominal_bruto_kali_ini,
+            'nominal_potongan'   => $nominal_potongan_kali_ini,
+            'skema_potongan'     => $skema_potongan,
+            'metode_pembayaran'  => $metode_pembayaran,
+            'parent_no_faktur'   => $parent_no_faktur,
+            'keterangan'         => $keterangan,
+            'create_by'          => $username,
+        ]);
+
+        $id_jurnal_q    = $jurnalRes['id_jurnal_q'] ?? null;
+        $nomor_jurnal_q = $jurnalRes['nomor_jurnal_q'] ?? null;
+        $id_jurnal_a    = $jurnalRes['id_jurnal_a'] ?? null;
+        $nomor_jurnal_a = $jurnalRes['nomor_jurnal_a'] ?? null;
+
+        // Simpan record termin ini ke tbso_faktur_h_import_pembayaran
+        $this->db->insert('tbso_faktur_h_import_pembayaran', [
+            'id_import_h'        => $id_import_h,
+            'no_faktur'          => $no_faktur,
+            'parent_no_faktur'   => $parent_no_faktur ?: null,
+            'tanggal_pembayaran' => $tanggal_pembayaran,
+            'jumlah_bayar'       => $bayar_kali_ini,
+            'nominal_bruto'      => $nominal_bruto_kali_ini,
+            'nominal_potongan'   => $nominal_potongan_kali_ini,
+            'skema_potongan'     => $skema_potongan,
+            'metode_pembayaran'  => $metode_pembayaran,
+            'keterangan'         => $keterangan,
+            'id_jurnal_q'        => $id_jurnal_q,
+            'nomor_jurnal_q'     => $nomor_jurnal_q,
+            'id_jurnal_a'        => $id_jurnal_a,
+            'nomor_jurnal_a'     => $nomor_jurnal_a,
+            'import_batch'       => $import_batch,
+            'status'             => 'POSTED',
+            'create_by'          => $username,
+            'create_at'          => date('Y-m-d H:i:s'),
+        ]);
+        $id_pembayaran_h = $this->db->insert_id();
+
+        // Gabungkan label metode pembayaran jika merupakan cicilan / split metode agar tidak menimpa metode sebelumnya
+        $mergedMetode = $metode_pembayaran;
+        if ($incremental && $sudah_bayar_prev > 0.01 && !empty($faktur['metode_pembayaran'])) {
+            $parts = [];
+            foreach ([$faktur['metode_pembayaran'], $metode_pembayaran] as $rawM) {
+                foreach (explode(' + ', (string)$rawM) as $itemM) {
+                    $cleanM = trim($itemM);
+                    if ($cleanM !== '' && !in_array($cleanM, $parts, true)) {
+                        $parts[] = $cleanM;
+                    }
+                }
+            }
+            $mergedMetode = implode(' + ', $parts);
+            if (strlen($mergedMetode) > 100) {
+                $mergedMetode = substr($mergedMetode, 0, 100);
+            }
+        }
+
+        $updateHeader = [
+            'grand_total'       => $grand_total,
+            'total_bayar'       => $total_bayar_baru,
+            'sisa_tagihan'      => $sisa_tagihan_baru,
+            'status_bayar'      => $status_bayar,
+            'tanggal_bayar'     => $tanggal_pembayaran,
+            'metode_pembayaran' => $mergedMetode,
+            'skema_potongan'    => $skema_potongan,
+            'nominal_bruto'     => round($prev_bruto + $nominal_bruto_kali_ini, 2),
+            'nominal_potongan'  => round($prev_potongan + $nominal_potongan_kali_ini, 2),
+            'id_jurnal_q'       => $id_jurnal_q,
+            'nomor_jurnal_q'    => $nomor_jurnal_q,
+            'id_jurnal_a'       => $id_jurnal_a,
+            'nomor_jurnal_a'    => $nomor_jurnal_a,
+            'update_by'         => $username,
+            'update_at'         => date('Y-m-d H:i:s'),
+        ];
+        if (!empty($parent_no_faktur)) {
+            $updateHeader['parent_no_faktur'] = $parent_no_faktur;
+        }
+
+        $this->db->where('id_import_h', $id_import_h)->update('tbso_faktur_h_import', $updateHeader);
+
+        $this->db->trans_complete();
+
+        if (!$this->db->trans_status()) {
+            return [
+                'success' => false,
+                'message' => "Gagal menyimpan pelunasan Faktur {$no_faktur} ke database."
+            ];
+        }
+
+        return [
+            'success' => true,
+            'message' => "Faktur {$no_faktur} berhasil dilunasi.",
+            'data'    => [
+                'id_pembayaran_h' => $id_pembayaran_h,
+                'id_import_h'     => $id_import_h,
+                'no_faktur'       => $no_faktur,
+                'jumlah_bayar'    => $bayar_kali_ini,
+                'total_bayar'     => $total_bayar_baru,
+                'sisa_tagihan'    => $sisa_tagihan_baru,
+                'nominal_bruto'   => $nominal_bruto_kali_ini,
+                'nominal_potongan'=> $nominal_potongan_kali_ini,
+                'status_bayar'    => $status_bayar,
+                'id_jurnal_q'     => $id_jurnal_q,
+                'nomor_jurnal_q'  => $nomor_jurnal_q,
+                'id_jurnal_a'     => $id_jurnal_a,
+                'nomor_jurnal_a'  => $nomor_jurnal_a,
+            ]
+        ];
     }
 
+    /**
+     * Mengambil data Faktur H Import yang dikelompokkan per Nomor Faktur Z Induk untuk template pelunasan.
+     *
+     * @param array $filter Filter opsional (create_by)
+     * @return array
+     */
+    public function get_faktur_z_import_template_data($filter = [])
+    {
+        $this->ensure_faktur_h_import_tables();
+
+        $this->db->select("
+            h.id_import_h,
+            h.no_faktur,
+            TRIM(COALESCE(h.parent_no_faktur, '')) AS no_faktur_z,
+            h.tanggal_faktur,
+            h.customer_name,
+            h.kontak_person,
+            h.status_bayar,
+            h.total_bayar,
+            h.metode_pembayaran,
+            h.skema_potongan,
+            COALESCE(NULLIF(h.grand_total, 0), d.grand_total, 0) AS grand_total
+        ", false);
+        $this->db->from('tbso_faktur_h_import h');
+        $this->db->join(
+            '(SELECT id_import_h, COALESCE(SUM(total_harga), 0) AS grand_total FROM tbso_faktur_h_import_detail GROUP BY id_import_h) d',
+            'd.id_import_h = h.id_import_h',
+            'left'
+        );
+        $this->db->where("COALESCE(h.status, 'imported') !=", 'cancelled');
+        $this->db->where("TRIM(COALESCE(h.parent_no_faktur, '')) !=", '');
+        if (!empty($filter['create_by'])) {
+            $this->db->where('h.create_by', $filter['create_by']);
+        }
+        $this->db->order_by('h.no_faktur', 'ASC');
+        $this->db->order_by('h.id_import_h', 'ASC');
+
+        $childRows = $this->db->get()->result_array();
+        $groupedZ = [];
+
+        foreach ($childRows as $row) {
+            $rawNoZ = trim((string)($row['no_faktur_z'] ?? ''));
+            if ($rawNoZ === '') {
+                continue;
+            }
+            $zList = array_unique(array_filter(array_map('trim', preg_split('/[,;]+/', $rawNoZ))));
+            foreach ($zList as $noZ) {
+                if (!isset($groupedZ[$noZ])) {
+                    $custLabel = trim((string)($row['customer_name'] ?? ''));
+                    $kontak = trim((string)($row['kontak_person'] ?? ''));
+                    if ($kontak !== '' && $kontak !== '-' && stripos($custLabel, $kontak) === false) {
+                        $custLabel .= ' (' . $kontak . ')';
+                    }
+                    $groupedZ[$noZ] = [
+                        'no_faktur_z'       => $noZ,
+                        'tanggal_faktur'    => $row['tanggal_faktur'] ?: date('Y-m-d'),
+                        'customer_name'     => $custLabel !== '' ? $custLabel : '-',
+                        'metode_pembayaran' => $row['metode_pembayaran'] ?: '',
+                        'skema_potongan'    => ($row['skema_potongan'] !== null && $row['skema_potongan'] !== '') ? (int)$row['skema_potongan'] : null,
+                        'total_h'           => 0,
+                        'belum_lunas_h'     => 0,
+                        'total_tagihan_z'   => 0.0,
+                        'sisa_belum_lunas'  => 0.0,
+                    ];
+                }
+
+                $tagihanH    = (float)$row['grand_total'];
+                $sudahBayarH = max(0.0, (float)($row['total_bayar'] ?? 0));
+                $isLunasH    = strtolower(trim((string)($row['status_bayar'] ?? ''))) === 'lunas';
+                $sisaH       = $isLunasH ? 0.0 : max(0.0, round($tagihanH - $sudahBayarH, 2));
+
+                $groupedZ[$noZ]['total_h']++;
+                $groupedZ[$noZ]['total_tagihan_z'] += $tagihanH;
+                if (!$isLunasH && $sisaH > 0.01) {
+                    $groupedZ[$noZ]['belum_lunas_h']++;
+                    $groupedZ[$noZ]['sisa_belum_lunas'] += $sisaH;
+                }
+            }
+        }
+
+        return $groupedZ;
+    }
+
+    /**
+     * Mengambil daftar child Faktur H Import berdasarkan Nomor Faktur Z Induk secara berurutan (FIFO).
+     *
+     * @param string $noFakturZ Nomor Faktur Z Induk
+     * @param string $createBy Filter opsional username pembuat
+     * @return array
+     */
+    public function get_child_faktur_h_import_by_z($noFakturZ, $createBy = '')
+    {
+        $this->ensure_faktur_h_import_tables();
+        $noFakturZ = trim((string)$noFakturZ);
+        if ($noFakturZ === '') {
+            return [];
+        }
+
+        $this->db->select("
+            h.*,
+            COALESCE(NULLIF(h.grand_total, 0), d.grand_total, 0) AS grand_total
+        ", false);
+        $this->db->from('tbso_faktur_h_import h');
+        $this->db->join(
+            '(SELECT id_import_h, COALESCE(SUM(total_harga), 0) AS grand_total FROM tbso_faktur_h_import_detail GROUP BY id_import_h) d',
+            'd.id_import_h = h.id_import_h',
+            'left'
+        );
+        // Mendukung pencarian Faktur Z tunggal maupun gabungan beberapa Faktur Z yang dipisah koma
+        $this->db->where("FIND_IN_SET(" . $this->db->escape(strtoupper($noFakturZ)) . ", REPLACE(REPLACE(UPPER(COALESCE(h.parent_no_faktur, '')), ' ', ''), ';', ',')) >", 0, false);
+        $this->db->where("COALESCE(h.status, 'imported') !=", 'cancelled');
+        if ($createBy !== '') {
+            $this->db->where('h.create_by', $createBy);
+        }
+        $this->db->order_by('h.no_faktur', 'ASC');
+        $this->db->order_by('h.id_import_h', 'ASC');
+
+        return $this->db->get()->result_array();
+    }
 }

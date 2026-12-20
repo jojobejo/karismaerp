@@ -244,7 +244,7 @@
                                                 <th class="text-right">Grand Total (Awal)</th>
                                                 <th class="text-right bg-light">Setelah Potong 20%</th>
                                                 <th class="text-center">Status Faktur</th>
-                                                <th width="155" class="text-center no-sort">Aksi</th>
+                                                <th width="195" class="text-center no-sort">Aksi</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -345,6 +345,13 @@
                                                                    title="Lihat Detail Faktur Z">
                                                                     <i class="fas fa-eye text-primary"></i>
                                                                 </a>
+                                                                <form method="post" action="<?= base_url('sales_order/hapus_faktur_z/' . $f['id_faktur']) ?>" class="d-inline"
+                                                                      onsubmit="return confirm('Hapus Faktur Z <?= htmlspecialchars($f['no_faktur'], ENT_QUOTES) ?>? Data detail faktur juga akan dihapus. Tindakan ini tidak dapat dibatalkan.');">
+                                                                    <input type="hidden" name="kd_customer" value="<?= htmlspecialchars($kd_customer, ENT_QUOTES) ?>">
+                                                                    <button type="submit" class="btn btn-danger btn-sm" title="Hapus Faktur Z yang salah">
+                                                                        <i class="fas fa-trash"></i>
+                                                                    </button>
+                                                                </form>
                                                             </div>
                                                         </td>
                                                     </tr>
