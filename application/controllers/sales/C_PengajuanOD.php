@@ -22,6 +22,8 @@ class C_PengajuanOD extends CI_Controller
             'username' => $this->session->userdata('username'),
             'jobdesk'  => strtoupper((string)$this->session->userdata('jobdesk')),
             'lv'       => $this->session->userdata('lv'),
+            'role'     => $this->session->userdata('role'),
+            'is_admin_dashboard' => $this->session->userdata('is_admin_dashboard'),
         ];
     }
 
@@ -30,7 +32,7 @@ class C_PengajuanOD extends CI_Controller
         $user = $this->_getUser();
         $filters = [
             'status' => $this->input->get('status') ?: 'all',
-            'jobdesk' => $user['jobdesk'],
+            'jobdesk' => $this->_isAdminUser($user) ? 'ADMIN' : $user['jobdesk'],
             'exclude_approved' => true
         ];
         
@@ -49,7 +51,7 @@ class C_PengajuanOD extends CI_Controller
         $user = $this->_getUser();
         $filters = [
             'status' => $this->input->get('status') ?: 'all',
-            'jobdesk' => $user['jobdesk'],
+            'jobdesk' => $this->_isAdminUser($user) ? 'ADMIN' : $user['jobdesk'],
             'only_history' => true
         ];
         
@@ -412,6 +414,12 @@ class C_PengajuanOD extends CI_Controller
             return;
         }
 
+        if (!$this->_isAdminUser($user) && !$this->_canApproveStage($user, $pengajuan['status'])) {
+            $this->session->set_flashdata('error', 'Anda tidak memiliki hak akses untuk melihat persetujuan tahap ini.');
+            redirect('sales/C_PengajuanOD');
+            return;
+        }
+
         $data['page_title'] = 'Persetujuan Pengajuan OD';
         $data['user'] = $user;
         $data['pengajuan'] = $pengajuan;
@@ -447,6 +455,12 @@ class C_PengajuanOD extends CI_Controller
             return;
         }
 
+        if (!$this->_isAdminUser($user) && !$this->_canApproveStage($user, $pengajuan['status'])) {
+            $this->session->set_flashdata('error', 'Anda tidak memiliki hak akses untuk memproses persetujuan tahap ini.');
+            redirect('sales/C_PengajuanOD');
+            return;
+        }
+
         $action = $this->input->post('action'); // approve / reject
         $catatan_approval = $this->input->post('catatan_approval');
 
@@ -454,13 +468,13 @@ class C_PengajuanOD extends CI_Controller
         $status_baru = $pengajuan['status'];
 
         if ($action == 'approve') {
-            if ($pengajuan['status'] == 'pending_mngsc' && in_array($user['jobdesk'], ['MANAGERSC', 'MNGSC', 'MANAGER SALES COUNTER', 'ADMIN'])) {
+            if ($pengajuan['status'] == 'pending_mngsc' && ($this->_isAdminUser($user) || in_array($user['jobdesk'], ['MANAGERSC', 'MNGSC', 'MANAGER SALES COUNTER', 'ADMIN']))) {
                 $status_baru = 'pending_mngtc';
                 $update_data['approval_mngsc_by'] = $user['nama'];
                 $update_data['approval_mngsc_at'] = date('Y-m-d H:i:s');
                 $update_data['catatan_mngsc'] = $catatan_approval;
             } 
-            elseif ($pengajuan['status'] == 'pending_mngtc' && in_array($user['jobdesk'], ['MANAGERTC', 'MNGTC', 'MT MANAGER KEUANGAN', 'MANAGER KEUANGAN', 'ADMIN'])) {
+            elseif ($pengajuan['status'] == 'pending_mngtc' && ($this->_isAdminUser($user) || in_array($user['jobdesk'], ['MANAGERTC', 'MNGTC', 'MT MANAGER KEUANGAN', 'MANAGER KEUANGAN', 'ADMIN']))) {
                 // Upload lampiran Mng TC (Optional)
                 $lampiran_mngtc = '';
                 if (!empty($_FILES['lampiran_mngtc']['name'])) {
@@ -502,7 +516,7 @@ class C_PengajuanOD extends CI_Controller
                 $update_data['approval_mngtc_at'] = date('Y-m-d H:i:s');
                 $update_data['catatan_mngtc'] = $catatan_approval;
             }
-            elseif ($pengajuan['status'] == 'pending_kadepsc' && in_array($user['jobdesk'], ['KADEPSC', 'MT KADEP KEUANGAN & SALES', 'KADEP KEUANGAN & SALES', 'ADMIN'])) {
+            elseif ($pengajuan['status'] == 'pending_kadepsc' && ($this->_isAdminUser($user) || in_array($user['jobdesk'], ['KADEPSC', 'MT KADEP KEUANGAN & SALES', 'KADEP KEUANGAN & SALES', 'ADMIN']))) {
                 $status_baru = 'approved';
                 $update_data['approval_kadepsc_by'] = $user['nama'];
                 $update_data['approval_kadepsc_at'] = date('Y-m-d H:i:s');
@@ -557,5 +571,25 @@ class C_PengajuanOD extends CI_Controller
         $this->load->view('partial/main/header.php', $data);
         $this->load->view('content/sales/pengajuan_od/activity_log.php', $data);
         $this->load->view('partial/main/footer.php');
+    }
+
+    private function _isAdminUser(array $user)
+    {
+        return strtolower(trim((string)($user['username'] ?? ''))) === 'admin'
+            || (int)($user['lv'] ?? 0) >= 99
+            || !empty($user['is_admin_dashboard'])
+            || in_array(strtoupper(trim((string)($user['jobdesk'] ?? ''))), ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true)
+            || in_array(strtoupper(trim((string)($user['role'] ?? ''))), ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true);
+    }
+
+    private function _canApproveStage(array $user, $status)
+    {
+        $jobdesk = strtoupper(trim((string)($user['jobdesk'] ?? '')));
+        $roles = [
+            'pending_mngsc' => ['MANAGERSC', 'MNGSC', 'MANAGER SALES COUNTER'],
+            'pending_mngtc' => ['MANAGERTC', 'MNGTC', 'MT MANAGER KEUANGAN', 'MANAGER KEUANGAN'],
+            'pending_kadepsc' => ['KADEPSC', 'MT KADEP KEUANGAN & SALES', 'KADEP KEUANGAN & SALES'],
+        ];
+        return isset($roles[$status]) && in_array($jobdesk, $roles[$status], true);
     }
 }

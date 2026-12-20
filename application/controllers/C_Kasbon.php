@@ -21,6 +21,8 @@ class C_Kasbon extends CI_Controller
             'username' => $this->session->userdata('username'),
             'jobdesk'  => strtoupper((string)$this->session->userdata('jobdesk')),
             'lv'       => $this->session->userdata('lv'),
+            'role'     => $this->session->userdata('role'),
+            'is_admin_dashboard' => $this->session->userdata('is_admin_dashboard'),
         ];
     }
 

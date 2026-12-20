@@ -439,26 +439,40 @@ $(document).on('click', '.btn-start-route', function() {
     var route = button.data('rute');
     var detailUrl = button.data('url');
 
-    if (!confirm('Mulai loading rute ' + route + '? Waktu mulai akan dicatat.')) return;
-
-    button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i>Memulai...');
-    $.ajax({
-        url: '<?= base_url("checker/so_loading/start") ?>',
-        type: 'POST',
-        dataType: 'json',
-        data: { kd_rute: route, id_trip: button.data('trip') || 0 },
-        success: function(response) {
-            if (response.status) {
-                window.location.href = detailUrl;
-                return;
-            }
-            alert(response.message || 'Gagal memulai loading.');
-            button.prop('disabled', false).html('<i class="fas fa-play mr-1"></i>Start');
+    Swal.fire({
+        title: 'Mulai Loading ' + route,
+        text: 'Pilih pintu loading. Pilihan ini akan tampil di kolom Pintu.',
+        input: 'select',
+        inputOptions: {
+            '1': 'Pintu A1', '2': 'Pintu A2', '3': 'Pintu A3', '4': 'Pintu A4', '5': 'Pintu A5',
+            '6': 'Pintu A6', '7': 'Pintu B1', '8': 'Pintu B2', '9': 'Pintu B3', '10': 'Pintu C'
         },
-        error: function() {
-            alert('Terjadi kesalahan koneksi saat memulai loading.');
-            button.prop('disabled', false).html('<i class="fas fa-play mr-1"></i>Start');
-        }
+        inputPlaceholder: 'Pilih pintu',
+        showCancelButton: true,
+        confirmButtonText: 'Mulai Loading',
+        cancelButtonText: 'Batal',
+        inputValidator: function(value) { return value ? undefined : 'Pilih pintu terlebih dahulu.'; }
+    }).then(function(result) {
+        if (!result.isConfirmed || !result.value) return;
+        button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i>Memulai...');
+        $.ajax({
+            url: '<?= base_url("checker/so_loading/start") ?>',
+            type: 'POST',
+            dataType: 'json',
+            data: { kd_rute: route, id_trip: button.data('trip') || 0, pintu: result.value },
+            success: function(response) {
+                if (response.status) {
+                    window.location.href = detailUrl;
+                    return;
+                }
+                alert(response.message || 'Gagal memulai loading.');
+                button.prop('disabled', false).html('<i class="fas fa-play mr-1"></i>Start');
+            },
+            error: function() {
+                alert('Terjadi kesalahan koneksi saat memulai loading.');
+                button.prop('disabled', false).html('<i class="fas fa-play mr-1"></i>Start');
+            }
+        });
     });
 });
 

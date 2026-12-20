@@ -81,6 +81,9 @@ class C_ReturPenjualan extends CI_Controller
             'nama'     => $nama,
             'jobdesk'  => $jobdesk,
             'username' => $this->session->userdata('username') ?? $nama,
+            'role'     => $this->session->userdata('role'),
+            'lv'       => $this->session->userdata('lv'),
+            'is_admin_dashboard' => $this->session->userdata('is_admin_dashboard'),
         ];
     }
 
@@ -99,7 +102,10 @@ class C_ReturPenjualan extends CI_Controller
         $jobdesk  = strtoupper(trim((string)($this->session->userdata('jobdesk') ?? '')));
         $username = strtolower(trim((string)($this->session->userdata('username') ?? '')));
         $lv       = (int)$this->session->userdata('lv');
-        return $lv >= 99 || $username === 'admin' || in_array($jobdesk, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true);
+        $role = strtoupper(trim((string)($this->session->userdata('role') ?? '')));
+        return $lv >= 99 || $username === 'admin' || !empty($this->session->userdata('is_admin_dashboard'))
+            || in_array($jobdesk, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true)
+            || in_array($role, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true);
     }
 
     /** Ahmad (MT Manager Accounting & Tax) atau Admin — pemberi approval adjustment retur SPR */
@@ -285,8 +291,8 @@ class C_ReturPenjualan extends CI_Controller
         ];
 
         // Filter based on active queue for each role (except Admin)
-        if ($this->_isJobdesk(['ADMIN'])) {
-            // Admin can see all
+        if ($this->_isAdminUser()) {
+            // Admin sistem dapat melihat seluruh antrean approval SPR.
         } elseif ($this->_isSC()) {
             // SC only sees their own
             $filter['create_by'] = $user['nama'];
@@ -958,7 +964,7 @@ class C_ReturPenjualan extends CI_Controller
 
     public function mngsc_verifikasi($id_spr)
     {
-        if (!$this->_isKoorSC()) {
+        if (!$this->_isKoorSC() && !$this->_isAdminUser()) {
             $this->_denyAccess();
             return;
         }
@@ -985,7 +991,7 @@ class C_ReturPenjualan extends CI_Controller
 
     public function mngsc_simpan($id_spr)
     {
-        if (!$this->_isKoorSC() || $this->input->server('REQUEST_METHOD') !== 'POST') {
+        if ((!$this->_isKoorSC() && !$this->_isAdminUser()) || $this->input->server('REQUEST_METHOD') !== 'POST') {
             redirect('retur_penjualan');
             return;
         }
@@ -1033,7 +1039,7 @@ class C_ReturPenjualan extends CI_Controller
 
     public function kadepub_verifikasi($id_spr)
     {
-        if (!$this->_isKadepub()) {
+        if (!$this->_isKadepub() && !$this->_isAdminUser()) {
             $this->_denyAccess();
             return;
         }
@@ -1060,7 +1066,7 @@ class C_ReturPenjualan extends CI_Controller
 
     public function kadepub_simpan($id_spr)
     {
-        if (!$this->_isKadepub() || $this->input->server('REQUEST_METHOD') !== 'POST') {
+        if ((!$this->_isKadepub() && !$this->_isAdminUser()) || $this->input->server('REQUEST_METHOD') !== 'POST') {
             redirect('retur_penjualan');
             return;
         }
@@ -1102,7 +1108,7 @@ class C_ReturPenjualan extends CI_Controller
 
     public function admretur_cek($id_spr)
     {
-        if (!$this->_isAdmpnj()) {
+        if (!$this->_isAdmpnj() && !$this->_isAdminUser()) {
             $this->_denyAccess();
             return;
         }
@@ -1129,7 +1135,7 @@ class C_ReturPenjualan extends CI_Controller
 
     public function admretur_simpan($id_spr)
     {
-        if (!$this->_isAdmpnj() || $this->input->server('REQUEST_METHOD') !== 'POST') {
+        if ((!$this->_isAdmpnj() && !$this->_isAdminUser()) || $this->input->server('REQUEST_METHOD') !== 'POST') {
             redirect('retur_penjualan');
             return;
         }
@@ -1171,7 +1177,7 @@ class C_ReturPenjualan extends CI_Controller
 
     public function kadep_sc_approve($id_spr)
     {
-        if (!$this->_isKadepSC()) {
+        if (!$this->_isKadepSC() && !$this->_isAdminUser()) {
             $this->_denyAccess();
             return;
         }
@@ -1198,7 +1204,7 @@ class C_ReturPenjualan extends CI_Controller
 
     public function kadep_sc_simpan($id_spr)
     {
-        if (!$this->_isKadepSC() || $this->input->server('REQUEST_METHOD') !== 'POST') {
+        if ((!$this->_isKadepSC() && !$this->_isAdminUser()) || $this->input->server('REQUEST_METHOD') !== 'POST') {
             redirect('retur_penjualan/kadep_sc');
             return;
         }
@@ -1287,7 +1293,7 @@ class C_ReturPenjualan extends CI_Controller
         $user = $this->_getUser();
         $role = '';
 
-        if ($this->_isJobdesk(['ADMIN'])) {
+        if ($this->_isAdminUser()) {
             $role = 'admin';
             $role_label = 'Admin';
         } elseif ($this->_isKoorSC()) {
@@ -1374,7 +1380,7 @@ class C_ReturPenjualan extends CI_Controller
             $role = 'kasir';
         }
 
-        if ($this->_isJobdesk(['ADMIN'])) {
+        if ($this->_isAdminUser()) {
             $role = 'admin';
             $role_label = 'Admin';
         }
@@ -1484,7 +1490,7 @@ class C_ReturPenjualan extends CI_Controller
         ];
 
         // Default status per role
-        if ($this->_isJobdesk(['ADMIN'])) {
+        if ($this->_isAdminUser()) {
             // Admin lihat semua
         } elseif ($this->_isAdminStock() && !$this->_isCollection()) {
             if (empty($filter['status'])) $filter['status'] = 'menunggu_verifikasi';
@@ -2012,7 +2018,9 @@ class C_ReturPenjualan extends CI_Controller
         // Check if this retur is waiting for the logged in user's role approval
         $st = $retur['status_retur'];
         $allowed = false;
-        if ($st === 'retur_menunggu_mngacc' && $this->_isMngacc()) {
+        if ($this->_isAdminUser() && in_array($st, ['retur_menunggu_mngacc', 'retur_menunggu_mngsc', 'retur_menunggu_kadepub', 'retur_menunggu_mngse', 'retur_menunggu_kadepsc', 'retur_menunggu_dirop', 'retur_menunggu_dirut'], true)) {
+            $allowed = true;
+        } elseif ($st === 'retur_menunggu_mngacc' && $this->_isMngacc()) {
             $allowed = true;
         } elseif ($st === 'retur_menunggu_mngsc' && $this->_isKoorSC()) {
             $allowed = true;
@@ -2689,13 +2697,13 @@ class C_ReturPenjualan extends CI_Controller
 
         // Map status to required role check and database column prefix
         $status_map = [
-            'retur_menunggu_mngacc'   => ['check' => $this->_isMngacc(),  'prefix' => 'mngacc',   'label' => 'Manager Account'],
-            'retur_menunggu_mngsc'    => ['check' => $this->_isKoorSC(),  'prefix' => 'mngsc',    'label' => 'Manager SC'],
-            'retur_menunggu_kadepub'  => ['check' => $this->_isKadepub(), 'prefix' => 'kadepub',  'label' => 'Kadep UB'],
-            'retur_menunggu_mngse'    => ['check' => $this->_isMngse(),   'prefix' => 'mngse',    'label' => 'Manager SE'],
-            'retur_menunggu_kadepsc'  => ['check' => $this->_isKadepSC(), 'prefix' => 'kadepsc',  'label' => 'Kadep SC'],
-            'retur_menunggu_dirop'    => ['check' => $this->_isDirop(),   'prefix' => 'dirop',    'label' => 'Direktur'],
-            'retur_menunggu_dirut'    => ['check' => $this->_isDirut(),   'prefix' => 'dirut',    'label' => 'Direktur'],
+            'retur_menunggu_mngacc'   => ['check' => $this->_isMngacc() || $this->_isAdminUser(),  'prefix' => 'mngacc',   'label' => 'Manager Account'],
+            'retur_menunggu_mngsc'    => ['check' => $this->_isKoorSC() || $this->_isAdminUser(),  'prefix' => 'mngsc',    'label' => 'Manager SC'],
+            'retur_menunggu_kadepub'  => ['check' => $this->_isKadepub() || $this->_isAdminUser(), 'prefix' => 'kadepub',  'label' => 'Kadep UB'],
+            'retur_menunggu_mngse'    => ['check' => $this->_isMngse() || $this->_isAdminUser(),   'prefix' => 'mngse',    'label' => 'Manager SE'],
+            'retur_menunggu_kadepsc'  => ['check' => $this->_isKadepSC() || $this->_isAdminUser(), 'prefix' => 'kadepsc',  'label' => 'Kadep SC'],
+            'retur_menunggu_dirop'    => ['check' => $this->_isDirop() || $this->_isAdminUser(),   'prefix' => 'dirop',    'label' => 'Direktur'],
+            'retur_menunggu_dirut'    => ['check' => $this->_isDirut() || $this->_isAdminUser(),   'prefix' => 'dirut',    'label' => 'Direktur'],
         ];
 
         if (!isset($status_map[$st])) {

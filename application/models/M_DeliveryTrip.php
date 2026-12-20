@@ -36,6 +36,7 @@ class M_DeliveryTrip extends CI_Model
             JOIN tb_rutecs r ON r.kd_rute = t.kd_rute
             WHERE UPPER(TRIM(r.jenis_rute)) IN ('LK', 'KK')
               AND t.status IN ('DRAFT', 'VERIFIKASI', 'SIAP_LOADING', 'MENUNGGU_TAMBAHAN', 'PROSES_TAMBAHAN')
+              AND t.tgl_pengiriman >= CURDATE()
             ORDER BY t.tgl_pengiriman DESC, t.id_trip DESC
         ")->result_array();
     }
@@ -45,6 +46,7 @@ class M_DeliveryTrip extends CI_Model
         $trip = $this->db
             ->where('id_trip', (int)$id_trip)
             ->where_in('status', ['DRAFT', 'VERIFIKASI', 'SIAP_LOADING', self::STATUS_WAITING_ADDITIONAL, self::STATUS_ADDITIONAL])
+            ->where('tgl_pengiriman >=', date('Y-m-d'))
             ->limit(1)
             ->get('tb_delivery_trip')
             ->row_array();

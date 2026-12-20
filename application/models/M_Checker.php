@@ -602,7 +602,7 @@ class M_Checker extends CI_Model
         return $this->get_route_loading_activity($rute, $id_trip);
     }
 
-    public function start_route_loading($rute, $nik, $nama, $id_trip = null)
+    public function start_route_loading($rute, $nik, $nama, $id_trip = null, $pintu = null)
     {
         $activity = $this->ensure_route_loading_activity($rute, $nama, $id_trip);
         if (!$activity) {
@@ -622,6 +622,9 @@ class M_Checker extends CI_Model
             'is_paused'   => 0,
             'paused_at'   => null,
         ];
+        if ($pintu !== null && (int)$pintu > 0) {
+            $data['pintu'] = (int)$pintu;
+        }
         if (empty($activity['waktu_mulai'])) {
             $data['waktu_mulai'] = date('Y-m-d H:i:s');
         }

@@ -51,6 +51,11 @@ class M_ApprovalNotification extends CI_Model
             $items[] = $r;
         }
 
+        $cancelSoItems = $this->_get_cancel_so_pending($user);
+        foreach ($cancelSoItems as $r) {
+            $items[] = $r;
+        }
+
         // Urutkan notifikasi berdasarkan created_at / tanggal terbaru
         usort($items, function ($a, $b) {
             return strcmp($b['datetime'] ?? '', $a['datetime'] ?? '');
@@ -66,10 +71,16 @@ class M_ApprovalNotification extends CI_Model
     {
         if (!$this->db->table_exists('tbso_return_to_sales_request')) return [];
         $username = trim((string)($user['username'] ?? ''));
-        if ($username === '') return [];
-        $rows = $this->db->where('status', 'pending')
-            ->where('sales_username', $username)
-            ->order_by('id', 'DESC')->limit(20)
+        $jobdesk = strtoupper(trim((string)($user['jobdesk'] ?? '')));
+        $role = strtoupper(trim((string)($user['role'] ?? '')));
+        $isAdmin = strtolower($username) === 'admin' || (int)($user['lv'] ?? 0) >= 99
+            || !empty($user['is_admin_dashboard'])
+            || in_array($jobdesk, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true)
+            || in_array($role, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true);
+        if ($username === '' && !$isAdmin) return [];
+        $this->db->where('status', 'pending');
+        if (!$isAdmin) $this->db->where('sales_username', $username);
+        $rows = $this->db->order_by('id', 'DESC')->limit(20)
             ->get('tbso_return_to_sales_request')->result_array();
         $items = [];
         foreach ($rows as $row) {
@@ -87,6 +98,47 @@ class M_ApprovalNotification extends CI_Model
         return $items;
     }
 
+    private function _get_cancel_so_pending($user)
+    {
+        $items = [];
+        if (!$this->db->table_exists('tbso_cancel_so_request')) return $items;
+
+        $jobdesk = strtoupper(trim((string)($user['jobdesk'] ?? '')));
+        $role = strtoupper(trim((string)($user['role'] ?? '')));
+        $isAdmin = strtolower(trim((string)($user['username'] ?? ''))) === 'admin'
+            || (int)($user['lv'] ?? 0) >= 99
+            || !empty($user['is_admin_dashboard'])
+            || in_array($jobdesk, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true)
+            || in_array($role, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true);
+        $isAtasan = $isAdmin || in_array($jobdesk, [
+            'MNGSC', 'MANAGER SC', 'MANAGERSC', 'MANAGER SALES COUNTER',
+            'SUPER SALES', 'SUPERSALES', 'KADEPSC', 'KADEPKS', 'MT KADEP KEUANGAN & SALES',
+            'KADEPUB', 'KEPALA UNIT BISNIS', 'DIREKSI', 'DIREKTUR', 'DIREKTUR UTAMA', 'MT DIREKTUR OPERASIONAL'
+        ], true) || in_array($role, ['DIREKSI'], true);
+        if (!$isAtasan) return $items;
+
+        $this->db->select('csr.id, csr.id_so, csr.no_so, csr.request_by, csr.request_at, csr.alasan, so.customer_name');
+        $this->db->from('tbso_cancel_so_request csr');
+        $this->db->join('tbso_sales_order so', 'so.id_so = csr.id_so', 'left');
+        $rows = $this->db->where('csr.status', 'pending')->order_by('csr.request_at', 'DESC')
+            ->limit(20)->get()->result_array();
+
+        foreach ($rows as $row) {
+            $items[] = [
+                'category' => 'Sales Order',
+                'badge_class' => 'badge-danger',
+                'icon' => 'fas fa-file-invoice text-danger',
+                'title' => 'Approval Pembatalan SO ' . ($row['no_so'] ?: ('#' . $row['id_so'])),
+                'subtitle' => ($row['customer_name'] ?: 'Sales Order') . ' · diajukan oleh ' . ($row['request_by'] ?: 'Sales'),
+                'detail' => mb_strimwidth((string)($row['alasan'] ?? 'Menunggu persetujuan atasan.'), 0, 80, '...'),
+                'url' => base_url('sales_order'),
+                'datetime' => $row['request_at'] ?: date('Y-m-d H:i:s'),
+                'time_label' => !empty($row['request_at']) ? date('d M Y H:i', strtotime($row['request_at'])) : '-',
+            ];
+        }
+        return $items;
+    }
+
     /**
      * 1. Pengajuan Kas Bon yang menunggu approval user ini
      */
@@ -98,6 +150,26 @@ class M_ApprovalNotification extends CI_Model
         }
 
         $this->load->model('M_Kasbon');
+        if ($this->M_Kasbon->is_admin_approver($user)) {
+            $this->db->select('id, no_kasbon, nama_pemohon, nominal, keterangan, tanggal_pengajuan, created_at, status, approver_1, approver_2');
+            $rows = $this->db->where_in('status', ['pending_atasan', 'pending_penilai'])
+                ->order_by('id', 'DESC')->get('tb_kasbon')->result_array();
+            foreach ($rows as $row) {
+                $stageLabel = $row['status'] === 'pending_atasan' ? 'Approval Atasan' : 'Approval Penilai';
+                $items[] = [
+                    'category' => 'Kas Bon',
+                    'badge_class' => 'badge-success',
+                    'icon' => 'fas fa-money-bill-wave text-success',
+                    'title' => 'Pengajuan Kas Bon ' . $row['no_kasbon'],
+                    'subtitle' => $row['nama_pemohon'] . ' · Rp ' . number_format($row['nominal'], 0, ',', '.'),
+                    'detail' => $stageLabel . ' · ' . mb_strimwidth($row['keterangan'] ?? '', 0, 60, '...'),
+                    'url' => base_url('C_Kasbon/detail/' . $row['id']),
+                    'datetime' => $row['created_at'] ?: ($row['tanggal_pengajuan'] . ' 00:00:00'),
+                    'time_label' => date('d M Y', strtotime($row['tanggal_pengajuan'])),
+                ];
+            }
+            return $items;
+        }
         $nama_user       = strtoupper(trim((string)($user['nama'] ?? '')));
         $username_user   = strtoupper(trim((string)($user['username'] ?? '')));
         $jobdesk_raw     = strtoupper(trim((string)($user['jobdesk'] ?? '')));
@@ -143,9 +215,17 @@ class M_ApprovalNotification extends CI_Model
         }
 
         $jobdesk = strtoupper(trim((string)($user['jobdesk'] ?? '')));
+        $username = strtolower(trim((string)($user['username'] ?? '')));
+        $role = strtoupper(trim((string)($user['role'] ?? '')));
+        $lv = (int)($user['lv'] ?? 0);
+        $isAdmin = $username === 'admin' || $lv >= 99 || !empty($user['is_admin_dashboard'])
+            || in_array($jobdesk, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true)
+            || in_array($role, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true);
         $targetStatuses = [];
 
-        if (in_array($jobdesk, ['MANAGERSC', 'MNGSC', 'MANAGER SALES COUNTER'])) {
+        if ($isAdmin) {
+            $targetStatuses = ['pending_mngsc', 'pending_mngtc', 'pending_kadepsc'];
+        } elseif (in_array($jobdesk, ['MANAGERSC', 'MNGSC', 'MANAGER SALES COUNTER'])) {
             $targetStatuses = ['pending_mngsc'];
         } elseif (in_array($jobdesk, ['MANAGERTC', 'MNGTC', 'MT MANAGER KEUANGAN', 'MANAGER KEUANGAN'])) {
             $targetStatuses = ['pending_mngtc'];
@@ -239,7 +319,10 @@ class M_ApprovalNotification extends CI_Model
         $jobdesk = strtoupper(trim((string)($user['jobdesk'] ?? '')));
         $username = strtolower(trim((string)($user['username'] ?? '')));
         $lv = (int)($user['lv'] ?? 1);
-        $isSuper = ($lv >= 99 || in_array($jobdesk, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true));
+        $isSuper = ($lv >= 99 || strtolower(trim((string)($user['username'] ?? ''))) === 'admin'
+            || !empty($user['is_admin_dashboard'])
+            || in_array($jobdesk, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true)
+            || in_array(strtoupper(trim((string)($user['role'] ?? ''))), ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true));
         $isDirectorAccount = in_array($username, ['direktur1', 'direktur2', 'direktur3'], true);
 
         // 4A. Pending SPR (tbrp_spr_header)
@@ -274,6 +357,9 @@ class M_ApprovalNotification extends CI_Model
                     || ($st === 'diverifikasi_koor' && ($hasAdmpnjSetting || strtolower(trim((string)($user['username'] ?? ''))) === 'quri'))) {
                     $sprStatuses[] = $st;
                 }
+            }
+            if ($isSuper) {
+                $sprStatuses = array_values(array_unique(array_merge($sprStatuses, array_keys($sprRules))));
             }
 
             if (!empty($sprStatuses)) {
@@ -358,6 +444,9 @@ class M_ApprovalNotification extends CI_Model
                 if ($isSuper || in_array($jobdesk, $rule['roles'], true) || $isDirectorAccount) {
                     $returStatuses[] = $st;
                 }
+            }
+            if ($isSuper) {
+                $returStatuses = array_values(array_unique(array_merge($returStatuses, array_keys($returRules))));
             }
 
             if (!empty($returStatuses)) {

@@ -22,7 +22,9 @@ class M_PengajuanOD extends CI_Model
 
         if (isset($filters['only_history']) && $filters['only_history']) {
             // HISTORY PAGE: Show requests already processed/approved by this role or completed
-            if (in_array($jobdesk, ['MANAGERSC', 'MNGSC', 'MANAGER SALES COUNTER'])) {
+            if ($jobdesk === 'ADMIN') {
+                $this->db->where_in('po.status', ['pending_mngtc', 'pending_kadepsc', 'approved', 'rejected']);
+            } elseif (in_array($jobdesk, ['MANAGERSC', 'MNGSC', 'MANAGER SALES COUNTER'])) {
                 $this->db->where_in('po.status', ['pending_mngtc', 'pending_kadepsc', 'approved', 'rejected']);
             } elseif (in_array($jobdesk, ['MANAGERTC', 'MNGTC', 'MT MANAGER KEUANGAN', 'MANAGER KEUANGAN'])) {
                 $this->db->where_in('po.status', ['pending_kadepsc', 'approved', 'rejected']);
@@ -34,7 +36,9 @@ class M_PengajuanOD extends CI_Model
             }
         } elseif (isset($filters['exclude_approved']) && $filters['exclude_approved']) {
             // ACTIVE / PENDING INBOX PAGE: Show requests waiting for action from this role
-            if (in_array($jobdesk, ['MANAGERSC', 'MNGSC', 'MANAGER SALES COUNTER'])) {
+            if ($jobdesk === 'ADMIN') {
+                $this->db->where_in('po.status', ['pending_mngsc', 'pending_mngtc', 'pending_kadepsc']);
+            } elseif (in_array($jobdesk, ['MANAGERSC', 'MNGSC', 'MANAGER SALES COUNTER'])) {
                 $this->db->where('po.status', 'pending_mngsc');
             } elseif (in_array($jobdesk, ['MANAGERTC', 'MNGTC', 'MT MANAGER KEUANGAN', 'MANAGER KEUANGAN'])) {
                 $this->db->where('po.status', 'pending_mngtc');

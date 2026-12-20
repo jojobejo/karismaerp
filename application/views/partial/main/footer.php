@@ -208,16 +208,6 @@
       "autoWidth": false,
       "responsive": true,
     });
-    $('#tbDashboardLogistik').DataTable({
-      "paging": true,
-      "lengthChange": false,
-      "searching": true,
-      "ordering": false,
-      "info": true,
-      "autoWidth": false,
-      "responsive": true,
-    });
-   
     $('#lsfakturbyrute').DataTable({
       "paging": true,
       "lengthChange": false,

@@ -1225,7 +1225,7 @@ class C_Checker extends CI_Controller
         // Rute baru hilang dari halaman ini setelah seluruh item dibuatkan DO.
         $routes = $this->db->query("
             SELECT
-                COALESCE(MAX(t.kd_rute), COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE')) AS kd_rute,
+                COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') AS kd_rute,
                 DATE(so.tanggal_transaksi) AS tgl_transaksi,
                 MAX(COALESCE(r.keterangan, NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'Tanpa Rute')) AS nama_rute,
                 MAX(t.id_trip) AS id_trip,
@@ -1641,8 +1641,13 @@ class C_Checker extends CI_Controller
 
         $kd_rute = strtoupper(trim((string)$this->input->post('kd_rute', true)));
         $id_trip = (int)$this->input->post('id_trip');
+        $pintu = (int)$this->input->post('pintu');
         if ($kd_rute === '') {
             echo json_encode(['status' => false, 'message' => 'Kode rute tidak valid.']);
+            exit;
+        }
+        if ($pintu < 1 || $pintu > 10) {
+            echo json_encode(['status' => false, 'message' => 'Pilih pintu loading yang valid.']);
             exit;
         }
 
@@ -1665,7 +1670,7 @@ class C_Checker extends CI_Controller
 
         $targetNik  = !empty($activity['nik_checker']) ? $activity['nik_checker'] : $nik;
         $targetNama = !empty($activity['nm_checker']) ? $activity['nm_checker'] : $nama;
-        $ok = $this->M_Checker->start_route_loading($kd_rute, $targetNik, $targetNama, $id_trip ?: null);
+        $ok = $this->M_Checker->start_route_loading($kd_rute, $targetNik, $targetNama, $id_trip ?: null, $pintu);
         if ($ok && !empty($activity['id_trip'])) {
             $trip = $this->M_DeliveryTrip->get((int)$activity['id_trip']);
             $next_status = $trip && $trip['status'] === 'PROSES_TAMBAHAN' ? 'PROSES_TAMBAHAN' : 'PROSES_LOADING';

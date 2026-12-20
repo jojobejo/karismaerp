@@ -1155,7 +1155,7 @@ class M_ReturPenjualan extends CI_Model
 
         if ($role === 'admin') {
             $this->db->where_in('r.status_retur', [
-                'retur_menunggu_kadepub', 'retur_menunggu_mngacc', 'retur_menunggu_mngsc',
+                'menunggu_verifikasi', 'retur_menunggu_kadepub', 'retur_menunggu_mngacc', 'retur_menunggu_mngsc',
                 'retur_menunggu_mngse', 'retur_menunggu_kadepsc', 'retur_menunggu_dirop',
                 'retur_menunggu_dirut', 'menunggu_collection', 'menunggu_kasir', 'selesai', 'ditolak'
             ]);

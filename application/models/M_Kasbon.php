@@ -224,6 +224,10 @@ class M_Kasbon extends CI_Model
         $jobdesk_norm    = $this->normalize_jobdesk($jobdesk_raw);
         $jobdesk_aliases = $this->get_jobdesk_aliases($jobdesk_raw);
 
+        if ($this->is_admin_approver($user)) {
+            return $this->get_all_kasbon();
+        }
+
         // Gabungkan identifier approver yang cocok untuk user ini (jobdesk aliases + nama lengkap + username)
         $approver_identifiers = array_values(array_unique(array_filter(array_merge(
             $jobdesk_aliases,
@@ -292,6 +296,10 @@ class M_Kasbon extends CI_Model
      */
     public function can_approve($row, $session_user)
     {
+        if ($this->is_admin_approver($session_user)) {
+            return in_array($row['status'] ?? '', ['pending_atasan', 'pending_penilai'], true);
+        }
+
         $nama_user       = strtoupper(trim((string)($session_user['nama'] ?? '')));
         $username_user   = strtoupper(trim((string)($session_user['username'] ?? '')));
         $jobdesk_raw     = strtoupper(trim((string)($session_user['jobdesk'] ?? '')));
@@ -322,6 +330,18 @@ class M_Kasbon extends CI_Model
         }
 
         return false;
+    }
+
+    public function is_admin_approver($user)
+    {
+        $username = strtolower(trim((string)($user['username'] ?? '')));
+        $jobdesk = strtoupper(trim((string)($user['jobdesk'] ?? '')));
+        $role = strtoupper(trim((string)($user['role'] ?? '')));
+        return $username === 'admin'
+            || (int)($user['lv'] ?? 0) >= 99
+            || !empty($user['is_admin_dashboard'])
+            || in_array($jobdesk, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true)
+            || in_array($role, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true);
     }
 
     /**

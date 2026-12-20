@@ -630,7 +630,7 @@ class C_SalesOrder extends CI_Controller
         $jobdesk = strtoupper((string)$this->session->userdata('jobdesk'));
         $role    = strtoupper((string)$this->session->userdata('role'));
         $lv      = (int)$this->session->userdata('lv');
-        return in_array($jobdesk, [
+        return $this->_isAdminUser() || in_array($jobdesk, [
             'MNGSC', 'MANAGER SC', 'MANAGERSC', 'MANAGER SALES COUNTER',
             'SUPER SALES', 'SUPERSALES',
             'ADMIN', 'KADEPSC', 'KADEPKS', 'MT KADEP KEUANGAN & SALES',
@@ -1160,7 +1160,7 @@ class C_SalesOrder extends CI_Controller
         $data['pending_cancels'] = !empty($pending) ? array_unique(array_column($pending, 'id_so')) : [];
         $data['is_atasan']  = $this->_isAtasanSc();
         $pending_cancel_so  = $this->M_SalesOrder->get_pending_cancel_so_requests();
-        $data['pending_cancel_so_requests'] = $data['is_atasan'] ? $pending_cancel_so : [];
+        $data['pending_cancel_so_requests'] = ($data['is_atasan'] || $this->_isAdminUser()) ? $pending_cancel_so : [];
         $data['pending_cancel_so_ids']      = !empty($pending_cancel_so) ? array_values(array_unique(array_column($pending_cancel_so, 'id_so'))) : [];
         $data['customers']  = $this->M_SalesOrder->get_customers();
         $data['filter']     = array_diff_key($filter, ['exclude_status' => true]);
@@ -7708,6 +7708,10 @@ class C_SalesOrder extends CI_Controller
     {
         while (ob_get_level()) ob_end_clean();
         header('Content-Type: application/json; charset=utf-8');
+        if (!$this->_isAdminUser() && !$this->_isAtasanSc()) {
+            echo json_encode(['status' => false, 'message' => 'Hanya atasan SC atau Admin yang dapat memproses persetujuan ini.']);
+            exit;
+        }
         $request_id = (int)$this->input->post('request_id', true);
         $username = $this->_getUsername();
         $catatan = trim((string)$this->input->post('catatan', true));
