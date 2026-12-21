@@ -218,27 +218,27 @@
       "responsive": true,
     });
 
-    $('#tabelBongkaran').DataTable({
+    if (!$.fn.DataTable.isDataTable('#tabelBongkaran')) $('#tabelBongkaran').DataTable({
         "paging": true, "lengthChange": true, "searching": true,
         "ordering": false, "info": true, "autoWidth": false, "responsive": true,
     });
-    $('#tabelKK').DataTable({
+    if (!$.fn.DataTable.isDataTable('#tabelKK')) $('#tabelKK').DataTable({
         "paging": true, "lengthChange": true, "searching": true,
         "ordering": false, "info": true, "autoWidth": false, "responsive": true,
     });
-    $('#tabelLK').DataTable({
+    if (!$.fn.DataTable.isDataTable('#tabelLK')) $('#tabelLK').DataTable({
         "paging": true, "lengthChange": true, "searching": true,
         "ordering": false, "info": true, "autoWidth": false, "responsive": true,
     });
-    $('#tabelArsip').DataTable({
+    if (!$.fn.DataTable.isDataTable('#tabelArsip')) $('#tabelArsip').DataTable({
         "paging": true, "lengthChange": true, "searching": true,
         "ordering": false, "info": true, "autoWidth": false, "responsive": true,
     });
-    $('#tabelArsipKK').DataTable({
+    if (!$.fn.DataTable.isDataTable('#tabelArsipKK')) $('#tabelArsipKK').DataTable({
         "paging": true, "lengthChange": true, "searching": true,
         "ordering": false, "info": true, "autoWidth": false, "responsive": true,
     });
-    $('#tabelArsipLK').DataTable({
+    if (!$.fn.DataTable.isDataTable('#tabelArsipLK')) $('#tabelArsipLK').DataTable({
         "paging": true, "lengthChange": true, "searching": true,
         "ordering": false, "info": true, "autoWidth": false, "responsive": true,
     });

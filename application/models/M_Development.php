@@ -23,6 +23,12 @@ class M_Development extends CI_Model
 
     public function get_data_penjualan_zahir()
     {
+        if (!$this->db->table_exists('tb_pre_do')
+            || !$this->db->table_exists('tb_customer')
+            || !$this->db->table_exists('tb_rutecs')) {
+            return [];
+        }
+
         $this->db->select('
             a.tgl_inputer,
             a.kd_faktur,
@@ -46,6 +52,10 @@ class M_Development extends CI_Model
 
     public function get_updated_data_preparation()
     {
+        if (!$this->db->table_exists('tb_stock_status') || !$this->db->table_exists('tb_pre_do')) {
+            return [];
+        }
+
         return $this->db->query("SELECT
         a.*,
         b.data_sts AS statusdata

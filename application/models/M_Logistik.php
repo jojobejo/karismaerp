@@ -424,6 +424,10 @@ class M_Logistik extends CI_Model
 
     public function get_updated_data_preparation()
     {
+        if (!$this->db->table_exists('tb_stock_status') || !$this->db->table_exists('tb_pre_do')) {
+            return [];
+        }
+
         return $this->db->query("SELECT
         a.*,
         b.data_sts AS statusdata

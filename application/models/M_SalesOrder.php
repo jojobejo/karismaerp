@@ -5349,71 +5349,28 @@ class M_SalesOrder extends CI_Model
      */
     public function get_pending_cancel_so_request($id_so)
     {
-        if (self::$fakturHImportTablesEnsured) {
-            return;
-        }
+        $this->ensure_cancel_so_request_table();
 
-        // Fast-path: bila seluruh tabel dan kolom terbaru sudah ada, lewati pengecekan 12 kolom berulang
-        if ($this->db->table_exists('tbso_faktur_h_import')
-            && $this->db->table_exists('tbso_faktur_h_import_detail')
-            && $this->db->table_exists('tbso_faktur_h_import_pembayaran')
-            && $this->db->field_exists('nomor_jurnal_a', 'tbso_faktur_h_import')) {
-            self::$fakturHImportTablesEnsured = true;
-            return;
-        }
+        return $this->db
+            ->where('id_so', (int) $id_so)
+            ->where('status', 'pending')
+            ->order_by('id', 'DESC')
+            ->get('tbso_cancel_so_request')
+            ->row_array();
+    }
 
-        if (!$this->db->table_exists('tbso_faktur_h_import')) {
-            $this->db->query("
-                CREATE TABLE IF NOT EXISTS `tbso_faktur_h_import` (
-                    `id_import_h` INT AUTO_INCREMENT PRIMARY KEY,
-                    `no_faktur` VARCHAR(50) NOT NULL COMMENT 'Nomor Faktur H',
-                    `parent_no_faktur` VARCHAR(255) DEFAULT NULL COMMENT 'No Faktur Z Induk jika ada',
-                    `no_so` VARCHAR(50) DEFAULT NULL COMMENT 'Nomor SO jika ada',
-                    `kd_customer` VARCHAR(50) DEFAULT NULL COMMENT 'Kode Customer',
-                    `customer_name` VARCHAR(255) NOT NULL COMMENT 'Nama Customer / Toko',
-                    `kontak_person` VARCHAR(255) DEFAULT NULL COMMENT 'Kontak Person',
-                    `nama_toko` VARCHAR(255) DEFAULT NULL COMMENT 'Nama Toko',
-                    `alamat` TEXT DEFAULT NULL COMMENT 'Alamat Pengantaran',
-                    `kota` VARCHAR(100) DEFAULT NULL COMMENT 'Kota / Regional',
-                    `kd_rute` VARCHAR(50) DEFAULT 'SBY' COMMENT 'Kode Rute / Jabatan',
-                    `tanggal_faktur` DATE NOT NULL COMMENT 'Tanggal Faktur',
-                    `tanggal_jatuh_tempo` DATE DEFAULT NULL COMMENT 'Tanggal Jatuh Tempo',
-                    `tempo` INT DEFAULT 30 COMMENT 'Tempo Pembayaran (Hari)',
-                    `salesman` VARCHAR(100) DEFAULT NULL COMMENT 'Nama Salesman',
-                    `catatan` TEXT DEFAULT NULL COMMENT 'Catatan / Keterangan Faktur',
-                    `total_item` INT DEFAULT 0,
-                    `total_qty` DECIMAL(15,3) DEFAULT 0,
-                    `total_tonase` DECIMAL(12,4) DEFAULT 0,
-                    `total_kubikasi` DECIMAL(12,6) DEFAULT 0,
-                    `grand_total` DECIMAL(18,2) DEFAULT 0,
-                    `total_bayar` DECIMAL(18,2) NOT NULL DEFAULT 0,
-                    `sisa_tagihan` DECIMAL(18,2) NOT NULL DEFAULT 0,
-                    `status_bayar` VARCHAR(20) NOT NULL DEFAULT 'belum_lunas' COMMENT 'belum_lunas, sebagian, lunas',
-                    `tanggal_bayar` DATE DEFAULT NULL,
-                    `metode_pembayaran` VARCHAR(100) DEFAULT NULL,
-                    `skema_potongan` INT NOT NULL DEFAULT 20 COMMENT '0, 20, 40',
-                    `nominal_bruto` DECIMAL(18,2) NOT NULL DEFAULT 0,
-                    `nominal_potongan` DECIMAL(18,2) NOT NULL DEFAULT 0,
-                    `id_jurnal_q` INT DEFAULT NULL,
-                    `nomor_jurnal_q` VARCHAR(50) DEFAULT NULL,
-                    `id_jurnal_a` INT DEFAULT NULL,
-                    `nomor_jurnal_a` VARCHAR(50) DEFAULT NULL,
-                    `status` VARCHAR(20) NOT NULL DEFAULT 'imported',
-                    `import_batch` VARCHAR(50) DEFAULT NULL,
-                    `create_by` VARCHAR(100) NOT NULL,
-                    `create_at` DATETIME NOT NULL,
-                    `update_by` VARCHAR(100) DEFAULT NULL,
-                    `update_at` DATETIME DEFAULT NULL,
-                    INDEX `idx_no_faktur` (`no_faktur`),
-                    INDEX `idx_tanggal_faktur` (`tanggal_faktur`),
-                    INDEX `idx_tgl_id` (`tanggal_faktur`, `id_import_h`),
-                    INDEX `idx_status_bayar` (`status_bayar`),
-                    INDEX `idx_kd_customer` (`kd_customer`)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
-            ");
-        }
+    /**
+     * Mengambil seluruh permintaan pembatalan SO yang menunggu persetujuan.
+     */
+    public function get_pending_cancel_so_requests()
+    {
+        $this->ensure_cancel_so_request_table();
 
-        return $query->result_array();
+        return $this->db
+            ->where('status', 'pending')
+            ->order_by('request_at', 'DESC')
+            ->get('tbso_cancel_so_request')
+            ->result_array();
     }
 
     /**

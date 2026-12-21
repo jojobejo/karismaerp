@@ -1532,7 +1532,7 @@ class C_Checker extends CI_Controller
         $params = [$kd_rute, $kd_rute];
         if (!empty($tgl_transaksi)) {
             $date_filter = "AND DATE(so.tanggal_transaksi) = ?";
-            $params = [$kd_rute, $tgl_transaksi, $kd_rute];
+            $params = [$kd_rute, $kd_rute, $tgl_transaksi];
         }
         $do_filter = $show_history ? '' : "AND NOT EXISTS (
             SELECT 1
