@@ -127,9 +127,6 @@
                                 <i class="fas fa-history mr-1"></i> Log Aktivitas
                             </a>
                             <?php endif; ?>
-                            <button type="button" class="btn btn-success btn-sm mr-2 mb-1 font-weight-bold shadow-sm" data-toggle="modal" data-target="#modalImportFakturZ">
-                                <i class="fas fa-file-import mr-1"></i> Import Faktur Z
-                            </button>
                             <ol class="breadcrumb mb-1 py-1 px-2 bg-transparent small d-none d-lg-inline-flex">
                                 <li class="breadcrumb-item"><a href="<?= base_url('dashboard') ?>">Home</a></li>
                                 <li class="breadcrumb-item active">Pecah Faktur</li>
@@ -613,14 +610,6 @@
                                         </span>
                                     </div>
                                     <div class="d-flex align-items-center flex-wrap my-1">
-                                        <button type="button" 
-                                                class="btn btn-purple text-white btn-sm font-weight-bold shadow-sm mr-1" 
-                                                style="background-color: #6f42c1; border-color: #6f42c1;" 
-                                                data-toggle="modal" 
-                                                data-target="#modalImportPelunasanFakturZ" 
-                                                title="Import file pelunasan berdasarkan Nomor Faktur Z Induk dari Excel / CSV (otomatis mengalokasikan ke Faktur Pecahan H & membuat Jurnal Q/A)">
-                                            <i class="fas fa-file-invoice-dollar mr-1"></i> Import Pelunasan
-                                        </button>
 
                                         <a href="<?= base_url('sales_order/sinkronkan_jurnal_penjualan_faktur_h') ?>" 
                                            class="btn btn-outline-info btn-sm font-weight-bold shadow-sm mr-1"
@@ -1021,49 +1010,6 @@
         </div>
     </div>
 
-    <!-- Modal Import Pelunasan Faktur Pecahan H (Sistem) -->
-    <div class="modal fade" id="modalImportPelunasanFakturZ" tabindex="-1" role="dialog" aria-labelledby="modalImportPelunasanFakturZLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg" role="document">
-            <div class="modal-content shadow-lg border-0">
-                <form action="<?= base_url('sales_order/import_pelunasan_faktur_z_pecah') ?>" method="post" enctype="multipart/form-data" id="formImportPelunasanFakturZ">
-                    <input type="hidden" name="redirect_to" value="sales_order/pecah_faktur#content-faktur-h">
-                    <div class="modal-header bg-success text-white">
-                        <h5 class="modal-title font-weight-bold" id="modalImportPelunasanFakturZLabel">
-                            <i class="fas fa-check-double mr-1"></i> Import Pelunasan Berdasarkan Faktur Z (Otomatis Alokasi ke Faktur H & Jurnal Q/A)
-                        </h5>
-                        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
-                    </div>
-                    <div class="modal-body">
-                        <div class="alert alert-info py-2 px-3 small mb-3">
-                            <strong>Cara Kerja:</strong> Pelunasan diinput per <strong>Nomor Faktur Z (Induk)</strong>. Nominal yang dibayarkan akan dialokasikan ke Faktur Pecahan H di bawah Faktur Z tersebut secara berurutan.<br>
-                            <span class="text-muted">Mendukung hingga <strong>7 metode/termin pembayaran sekaligus</strong> dalam 1 baris (<code>metode_pembayaran1</code> &amp; <code>jumlah_pembayaran1</code> s.d. <code>metode_pembayaran_7</code> &amp; <code>jumlah_pembayaran_7</code>), dan mendukung hingga 20 termin bila kolom tambahan ditambahkan.</span>
-                        </div>
-                        <div class="form-group mb-0">
-                            <label for="filePelunasanZ" class="font-weight-bold text-dark">Pilih File Pelunasan Faktur Z (.xlsx / .xls / .csv)</label>
-                            <div class="custom-file">
-                                <input type="file" name="file_pelunasan_h" id="filePelunasanZ" class="custom-file-input" accept=".xlsx,.xls,.csv" required>
-                                <label class="custom-file-label" for="filePelunasanZ" id="labelFilePelunasanZ">Pilih file Excel / CSV Pelunasan Faktur Z...</label>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="modal-footer bg-light d-flex justify-content-between">
-                        <div>
-                            <a href="<?= base_url('sales_order/template_import_pelunasan_faktur_z_pecah?' . http_build_query(array_filter(['mode' => 'unpaid', 'bulan' => $filter['bulan'] ?? '']))) ?>" class="btn btn-outline-success btn-sm font-weight-bold shadow-sm">
-                                <i class="fas fa-download mr-1"></i> Unduh Template Faktur Z Belum Lunas (.xlsx)
-                            </a>
-                        </div>
-                        <div>
-                            <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Batal</button>
-                            <button type="submit" class="btn btn-success btn-sm font-weight-bold shadow-sm" id="btnSubmitImportPelunasanZ">
-                                <i class="fas fa-check-double mr-1"></i> Proses Import Pelunasan & Buat Jurnal
-                            </button>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
     <!-- Modal Detail Jurnal Pelunasan Faktur Pecahan H (Sistem) -->
     <div class="modal fade" id="modalDetailJurnalPelunasanH" tabindex="-1" role="dialog" aria-labelledby="modalDetailJurnalPelunasanHLabel" aria-hidden="true">
         <div class="modal-dialog modal-xl" role="document">
@@ -1254,39 +1200,6 @@
         </div>
     </div>
 
-    <div class="modal fade" id="modalImportFakturZ" tabindex="-1" role="dialog" aria-labelledby="modalImportFakturZLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg" role="document">
-            <div class="modal-content">
-                <form action="<?= base_url('sales_order/import_faktur_z') ?>" method="post" enctype="multipart/form-data" id="formImportFakturZ">
-                    <div class="modal-header bg-success text-white">
-                        <h5 class="modal-title" id="modalImportFakturZLabel">
-                            <i class="fas fa-file-import mr-1"></i> Import Faktur Z Eksternal
-                        </h5>
-                        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
-                    </div>
-                    <div class="modal-body">
-                        <div class="form-group mb-0">
-                            <label for="fileImportFakturZ" class="font-weight-bold">File Excel (.xlsx atau .xls)</label>
-                            <div class="custom-file">
-                                <input type="file" name="file_faktur_z" id="fileImportFakturZ" class="custom-file-input" accept=".xlsx,.xls" required>
-                                <label class="custom-file-label" for="fileImportFakturZ">Pilih file template yang telah diisi</label>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <a href="<?= base_url('sales_order/template_import_faktur_z') ?>" class="btn btn-outline-success btn-sm mr-auto">
-                            <i class="fas fa-download mr-1"></i> Unduh Template
-                        </a>
-                        <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-success btn-sm" id="btnImportFakturZ">
-                            <i class="fas fa-upload mr-1"></i> Proses Import
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
     <div class="modal fade" id="modalImportMasterBarang" tabindex="-1" role="dialog" aria-labelledby="modalImportMasterBarangLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg" role="document">
             <div class="modal-content">
@@ -1330,26 +1243,6 @@
 <script>
 function formatRupiahJs(num) {
     return 'Rp ' + Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-}
-
-var fileImportFakturZ = document.getElementById('fileImportFakturZ');
-if (fileImportFakturZ) {
-    fileImportFakturZ.addEventListener('change', function() {
-        var fileName = this.files && this.files[0] ? this.files[0].name : 'Pilih file template yang telah diisi';
-        var label = this.parentNode.querySelector('.custom-file-label');
-        if (label) label.textContent = fileName;
-    });
-}
-
-var formImportFakturZ = document.getElementById('formImportFakturZ');
-if (formImportFakturZ) {
-    formImportFakturZ.addEventListener('submit', function() {
-        var button = document.getElementById('btnImportFakturZ');
-        if (button) {
-            button.disabled = true;
-            button.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Memproses...';
-        }
-    });
 }
 
 var fileImportMasterBarang = document.getElementById('fileImportMasterBarang');
@@ -1941,9 +1834,6 @@ document.addEventListener('DOMContentLoaded', function() {
             $('#btnSubmitLunasiBatchPecah').prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Memproses Pelunasan Batch...');
         });
 
-        $('#formImportPelunasanFakturZ').on('submit', function() {
-            $('#btnSubmitImportPelunasanZ').prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Memproses Import Pelunasan & Buat Jurnal...');
-        });
 
         $(document).on('click', '#btnExportFakturH', function(e) {
             e.preventDefault();
@@ -2185,11 +2075,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
 
-        // Custom file input label untuk Import Pelunasan Faktur Pecahan H
-        $(document).on('change', '#filePelunasanZ', function() {
-            var fileName = $(this).val().split('\\').pop();
-            $('#labelFilePelunasanZ').text(fileName || 'Pilih file pelunasan...');
-        });
 
         // Handler klik Unpost Pelunasan Batch Faktur Pecahan H
         $(document).on('click', '#btnUnpostPelunasanBatchFakturH', function(e) {
