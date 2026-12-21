@@ -1085,7 +1085,7 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
             </div>
         </div>
 
-        <!-- Modal Import CSV Update Master Barang -->
+        <!-- Modal import master barang -->
         <div class="modal fade" id="modalImportCsvMasterBarang" tabindex="-1" role="dialog" aria-hidden="true">
             <div class="modal-dialog modal-lg" role="document">
                 <div class="modal-content">
@@ -1099,12 +1099,33 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                     </div>
                     <form id="formImportCsvMasterBarang" enctype="multipart/form-data">
                         <div class="modal-body">
-                            <div class="form-group mb-0">
-                                <label for="fileImportMasterBarang" class="font-weight-bold">File Excel / CSV (.xlsx, .xls, atau .csv)</label>
-                                <div class="custom-file">
-                                    <input type="file" name="file_master_barang" id="fileImportMasterBarang" class="custom-file-input" accept=".xlsx,.xls,.csv" required>
-                                    <label class="custom-file-label" for="fileImportMasterBarang">Pilih file template Master Barang yang telah diisi</label>
-                                </div>
+                            <div class="alert alert-info py-2 small mb-3">
+                                <strong>Petunjuk:</strong>
+                                <ul class="mb-0 pl-3">
+                                    <li>Unduh Template CSV ringkas atau Template Import Detail sebelum menyiapkan data.</li>
+                                    <li>Mode update mencocokkan data berdasarkan <code>kode_barang</code>; mode tambah memasukkan barang baru.</li>
+                                    <li>Pembaruan hanya berlaku untuk kolom yang diizinkan sesuai hak akses akun.</li>
+                                </ul>
+                            </div>
+                            <div class="form-group">
+                                <label for="importCsvMode" class="font-weight-bold">Jenis Import</label>
+                                <select id="importCsvMode" class="form-control">
+                                    <option value="update">Update barang yang sudah ada</option>
+                                    <option value="create">Tambah barang baru</option>
+                                </select>
+                            </div>
+                            <div id="importCsvCreateWarning" class="alert alert-warning py-2 small d-none">Mode tambah hanya membuat barang dengan kode yang belum terdaftar dan wajib mengisi nama_barang.</div>
+                            <div class="form-group mb-2">
+                                <label for="importCsvFile" class="font-weight-bold">Pilih File CSV (.csv)</label>
+                                <input type="file" name="file_csv" id="importCsvFile" class="form-control-file border rounded p-2" accept=".csv" required>
+                            </div>
+                            <div class="custom-control custom-checkbox">
+                                <input type="checkbox" class="custom-control-input" id="importCsvIgnoreEmpty" checked>
+                                <label class="custom-control-label" for="importCsvIgnoreEmpty">Abaikan sel kosong (kolom yang dikosongkan tidak menimpa data lama)</label>
+                            </div>
+                            <div id="importCsvResultBox" class="mt-3 d-none">
+                                <div id="importCsvResultAlert" class="alert mb-2"></div>
+                                <div id="importCsvErrorList" class="alert alert-light border small d-none"></div>
                             </div>
                         </div>
                         <div class="modal-footer justify-content-between">

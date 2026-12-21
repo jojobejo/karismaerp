@@ -46,6 +46,7 @@ class Data_customers extends CI_Controller
                 COALESCE(nama_customer, '') AS nama_customer,
                 COALESCE(nama_kios, '') AS nama_kios,
                 COALESCE(nama_sales, '') AS nama_sales,
+                " . ($this->db->field_exists('jenis', 'tb_customer') ? "COALESCE(jenis, '')" : "''") . " AS jenis,
                 {$collectionSelect}
                 COALESCE(kd_rute, '') AS kd_rute,
                 COALESCE(telp1, '') AS telp1
@@ -79,6 +80,7 @@ class Data_customers extends CI_Controller
             COALESCE(nama_customer, '') AS nama_customer,
             COALESCE(nama_kios, '') AS nama_kios,
             COALESCE(nama_sales, '') AS nama_sales,
+            " . ($this->db->field_exists('jenis', 'tb_customer') ? "COALESCE(jenis, '')" : "''") . " AS jenis,
             {$collectionSelect}
             COALESCE(kd_rute, '') AS kd_rute,
             COALESCE(telp1, '') AS telp1
@@ -196,7 +198,7 @@ class Data_customers extends CI_Controller
 
         $fieldMap = [
             'fax', 'mobile', 'email', 'website', 'jenis', 'kategori',
-            'npwp', 'brn', 'alamat', 'kota', 'zip', 'negara',
+            'nik_paspor', 'npwp', 'brn', 'alamat', 'kota', 'zip', 'negara',
             'alamat_pengiriman', 'kota_pengiriman', 'zip_pengiriman', 'negara_pengiriman',
             'kontak_person2', 'kontak_person3', 'catatan', 'tidak_aktif',
         ];
@@ -219,6 +221,100 @@ class Data_customers extends CI_Controller
         }
 
         echo json_encode(['status' => $ok ? 'success' : 'error']);
+    }
+
+    /** Unduh template CSV berdasarkan kolom customer yang tersedia. */
+    public function template_csv()
+    {
+        $columns = $this->_customer_import_columns();
+        $this->output->set_content_type('text/csv', 'UTF-8');
+        $this->output->set_header('Content-Disposition: attachment; filename="template_data_customers.csv"');
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, $columns);
+        fclose($out);
+    }
+
+    /** Impor CSV untuk menambah atau memperbarui customer berdasarkan kd_customer. */
+    public function import_csv()
+    {
+        if (!isset($_FILES['file_csv'])) {
+            return $this->_json_response(['status' => 'error', 'message' => 'File tidak terkirim. Periksa batas ukuran upload server lalu coba lagi.']);
+        }
+        if ((int)($_FILES['file_csv']['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
+            $uploadMessages = [UPLOAD_ERR_INI_SIZE => 'Ukuran file melebihi batas upload server.', UPLOAD_ERR_FORM_SIZE => 'Ukuran file melebihi batas formulir.', UPLOAD_ERR_PARTIAL => 'File hanya terunggah sebagian.', UPLOAD_ERR_NO_FILE => 'Pilih file CSV terlebih dahulu.'];
+            $errorCode = (int)$_FILES['file_csv']['error'];
+            return $this->_json_response(['status' => 'error', 'message' => $uploadMessages[$errorCode] ?? 'Upload file gagal.']);
+        }
+        if (empty($_FILES['file_csv']['tmp_name']) || strtolower(pathinfo((string)($_FILES['file_csv']['name'] ?? ''), PATHINFO_EXTENSION)) !== 'csv') {
+            return $this->_json_response(['status' => 'error', 'message' => 'Pilih file CSV (.csv) terlebih dahulu.']);
+        }
+        $mode = $this->input->post('mode') === 'add' ? 'add' : 'update';
+        $ignoreEmpty = $this->input->post('ignore_empty') === '1';
+        $handle = fopen($_FILES['file_csv']['tmp_name'], 'r');
+        if (!$handle) return $this->_json_response(['status' => 'error', 'message' => 'File CSV tidak dapat dibaca.']);
+        $firstLine = fgets($handle);
+        if ($firstLine === false) { fclose($handle); return $this->_json_response(['status' => 'error', 'message' => 'File CSV kosong.']); }
+        $delimiter = substr_count($firstLine, ';') > substr_count($firstLine, ',') ? ';' : ',';
+        rewind($handle);
+        $headers = fgetcsv($handle, 0, $delimiter);
+        if (!is_array($headers)) { fclose($handle); return $this->_json_response(['status' => 'error', 'message' => 'Header CSV tidak valid.']); }
+        foreach ($headers as $i => $header) {
+            $header = trim((string)$header);
+            if ($i === 0) $header = preg_replace('/^\xEF\xBB\xBF/', '', $header);
+            $headers[$i] = strtolower($header);
+        }
+        if (!in_array('kd_customer', $headers, true)) { fclose($handle); return $this->_json_response(['status' => 'error', 'message' => 'Kolom wajib kd_customer tidak ditemukan.']); }
+        // Daftar template dapat memuat nik_paspor untuk kompatibilitas, tetapi
+        // hanya kolom fisik tb_customer yang boleh dikirim ke query.
+        $allowed = [];
+        foreach ($this->_customer_import_columns() as $field) {
+            if ($this->db->field_exists($field, 'tb_customer')) $allowed[$field] = true;
+        }
+        $allowed['kd_customer'] = true;
+        $counts = ['added' => 0, 'updated' => 0, 'skipped' => 0, 'errors' => 0];
+        $errorRows = [];
+        $lineNumber = 1;
+        $this->db->trans_begin();
+        while (($row = fgetcsv($handle, 0, $delimiter)) !== false) {
+            $lineNumber++;
+            if (count($row) === 1 && trim((string)$row[0]) === '') continue;
+            $record = [];
+            foreach ($headers as $i => $field) if (isset($allowed[$field]) && array_key_exists($i, $row)) $record[$field] = trim((string)$row[$i]);
+            $code = trim((string)($record['kd_customer'] ?? ''));
+            if ($code === '') { $counts['errors']++; $errorRows[] = ['line' => $lineNumber, 'message' => 'kd_customer kosong']; continue; }
+            $existing = $this->db->get_where('tb_customer', ['kd_customer' => $code])->row_array();
+            if ($mode === 'add') {
+                if ($existing) { $counts['skipped']++; continue; }
+                if (empty($record['nama_customer']) && empty($record['nama_kios'])) { $counts['skipped']++; continue; }
+                if ($this->db->insert('tb_customer', $record)) $counts['added']++;
+                else { $counts['errors']++; $errorRows[] = ['line' => $lineNumber, 'message' => 'database menolak data customer']; }
+                continue;
+            }
+            if (!$existing) { $counts['skipped']++; continue; }
+            if ($ignoreEmpty) $record = array_filter($record, function ($value, $key) { return $key === 'kd_customer' || $value !== ''; }, ARRAY_FILTER_USE_BOTH);
+            unset($record['kd_customer']);
+            if (!$record) { $counts['skipped']++; continue; }
+            if ($this->db->where('id', (int)$existing['id'])->update('tb_customer', $record)) $counts['updated']++;
+            else { $counts['errors']++; $errorRows[] = ['line' => $lineNumber, 'message' => 'database menolak perubahan customer']; }
+        }
+        fclose($handle);
+        if ($this->db->trans_status() === false) {
+            $this->db->trans_rollback();
+            return $this->_json_response(['status' => 'error', 'message' => 'Impor dibatalkan karena terjadi kegagalan transaksi database.', 'counts' => $counts, 'error_rows' => $errorRows]);
+        }
+        $this->db->trans_commit();
+        $message = $counts['errors'] > 0 ? 'Impor selesai dengan beberapa baris yang perlu diperiksa.' : 'Impor customer selesai.';
+        return $this->_json_response(['status' => $counts['errors'] > 0 ? 'warning' : 'success', 'message' => $message, 'counts' => $counts, 'error_rows' => $errorRows]);
+    }
+
+    private function _customer_import_columns()
+    {
+        $columns = ['kd_customer', 'nama_customer', 'nama_kios', 'nama_sales', 'nama_collection', 'kd_rute', 'telp1', 'telp2', 'plafon_aktif', 'alamat_kios', 'titik_poin', 'regional', 'jam_buka_tutup', 'karakteristik_kios', 'fax', 'mobile', 'email', 'website', 'jenis', 'kategori', 'nik_paspor', 'npwp', 'brn', 'alamat', 'kota', 'zip', 'negara', 'alamat_pengiriman', 'kota_pengiriman', 'zip_pengiriman', 'negara_pengiriman', 'kontak_person2', 'kontak_person3', 'catatan', 'tidak_aktif'];
+        return array_values(array_filter($columns, function ($field) {
+            // Kolom NIK selalu ditampilkan pada template agar pengguna dapat menyiapkannya.
+            return in_array($field, ['kd_customer', 'nik_paspor'], true) || $this->db->field_exists($field, 'tb_customer');
+        }));
     }
 
     public function delete()

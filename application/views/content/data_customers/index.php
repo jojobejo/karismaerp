@@ -77,7 +77,7 @@
                                                     <div class="font-weight-bold text-truncate small text-dark cust-title">
                                                         <?= htmlspecialchars($label) ?>
                                                     </div>
-                                                    <div class="text-primary" style="font-size: 11px;">Customer</div>
+                                                    <div class="text-primary" style="font-size: 11px;"><?= htmlspecialchars(trim((string)($c->jenis ?? '')) !== '' ? $c->jenis : 'Jenis belum diisi') ?></div>
                                                     <div class="text-muted text-truncate" style="font-size: 11px;">
                                                         <i class="fas fa-phone-alt mr-1"></i><?= htmlspecialchars($phone) ?>
                                                     </div>
@@ -138,6 +138,9 @@
                                     </button>
                                     <button type="button" class="btn btn-outline-success btn-sm" onclick="openSalesTcBulkModal()" title="Update massal data customer (Sales & TC) via Excel">
                                         <i class="fas fa-file-excel mr-1"></i> Update
+                                    </button>
+                                    <button type="button" class="btn btn-outline-info btn-sm" onclick="$('#modalCustomerImport').modal('show')" title="Import dan update customer dari CSV">
+                                        <i class="fas fa-file-upload mr-1"></i> Import CSV
                                     </button>
                                     <button type="button" class="btn btn-outline-secondary btn-sm" onclick="location.reload()" title="Muat ulang halaman">
                                         <i class="fas fa-sync-alt mr-1"></i> Refresh
@@ -647,7 +650,7 @@
                                     <div class="font-weight-bold text-truncate small text-dark cust-title">
                                         ${escapeHtml(label)}
                                     </div>
-                                    <div class="text-primary" style="font-size: 11px;">Customer</div>
+                                    <div class="text-primary" style="font-size: 11px;">${escapeHtml((c.jenis || '').trim() || 'Jenis belum diisi')}</div>
                                     <div class="text-muted text-truncate" style="font-size: 11px;">
                                         <i class="fas fa-phone-alt mr-1"></i>${escapeHtml(phone)}
                                     </div>
@@ -970,6 +973,68 @@
 </script>
 
 <!-- Modal Export Template & Import Massal Pergantian Sales & TC -->
+<div class="modal fade" id="modalCustomerImport" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-file-upload mr-1"></i> Import CSV Customers</h5>
+                <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+            </div>
+            <form id="formCustomerImport" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="alert alert-info small"><strong>Petunjuk:</strong> Gunakan kd_customer untuk mencocokkan data. Mode tambah melewati kode yang sudah ada; mode update hanya mengubah customer yang ditemukan. Kolom harus memakai nama dari template.</div>
+                    <div class="form-group">
+                        <label for="customerImportMode">Jenis Import</label>
+                        <select class="form-control" name="mode" id="customerImportMode"><option value="update">Update customer yang sudah ada</option><option value="add">Tambah customer baru</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="customerImportFile">Pilih File CSV (.csv)</label>
+                        <input class="form-control-file border rounded p-2" type="file" name="file_csv" id="customerImportFile" accept=".csv" required>
+                    </div>
+                    <div class="custom-control custom-checkbox" id="customerIgnoreEmptyWrap">
+                        <input type="checkbox" class="custom-control-input" name="ignore_empty" id="customerIgnoreEmpty" value="1" checked>
+                        <label class="custom-control-label" for="customerIgnoreEmpty">Abaikan sel kosong saat update</label>
+                    </div>
+                    <div class="small mt-3" id="customerImportResult"></div>
+                </div>
+                <div class="modal-footer">
+                    <a href="<?= base_url('data_customers/template_csv') ?>" class="btn btn-outline-warning btn-sm mr-auto"><i class="fas fa-download mr-1"></i> Unduh Template CSV</a>
+                    <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Tutup</button>
+                    <button type="submit" class="btn btn-primary btn-sm" id="btnCustomerImport"><i class="fas fa-upload mr-1"></i> Proses Import &amp; Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    $('#customerImportMode').on('change', function() {
+        $('#customerIgnoreEmptyWrap').toggle(this.value === 'update');
+    });
+    $('#formCustomerImport').on('submit', function(event) {
+        event.preventDefault();
+        var formData = new FormData(this);
+        formData.set('ignore_empty', $('#customerIgnoreEmpty').is(':checked') ? '1' : '0');
+        $('#btnCustomerImport').prop('disabled', true);
+        $('#customerImportResult').html('<span class="text-info">Memproses file...</span>');
+        $.ajax({url: "<?= base_url('data_customers/import_csv') ?>", method: 'POST', data: formData, processData: false, contentType: false, dataType: 'json'})
+            .done(function(res) {
+                var cls = res.status === 'success' ? 'text-success' : (res.status === 'warning' ? 'text-warning' : 'text-danger');
+                var detail = res.counts ? '<br>Ditambah: ' + res.counts.added + ', diperbarui: ' + res.counts.updated + ', dilewati: ' + res.counts.skipped + ', gagal: ' + res.counts.errors : '';
+                if (res.error_rows && res.error_rows.length) {
+                    detail += '<br>Baris bermasalah: ' + res.error_rows.map(function(item) { return item.line + ' (' + item.message + ')'; }).join(', ');
+                }
+                $('#customerImportResult').html('<span class="' + cls + '">' + escapeHtml(res.message || 'Selesai') + detail + '</span>');
+                if (res.status === 'success' || res.status === 'warning') setTimeout(function() { location.reload(); }, 2500);
+            }).fail(function(xhr) {
+                var message = 'Gagal menghubungi server untuk memproses CSV.';
+                if (xhr.responseJSON && xhr.responseJSON.message) message = xhr.responseJSON.message;
+                else if (xhr.responseText) message += ' (HTTP ' + xhr.status + ')';
+                $('#customerImportResult').html('<span class="text-danger">' + escapeHtml(message) + '</span>');
+            }).always(function() { $('#btnCustomerImport').prop('disabled', false); });
+    });
+</script>
+
 <div class="modal fade" id="modalSalesTcBulk" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
         <div class="modal-content">
