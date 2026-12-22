@@ -263,6 +263,11 @@ class Accounting_service
         return $this->create_journal($payload, $userId, false);
     }
 
+    public function create_source_journal($payload, $userId = null, $postNow = false)
+    {
+        return $this->create_journal($payload, $userId, (bool)$postNow);
+    }
+
     public function input_manual_journal($payload, $userId = null)
     {
         return $this->create_manual_journal($payload, $userId);

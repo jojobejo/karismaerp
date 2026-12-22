@@ -13,9 +13,10 @@
             <?php $this->load->view('content/logistik/modal/modal_do_upload') ?>
 
             <?php 
-            $userJobdesk = strtoupper((string)$this->session->userdata('jobdesk'));
+            $userJobdesk = strtoupper(trim((string)$this->session->userdata('jobdesk')));
+            $jobdeskLog = $userJobdesk;
             $userName = strtolower(trim((string)$this->session->userdata('username')));
-            $isAllowedLogistik = ($userJobdesk === 'LOGISTIK' || $userJobdesk === 'ADMINKEU' || $userName === 'admkeu' || $userName === 'admin' || $this->session->userdata('lv') == '1');
+            $isAllowedLogistik = ($userJobdesk === 'LOGISTIK' || $userJobdesk === 'ADMINKEU' || $userName === 'admkeu' || $userName === 'admin' || (int)$this->session->userdata('lv') === 1 || $userJobdesk === 'MT MANAGER DISTRIBUSI' || $userName === 'amar');
             ?>
             <?php if ($isAllowedLogistik) : ?>
 

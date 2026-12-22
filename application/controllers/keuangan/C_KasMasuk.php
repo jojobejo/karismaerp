@@ -190,7 +190,8 @@ class C_KasMasuk extends CI_Controller
 
     public function ref_no_ajax()
     {
-        $ref = $this->M_KasMasuk->generate_ref_no();
+        $idAkunKas = (int)($this->input->get_post('id_akun_kas') ?? 0);
+        $ref = $this->M_KasMasuk->generate_ref_no($idAkunKas);
         return $this->output
             ->set_content_type('application/json')
             ->set_output(json_encode(['success' => true, 'ref_no' => $ref]));

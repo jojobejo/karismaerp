@@ -62,10 +62,21 @@ class C_Checker extends CI_Controller
 
     private function canView()
     {
-        return in_array($this->role(), [
+        $username = strtolower(trim((string) $this->session->userdata('username')));
+        $role = $this->role();
+        $jobdesk = strtoupper(trim((string) $this->session->userdata('jobdesk')));
+
+        if ($username === 'amar') {
+            return true;
+        }
+
+        return in_array($role, [
             self::ROLE_CHECKER, self::ROLE_MANAGERCK, self::ROLE_ADMLOG,
             self::ROLE_MANAGER_WH, self::ROLE_SALES, self::ROLE_DIREKTUR,
-        ]);
+        ], true) || in_array($jobdesk, [
+            'DIREKTURCK', 'ADMLOG', 'MANAGERWH', 'SALESCK', 'MANAGERCK',
+            'MT MANAGER DISTRIBUSI',
+        ], true);
     }
 
     public function __construct()

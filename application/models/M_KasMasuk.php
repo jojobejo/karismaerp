@@ -9,28 +9,37 @@ class M_KasMasuk extends CI_Model
         $this->load->database();
     }
 
-    public function generate_ref_no()
+    public function generate_ref_no($idAkunKas = null)
     {
-        $dateStr = date('dmy'); // DDMMYY
-        $prefix = 'AKM' . $dateStr;
-        
-        $this->db->select('no_referensi');
-        $this->db->like('no_referensi', $prefix, 'after');
-        $this->db->order_by('no_referensi', 'DESC');
-        $this->db->limit(1);
-        $query = $this->db->get('tbkeu_kas_masuk');
+        $account = null;
+        if ((int)$idAkunKas > 0) {
+            $account = $this->db->select('kode_akun, tipe_kontrol')
+                ->where('id_akun', (int)$idAkunKas)
+                ->get('tbkeu_akun')->row_array();
+        }
 
-        $next_num = 1;
-        if ($query->num_rows() > 0) {
-            $last_no = $query->row()->no_referensi;
-            // Format: AKMddmmyy-XX
-            $parts = explode('-', $last_no);
-            if (isset($parts[1]) && is_numeric($parts[1])) {
-                $next_num = (int)$parts[1] + 1;
+        $accountCode = strtoupper(trim((string)($account['kode_akun'] ?? 'A')));
+        $accountType = strtoupper(trim((string)($account['tipe_kontrol'] ?? 'KAS')));
+        $accountPrefix = (strpos($accountCode, 'Q') === 0) ? 'Q' : 'A';
+        $transactionPrefix = ($accountType === 'BANK') ? 'MR' : 'KM';
+        if ($accountPrefix === 'A') {
+            $transactionPrefix = ($accountType === 'BANK') ? 'AMR' : 'AKM';
+        }
+
+        $dateStr = date('dmy');
+        $prefix = $transactionPrefix . $dateStr . '-';
+        $rows = $this->db->select('no_referensi')
+            ->like('no_referensi', $prefix, 'after')
+            ->get('tbkeu_kas_masuk')->result_array();
+        $nextNumber = 1;
+        foreach ($rows as $row) {
+            $suffix = substr((string)$row['no_referensi'], strlen($prefix));
+            if (ctype_digit($suffix)) {
+                $nextNumber = max($nextNumber, (int)$suffix + 1);
             }
         }
 
-        return $prefix . '-' . sprintf('%02d', $next_num);
+        return $prefix . sprintf('%02d', $nextNumber);
     }
 
     public function get_all($filters = [], $limit = 250)

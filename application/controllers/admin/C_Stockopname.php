@@ -1533,6 +1533,69 @@ class C_Stockopname extends CI_Controller
         $this->json(true, $saved['message'], $saved['data']);
     }
 
+    public function ajax_upload_master_barang_document()
+    {
+        $this->stockopname->ensure_master_barang_document_table();
+        $id = (int)$this->input->post('master_barang_id');
+        if ($id <= 0 || !$this->db->where('id', $id)->count_all_results('tbpo_barang')) {
+            return $this->json(false, 'Master barang tidak ditemukan.');
+        }
+        if (empty($_FILES['document']['name'])) {
+            return $this->json(false, 'Pilih dokumen legalisasi terlebih dahulu.');
+        }
+
+        $uploadPath = FCPATH . 'uploads/master_barang_legal/';
+        if (!is_dir($uploadPath) && !mkdir($uploadPath, 0755, true) && !is_dir($uploadPath)) {
+            return $this->json(false, 'Folder penyimpanan dokumen tidak dapat dibuat.');
+        }
+        $this->load->library('upload');
+        $this->upload->initialize([
+            'upload_path' => $uploadPath,
+            'allowed_types' => 'pdf|jpg|jpeg|png',
+            'max_size' => 10240,
+            'file_name' => 'legal_' . $id . '_' . bin2hex(random_bytes(8)),
+            'encrypt_name' => false,
+            'remove_spaces' => true,
+            'detect_mime' => true,
+            'mod_mime_fix' => true,
+        ]);
+        if (!$this->upload->do_upload('document')) {
+            return $this->json(false, strip_tags($this->upload->display_errors('', '')));
+        }
+
+        $file = $this->upload->data();
+        $old = $this->db->where('master_barang_id', $id)->get('tb_master_barang_legal_documents')->row_array();
+        $uploadedBy = $this->session->userdata('nama') ?: $this->session->userdata('username');
+        if (!$this->stockopname->save_master_barang_document($id, $_FILES['document']['name'], $file['file_name'], $uploadedBy)) {
+            @unlink($file['full_path']);
+            return $this->json(false, 'Dokumen gagal ditautkan ke master barang.');
+        }
+        if ($old && !empty($old['stored_name']) && $old['stored_name'] !== $file['file_name']) {
+            $oldPath = $uploadPath . basename($old['stored_name']);
+            if (is_file($oldPath)) {
+                @unlink($oldPath);
+            }
+        }
+
+        $this->json(true, 'Dokumen legalisasi berhasil diunggah.');
+    }
+
+    public function view_master_barang_document($documentId)
+    {
+        $document = $this->stockopname->get_master_barang_document((int)$documentId);
+        if (!$document) {
+            show_404();
+            return;
+        }
+        $path = FCPATH . 'uploads/master_barang_legal/' . basename($document['stored_name']);
+        if (!is_file($path)) {
+            show_404();
+            return;
+        }
+        $mime = function_exists('mime_content_type') ? mime_content_type($path) : 'application/octet-stream';
+        $this->output->set_content_type($mime)->set_header('Content-Disposition: inline; filename="' . rawurlencode($document['original_name']) . '"')->set_output(file_get_contents($path));
+    }
+
     public function barang_pending()
     {
         $this->stockopname->ensure_pending_tables();

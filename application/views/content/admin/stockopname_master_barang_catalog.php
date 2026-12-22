@@ -71,6 +71,29 @@ $nextCode = $next_kode_barang_system ?? 'KIUBR00001';
             </div>
         </section>
     </div>
+    <div class="modal fade" id="modalUploadLegalBarang" tabindex="-1" role="dialog" aria-labelledby="modalUploadLegalBarangLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <form class="modal-content" id="formUploadLegalBarang" enctype="multipart/form-data">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalUploadLegalBarangLabel"><i class="fas fa-file-upload mr-1"></i> Dokumen Izin / Legalisasi</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="master_barang_id" id="legalMasterBarangId">
+                    <p class="text-muted" id="legalBarangLabel"></p>
+                    <div class="form-group mb-0">
+                        <label for="legalDocumentFile">Pilih dokumen</label>
+                        <input type="file" class="form-control-file" name="document" id="legalDocumentFile" accept=".pdf,.jpg,.jpeg,.png" required>
+                        <small class="form-text text-muted">Format PDF, JPG, JPEG, atau PNG. Maksimal 10 MB. Unggahan baru menggantikan dokumen sebelumnya.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="btnUploadLegalBarang"><i class="fas fa-upload"></i> Unggah Dokumen</button>
+                </div>
+            </form>
+        </div>
+    </div>
     <div class="modal fade" id="modalEditDimensiBarang" tabindex="-1" role="dialog" aria-labelledby="modalEditDimensiBarangLabel" aria-hidden="true">
         <div class="modal-dialog" role="document">
             <form class="modal-content" id="formEditDimensiBarang">
@@ -135,7 +158,10 @@ window.addEventListener('load', function () {
             if (!rows.length) { $('#masterBarangCatalogRows').html('<tr><td colspan="8" class="text-center text-muted p-4">Belum ada data.</td></tr>'); return; }
             $('#masterBarangCatalogRows').html(rows.map(function (row) {
                 catalogRows[row.id] = row;
-                return '<tr><td>' + esc(row.kd_barang) + '</td><td class="catalog-code">' + esc(row.kode_barang_system) + '</td><td>' + esc(row.nama_barang) + '</td><td class="text-right">' + esc(row.kotak) + '</td><td class="text-right">' + esc(row.pcs) + '</td><td class="text-right">' + esc(row.dus) + '</td><td class="text-right catalog-code">' + esc(row.dimensi) + '</td><td class="text-center"><button type="button" class="btn btn-outline-primary btn-sm btn-edit-dimensi" data-id="' + esc(row.id) + '"><i class="fas fa-edit"></i> Edit</button></td></tr>';
+                var documentAction = row.document_id
+                    ? '<a class="btn btn-outline-success btn-sm" target="_blank" rel="noopener" href="<?= base_url('admin/stockopname/master_barang/document/view/') ?>' + encodeURIComponent(row.document_id) + '" title="Lihat dokumen legalisasi"><i class="fas fa-file-alt"></i></a> '
+                    : '';
+                return '<tr><td>' + esc(row.kd_barang) + '</td><td class="catalog-code">' + esc(row.kode_barang_system) + '</td><td>' + esc(row.nama_barang) + '</td><td class="text-right">' + esc(row.kotak) + '</td><td class="text-right">' + esc(row.pcs) + '</td><td class="text-right">' + esc(row.dus) + '</td><td class="text-right catalog-code">' + esc(row.dimensi) + '</td><td class="text-center text-nowrap">' + documentAction + '<button type="button" class="btn btn-outline-info btn-sm btn-upload-legal" data-id="' + esc(row.id) + '" title="Unggah/perbarui dokumen legalisasi"><i class="fas fa-upload"></i></button> <button type="button" class="btn btn-outline-primary btn-sm btn-edit-dimensi" data-id="' + esc(row.id) + '"><i class="fas fa-edit"></i> Edit</button></td></tr>';
             }).join(''));
         }).fail(function () { $('#masterBarangCatalogRows').html('<tr><td colspan="8" class="text-center text-danger p-4">Gagal memuat data.</td></tr>'); });
     }
@@ -155,6 +181,28 @@ window.addEventListener('load', function () {
         $('#editDus').val(row.dus);
         updateEditDimensi();
         $('#modalEditDimensiBarang').modal('show');
+    });
+    $('#masterBarangCatalogRows').on('click', '.btn-upload-legal', function () {
+        var row = catalogRows[$(this).data('id')];
+        if (!row) { notify('error', 'Data barang tidak ditemukan.'); return; }
+        $('#legalMasterBarangId').val(row.id);
+        $('#legalBarangLabel').text(row.kd_barang + ' - ' + row.nama_barang);
+        $('#legalDocumentFile').val('');
+        $('#modalUploadLegalBarang').modal('show');
+    });
+    $('#formUploadLegalBarang').on('submit', function (event) {
+        event.preventDefault();
+        var formData = new FormData(this), $button = $('#btnUploadLegalBarang');
+        $button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Mengunggah');
+        $.ajax({url:'<?= base_url('admin/stockopname/master_barang/document/upload') ?>',type:'POST',data:formData,dataType:'json',processData:false,contentType:false})
+            .done(function (res) {
+                if (!res.status) { notify('error', res.message || 'Dokumen gagal diunggah.'); return; }
+                $('#modalUploadLegalBarang').modal('hide');
+                notify('success', res.message || 'Dokumen legalisasi berhasil diunggah.');
+                loadRows();
+            })
+            .fail(function (xhr) { notify('error', (xhr.responseJSON && xhr.responseJSON.message) || 'Server gagal mengunggah dokumen.'); })
+            .always(function () { $button.prop('disabled', false).html('<i class="fas fa-upload"></i> Unggah Dokumen'); });
     });
     $('#formMasterBarangCatalog').on('submit', function (event) {
         event.preventDefault();
