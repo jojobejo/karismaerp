@@ -33,6 +33,9 @@
                         <a href="<?= base_url('stock/buffer') ?>" class="btn btn-warning font-weight-bold" title="Buffer Stock & Restock Warning">
                             <i class="fas fa-exclamation-triangle mr-1"></i> Buffer Stock Control
                         </a>
+                        <button type="button" class="btn btn-success font-weight-bold" data-toggle="modal" data-target="#modalImportStock">
+                            <i class="fas fa-file-import mr-1"></i> Import / Update Stock
+                        </button>
                     </div>
                 </div>
 
@@ -121,6 +124,32 @@
         <div class="float-right d-none d-sm-inline-block"><b>Version</b> 1.0</div>
     </footer>
     <aside class="control-sidebar control-sidebar-dark"></aside>
+</div>
+
+<div class="modal fade" id="modalImportStock" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fas fa-file-import mr-2"></i>Import / Update Stock Gudang</h5>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Impor menetapkan saldo akhir per kombinasi barang, gudang, lot, dan expired. Sistem mencatat selisih sebagai <strong>ADJIN</strong> atau <strong>ADJOUT</strong> pada ledger dan menyelaraskan batch.</p>
+                <a class="btn btn-outline-primary btn-sm mb-3" href="<?= base_url('stock/import/template') ?>"><i class="fas fa-download mr-1"></i>Unduh Template CSV</a>
+                <div class="form-group">
+                    <label for="stock-import-file">File CSV (maksimal 10 MB dan 5.000 baris)</label>
+                    <input type="file" class="form-control-file" id="stock-import-file" accept=".csv,text/csv">
+                    <small class="form-text text-muted">Kolom wajib berurutan: kd_barang, gudang_id, no_lot, expired_date, qty_on_hand. Tanggal boleh YYYY-MM-DD atau DD/MM/YYYY.</small>
+                </div>
+                <div id="stock-import-result" class="mt-3"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Tutup</button>
+                <button type="button" class="btn btn-outline-primary" id="btn-preview-stock-import"><i class="fas fa-search mr-1"></i>Validasi / Pratinjau</button>
+                <button type="button" class="btn btn-success" id="btn-apply-stock-import" disabled><i class="fas fa-check mr-1"></i>Terapkan Data</button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>
@@ -278,6 +307,50 @@
             .catch(function() { renderGudangs(gudangRows); });
     }
 
+    function submitStockImport(apply) {
+        var input = document.getElementById('stock-import-file');
+        var result = document.getElementById('stock-import-result');
+        var applyButton = document.getElementById('btn-apply-stock-import');
+        if (!input.files || !input.files.length) {
+            result.innerHTML = '<div class="alert alert-warning mb-0">Pilih file CSV terlebih dahulu.</div>';
+            applyButton.disabled = true;
+            return;
+        }
+        var formData = new FormData();
+        formData.append('file', input.files[0]);
+        formData.append('apply', apply ? '1' : '0');
+        result.innerHTML = '<div class="text-info"><i class="fas fa-spinner fa-spin mr-1"></i>' + (apply ? 'Menerapkan data...' : 'Memvalidasi file...') + '</div>';
+        applyButton.disabled = true;
+
+        fetch(STOCK_URL + '/import', {method: 'POST', body: formData})
+            .then(function(response) { return response.json().then(function(data) { if (!response.ok) throw new Error(data.message || 'Permintaan gagal.'); return data; }); })
+            .then(function(data) {
+                if (data.status !== 'ok') throw new Error(data.message || 'Impor gagal.');
+                if (data.apply) {
+                    result.innerHTML = '<div class="alert alert-success mb-0">' + esc(data.message) + ' Referensi: <strong>' + esc(data.reference) + '</strong>. Baris diproses: ' + num(data.total_updated) + '.</div>';
+                    input.value = '';
+                    reloadFirstPage();
+                    return;
+                }
+                var html = '<div class="alert ' + (data.errors && data.errors.length ? 'alert-danger' : 'alert-success') + '">' + esc(data.message) + ' Baris valid: <strong>' + num(data.total_valid) + '</strong>.</div>';
+                if (data.errors && data.errors.length) {
+                    html += '<div class="table-responsive"><table class="table table-sm table-bordered"><thead><tr><th>Baris</th><th>Masalah</th></tr></thead><tbody>'
+                        + data.errors.map(function(row) { return '<tr><td>' + esc(row.baris) + '</td><td>' + esc(row.pesan) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+                }
+                if (data.rows && data.rows.length) {
+                    html += '<div class="table-responsive"><table class="table table-sm table-striped"><thead><tr><th>Baris</th><th>Kode</th><th>Gudang</th><th>Lot</th><th>Expired</th><th class="text-right">Qty akhir</th></tr></thead><tbody>'
+                        + data.rows.map(function(row) { return '<tr><td>' + esc(row.line) + '</td><td>' + esc(row.kd_barang) + '</td><td>' + esc(row.gudang_id) + '</td><td>' + esc(row.no_lot) + '</td><td>' + esc(row.expired_date) + '</td><td class="text-right">' + num(row.qty_on_hand) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+                    if (data.total_valid > data.rows.length) html += '<div class="small text-muted">Menampilkan 100 baris pertama dari ' + num(data.total_valid) + '.</div>';
+                }
+                result.innerHTML = html;
+                applyButton.disabled = Boolean(data.errors && data.errors.length) || !data.total_valid;
+            })
+            .catch(function(error) {
+                result.innerHTML = '<div class="alert alert-danger mb-0">' + esc(error.message || error) + '</div>';
+                applyButton.disabled = true;
+            });
+    }
+
     function reloadFirstPage() {
         page = 1;
         refreshGudangs();
@@ -313,6 +386,13 @@
         document.getElementById('btn-next-page').addEventListener('click', function() {
             page += 1;
             loadItems();
+        });
+
+        document.getElementById('btn-preview-stock-import').addEventListener('click', function() { submitStockImport(false); });
+        document.getElementById('btn-apply-stock-import').addEventListener('click', function() { submitStockImport(true); });
+        document.getElementById('stock-import-file').addEventListener('change', function() {
+            document.getElementById('stock-import-result').innerHTML = '';
+            document.getElementById('btn-apply-stock-import').disabled = true;
         });
 
         loadItems();

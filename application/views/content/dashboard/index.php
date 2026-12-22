@@ -428,7 +428,7 @@ $lv = isset($context['lv']) ? (int)$context['lv'] : (int)$this->session->userdat
     @media (max-width: 575.98px) {
         .dashboard-shell {
             width: min(100% - 24px, 560px);
-            padding: 24px 0 34px;
+            padding: 16px 0 34px;
         }
 
         .dashboard-hero,
@@ -449,6 +449,27 @@ $lv = isset($context['lv']) ? (int)$context['lv'] : (int)$this->session->userdat
         .dashboard-menu-grid {
             grid-template-columns: 1fr;
             grid-auto-rows: 190px;
+            align-content: start;
+        }
+
+        .dashboard-panel {
+            height: auto;
+            min-height: 0;
+            padding-top: 0;
+        }
+
+        .dashboard-panel.active {
+            margin-top: -275px;
+        }
+
+        .dashboard-search-panel {
+            height: auto;
+            min-height: 0;
+            margin-top: -275px;
+        }
+
+        .dashboard-nav-bar {
+            margin-bottom: 12px;
         }
 
         .dashboard-menu-tile {

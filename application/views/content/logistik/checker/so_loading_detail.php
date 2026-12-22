@@ -52,6 +52,39 @@
     input[type=number] {
         -moz-appearance: textfield;
     }
+    .so-loading-actions {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        flex: 0 0 58%;
+    }
+    .so-loading-actions .so-loading-action-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 0;
+        min-height: 42px;
+        margin: 0 !important;
+        padding: 6px 8px;
+        white-space: normal;
+    }
+    @media (max-width: 575.98px) {
+        .so-loading-status {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch !important;
+            gap: 10px;
+        }
+        .so-loading-actions {
+            width: 100%;
+            flex-basis: auto;
+        }
+        .so-loading-actions .so-loading-action-btn {
+            min-height: 42px;
+            padding: 4px 5px;
+            font-size: 10px;
+        }
+    }
 </style>
 
 <body class="hold-transition sidebar-mini sidebar-collapse">
@@ -150,7 +183,7 @@ $preparation_completed = !empty($activity['waktu_selesai_siapkan']);
                                 Loading belum dimulai. Kembali ke daftar rute lalu klik <b>Start</b>.
                             </div>
                         <?php else: ?>
-                            <div class="alert <?= ($is_loading_paused || $is_preparing_goods) ? 'alert-warning' : 'alert-info' ?> py-2 d-flex justify-content-between align-items-center">
+                            <div class="alert so-loading-status <?= ($is_loading_paused || $is_preparing_goods) ? 'alert-warning' : 'alert-info' ?> py-2 d-flex justify-content-between align-items-center">
                                 <span>
                                     <i class="fas <?= $is_preparing_goods ? 'fa-boxes' : ($is_loading_paused ? 'fa-pause-circle' : 'fa-clock') ?> mr-1"></i>
                                     Loading dimulai pada <b><?= date('d/m/Y H:i:s', strtotime($activity['waktu_mulai'])) ?></b>.
@@ -161,11 +194,11 @@ $preparation_completed = !empty($activity['waktu_selesai_siapkan']);
                                     <?php endif; ?>
                                 </span>
                                 <?php if ($has_loading_permission): ?>
-                                    <div class="d-flex align-items-center">
+                                    <div class="so-loading-actions">
                                         <?php if (!$is_preparing_goods): ?>
                                             <button type="button"
                                                     id="btn-toggle-pause"
-                                                    class="btn btn-sm <?= $is_loading_paused ? 'btn-success' : 'btn-warning' ?>"
+                                                    class="btn btn-sm so-loading-action-btn <?= $is_loading_paused ? 'btn-success' : 'btn-warning' ?>"
                                                     data-action="<?= $is_loading_paused ? 'resume' : 'pause' ?>">
                                                 <i class="fas <?= $is_loading_paused ? 'fa-play' : 'fa-pause' ?> mr-1"></i>
                                                 <?= $is_loading_paused ? 'Lanjutkan' : 'Pause' ?>
@@ -174,7 +207,7 @@ $preparation_completed = !empty($activity['waktu_selesai_siapkan']);
                                         <?php if (!$is_loading_paused && (!$preparation_completed || $is_preparing_goods)): ?>
                                             <button type="button"
                                                     id="btn-toggle-prepare"
-                                                    class="btn btn-sm ml-3 <?= $is_preparing_goods ? 'btn-success' : 'btn-secondary' ?>"
+                                                    class="btn btn-sm so-loading-action-btn <?= $is_preparing_goods ? 'btn-success' : 'btn-secondary' ?>"
                                                     data-action="<?= $is_preparing_goods ? 'finish' : 'start' ?>">
                                                 <i class="fas <?= $is_preparing_goods ? 'fa-check' : 'fa-boxes' ?> mr-1"></i>
                                                 <?= $is_preparing_goods ? 'Selesai Siapkan' : 'Siapkan Barang' ?>
@@ -182,7 +215,7 @@ $preparation_completed = !empty($activity['waktu_selesai_siapkan']);
                                         <?php endif; ?>
                                         <button type="button"
                                                 id="btn-cancel-start-loading"
-                                                class="btn btn-sm btn-outline-danger ml-2"
+                                                class="btn btn-sm so-loading-action-btn btn-outline-danger"
                                                 title="Batalkan start loading">
                                             <i class="fas fa-undo mr-1"></i>Batalkan Start Loading
                                         </button>
@@ -196,11 +229,6 @@ $preparation_completed = !empty($activity['waktu_selesai_siapkan']);
                                 <p class="mb-0 font-weight-bold">Semua barang SO rute ini telah selesai dimuat atau diproses.</p>
                             </div>
                         <?php else: ?>
-                            <div class="alert alert-light border py-2">
-                                <i class="fas fa-info-circle text-info mr-1"></i>
-                                Isi <b>Qty Dimuat</b> sesuai jumlah aktual yang masuk kendaraan, lalu klik tombol centang.
-                                Jika hanya 9 dari 10 box yang muat, isi <b>9 box</b>. Sisanya tetap menjadi outstanding pengiriman berikutnya.
-                            </div>
                             <div class="table-responsive">
                                 <table class="table table-bordered table-hover table-sm verify-table" id="tabelSoLoadingDetail">
                                     <thead class="thead-dark text-center">

@@ -51,7 +51,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 */
 
 // Sistem Routes
-$route['default_controller'] = 'Auth';
+$route['default_controller'] = 'Auth/index';
 $route['404_override'] = '';
 $route['translate_uri_dashes'] = FALSE;
 
@@ -565,6 +565,8 @@ $route['stock/batches']                             = 'stock/C_Stock/batches';
 $route['stock/ledger']                              = 'stock/C_Stock/ledger';
 $route['stock/reconciliation']                      = 'stock/C_Stock/reconciliation';
 $route['stock/sync']                                = 'stock/C_Stock/sync';
+$route['stock/import/template']                     = 'stock/C_Stock/import_template';
+$route['stock/import']                              = 'stock/C_Stock/import';
 $route['stock/buffer']                              = 'stock/C_Stock/buffer';
 $route['stock/buffer/summary']                      = 'stock/C_Stock/buffer_summary';
 $route['stock/buffer/items']                        = 'stock/C_Stock/buffer_items';
