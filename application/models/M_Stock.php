@@ -140,7 +140,7 @@ class M_Stock extends CI_Model
                     MIN(CASE WHEN s.ledger_qty_on_hand > 0 THEN NULLIF(DATE_FORMAT(s.expired_date, '%Y-%m-%d'), '0000-00-00') ELSE NULL END) AS nearest_expired_date,
                     MAX(s.last_ledger_at) AS last_ledger_at
                 FROM ({$snapshotSql}) s
-                LEFT JOIN tbpo_barang b ON b.kode_barang = s.kd_barang
+                LEFT JOIN tbpo_barang b ON b.kode_barang COLLATE utf8mb4_general_ci = s.kd_barang COLLATE utf8mb4_general_ci
                 {$whereSql}
                 GROUP BY
                     s.kd_barang,
@@ -296,7 +296,7 @@ class M_Stock extends CI_Model
                     SUM(CASE WHEN s.expired_date IS NOT NULL AND s.expired_date < CURDATE() AND s.ledger_qty_on_hand > 0 THEN 1 ELSE 0 END) AS expired_batch,
                     SUM(CASE WHEN s.expired_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 90 DAY) AND s.ledger_qty_on_hand > 0 THEN 1 ELSE 0 END) AS near_expired_batch
                 FROM ({$snapshotSql}) s
-                LEFT JOIN tbpo_barang b ON b.kode_barang = s.kd_barang
+                LEFT JOIN tbpo_barang b ON b.kode_barang COLLATE utf8mb4_general_ci = s.kd_barang COLLATE utf8mb4_general_ci
                 {$whereSql}
                 GROUP BY s.gudang_id
             ) x ON x.gudang_id = g.id_gudang
@@ -304,7 +304,12 @@ class M_Stock extends CI_Model
             ORDER BY g.id_gudang ASC
         ";
 
-        $rows = $this->db->query($sql, $params)->result_array();
+        $query = $this->db->query($sql, $params);
+        if ($query === false) {
+            log_message('error', 'Gagal mengambil ringkasan stok per gudang.');
+            return [];
+        }
+        $rows = $query->result_array();
 
         foreach ($rows as &$row) {
             $row['total_sku'] = (int)($row['total_sku'] ?? 0);
@@ -402,7 +407,20 @@ class M_Stock extends CI_Model
 
         $countParams = [];
         $countSql = $this->_ledgerItemSql($filters, $countParams, true);
-        $countRow = $this->db->query($countSql, $countParams)->row_array();
+        $countQuery = $this->db->query($countSql, $countParams);
+        if ($countQuery === false) {
+            log_message('error', 'Gagal menghitung daftar stok barang.');
+            return [
+                'rows' => [],
+                'pagination' => [
+                    'page' => $page,
+                    'per_page' => $perPage,
+                    'total_rows' => 0,
+                    'total_pages' => 0,
+                ],
+            ];
+        }
+        $countRow = $countQuery->row_array();
         $totalRows = (int)($countRow['total'] ?? 0);
 
         $params = [];
@@ -411,7 +429,13 @@ class M_Stock extends CI_Model
         $params[] = $offset;
         $params[] = $perPage;
 
-        $rows = $this->db->query($sql, $params)->result_array();
+        $rowsQuery = $this->db->query($sql, $params);
+        if ($rowsQuery === false) {
+            log_message('error', 'Gagal mengambil daftar stok barang.');
+            $rows = [];
+        } else {
+            $rows = $rowsQuery->result_array();
+        }
         foreach ($rows as &$row) {
             $isi = max(1, (int)($row['isi_per_box'] ?? 1));
             $qty = (float)($row['qty'] ?? 0);
