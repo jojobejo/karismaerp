@@ -3384,10 +3384,17 @@ class C_Ics extends CI_Controller
         }
 
         $rows = $this->M_Logistik->get_tmp_po_received_item($kd_po, $kd_barang);
+        $item = $this->M_Logistik->get_po_remaining_qty_by_item($kd_po, $kd_barang);
+
+        if (!$item) {
+            echo json_encode(['status' => 'error', 'message' => 'Data barang PO tidak ditemukan.']);
+            return;
+        }
 
         echo json_encode([
             'status' => 'success',
-            'rows'   => $rows
+            'rows'   => $rows,
+            'item'   => $item
         ]);
     }
 
@@ -3451,6 +3458,7 @@ class C_Ics extends CI_Controller
         }
 
         $poSatuan = trim((string) ($qtyInfo['satuan'] ?? ''));
+        $baseUnit = trim((string) ($qtyInfo['base_unit'] ?? ''));
         $dimensiBr = (float) ($qtyInfo['dimensi_br'] ?? 1);
 
         if ($dimensiBr <= 0) {
@@ -3463,6 +3471,15 @@ class C_Ics extends CI_Controller
                 'step'    => 'validate_satuan',
                 'message' => 'Satuan pada data PO belum tersedia untuk barang ini.'
             ]);
+            return;
+        }
+
+        if ($baseUnit === '') {
+            echo json_encode(['status' => 'error', 'step' => 'validate_satuan', 'message' => 'Satuan dasar master barang belum tersedia. Lengkapi satuan pada Master Barang terlebih dahulu.']);
+            return;
+        }
+        if (empty($qtyInfo['conversion_ready'])) {
+            echo json_encode(['status' => 'error', 'step' => 'validate_satuan', 'message' => 'Net master barang belum cukup untuk konversi ke satuan dasar ' . $baseUnit . '. Lengkapi informasi net terlebih dahulu.']);
             return;
         }
 
@@ -3484,7 +3501,12 @@ class C_Ics extends CI_Controller
                 return;
             }
 
-            $qtyKecil = $qtyBesar * $dimensiBr;
+            // Samakan pembulatan dengan presisi qty_diterima pada tabel draft dan LPB.
+            $qtyKecil = round($qtyBesar * $dimensiBr, 2);
+            if (!is_finite($qtyKecil) || $qtyKecil <= 0) {
+                echo json_encode(['status' => 'error', 'message' => 'Hasil Qty Kecil harus lebih dari 0 setelah pembulatan 2 desimal.']);
+                return;
+            }
             $totalQty += $qtyKecil;
             $insertRows[] = [
                 'kd_po'         => $payload['kd_po'],
@@ -3498,16 +3520,16 @@ class C_Ics extends CI_Controller
         }
 
         foreach ($insertRows as &$insertRow) {
-            if (strcasecmp(trim((string) $insertRow['satuan']), $poSatuan) !== 0) {
+            if (strcasecmp(trim((string) $insertRow['satuan']), $baseUnit) !== 0) {
                 echo json_encode([
                     'status'  => 'error',
                     'step'    => 'validate_satuan',
-                    'message' => 'Satuan draft harus sesuai dengan satuan pada data PO (' . $poSatuan . ').'
+                    'message' => 'Satuan draft harus sesuai dengan satuan dasar master barang (' . $baseUnit . ').'
                 ]);
                 return;
             }
 
-            $insertRow['satuan'] = $poSatuan;
+            $insertRow['satuan'] = $baseUnit;
         }
         unset($insertRow);
 
@@ -3527,6 +3549,10 @@ class C_Ics extends CI_Controller
 
         $hargaSatuan = (float) ($priceInfo['harga_satuan'] ?? 0);
         $hargaSatuanKecil = (float) ($priceInfo['harga_satuan_kecil'] ?? 0);
+        if (($qtyInfo['conversion_source'] ?? '') === 'master_net') {
+            // Nilai pembelian per satuan PO dipertahankan saat faktor net berbeda dari faktor lama.
+            $hargaSatuanKecil = $hargaSatuan / $dimensiBr;
+        }
 
         foreach ($insertRows as &$insertRow) {
             $insertRow['harga_satuan'] = $hargaSatuan;

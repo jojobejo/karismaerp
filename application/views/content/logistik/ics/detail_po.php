@@ -756,13 +756,28 @@
                                 <div class="mt-2 text-muted">Memuat draft penerimaan...</div>
                             </div>
 
+                            <div class="row mb-2">
+                                <?php foreach ([
+                                    'net_gr_ml' => 'Net (gr/ml)',
+                                    'net_pack_btl_kg' => 'Net /Pack -Btl (Kg)',
+                                    'net_box' => 'Net /Box',
+                                    'net_box_kg' => 'Net /Box (Kg)',
+                                ] as $netField => $netLabel) : ?>
+                                    <div class="col-md-6 col-xl-3 form-group">
+                                        <label for="tmp_<?= $netField ?>"><?= $netLabel ?></label>
+                                        <input type="text" class="form-control bg-light" id="tmp_<?= $netField ?>" readonly>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                            <div class="alert alert-info py-2" id="tmp_conversion_note">Memuat konversi master barang...</div>
+
                             <div class="table-responsive">
                                 <table class="table table-bordered modal-rows-table" id="tableModalTmpReceived">
                                     <thead class="thead-light">
                                         <tr>
                                             <th style="min-width:150px;">Kd Barang</th>
-                                            <th style="min-width:140px;">Qty Diterima</th>
-                                            <th style="min-width:140px;">Qty Kecil</th>
+                                            <th style="min-width:140px;">Qty Diterima <small class="d-block" id="tmp_po_unit_label"></small></th>
+                                            <th style="min-width:140px;">Qty Kecil <small class="d-block" id="tmp_base_unit_label"></small></th>
                                             <th style="min-width:150px;">Satuan</th>
                                             <th style="min-width:180px;">No Lot</th>
                                             <th style="min-width:180px;">Expired Date</th>
@@ -808,11 +823,13 @@
                 nama_barang: '',
                 no_po: '',
                 satuan_default: '',
+                base_unit: '',
                 qty_sisa: 0,
                 qty_kecil_sisa: 0,
                 dimensi_br: 1
             };
             var isSubmittingFinal = false;
+            var modalItemRequestSeq = 0;
             var lpbNumberRequestSeq = 0;
             var defaultFinalForm = {
                 no_po: '<?= htmlspecialchars($no_po, ENT_QUOTES) ?>',
@@ -1068,16 +1085,40 @@
                 return String(parseFloat(number.toFixed(2)));
             }
 
-            function buildRow(rowData) {
-                var selectedSatuan = currentItem.satuan_default || '';
-                var qtyValue = rowData && typeof rowData.qty_diterima !== 'undefined' && rowData.qty_diterima !== null ? formatInputNumber(rowData.qty_diterima) : '';
-                var dimensiBr = parseFloat(currentItem.dimensi_br) || 1;
-                if (dimensiBr <= 0) dimensiBr = 1;
+            function convertSmallQty(qty) {
+                return Math.round((qty * (currentItem.dimensi_br || 1) + Number.EPSILON) * 100) / 100;
+            }
 
+            function applyModalItem(item) {
+                currentItem.dimensi_br = parseFloat(item.dimensi_br) || 1;
+                currentItem.qty_sisa = parseFloat(item.qty_sisa) || 0;
+                currentItem.qty_kecil_sisa = parseFloat(item.qty_kecil_sisa) || 0;
+                currentItem.satuan_default = item.satuan || currentItem.satuan_default;
+                currentItem.base_unit = item.base_unit || '';
+                currentItem.conversion_ready = parseInt(item.conversion_ready, 10) === 1;
+                $('#tmp_po_unit_label').text('Satuan PO: ' + currentItem.satuan_default);
+                $('#tmp_base_unit_label').text('Satuan dasar: ' + (currentItem.base_unit || 'belum diisi'));
+                ['net_gr_ml', 'net_pack_btl_kg', 'net_box', 'net_box_kg'].forEach(function(field) {
+                    $('#tmp_' + field).val(String(parseFloat(item[field]) || 0));
+                });
+                var factor = String(parseFloat(currentItem.dimensi_br.toFixed(8)));
+                var message = '1 ' + currentItem.satuan_default + ' = ' + factor + ' ' + currentItem.base_unit + '. Qty Kecil = Qty Diterima × ' + factor + ' (dibulatkan 2 desimal).';
+                if (item.conversion_source !== 'master_net') {
+                    message = 'Net master barang belum lengkap. Menggunakan konversi PO sebelumnya. ' + message;
+                }
+                if (!currentItem.base_unit) message = 'Satuan dasar master barang belum diisi. Lengkapi satuan pada Master Barang terlebih dahulu.';
+                else if (!currentItem.conversion_ready) message = 'Net master barang belum cukup untuk konversi ke satuan dasar ' + currentItem.base_unit + '. Lengkapi informasi net terlebih dahulu.';
+                $('#tmp_conversion_note').text(message);
+                fillModalHeader(currentItem);
+            }
+
+            function buildRow(rowData) {
+                var selectedSatuan = currentItem.base_unit || '';
+                var qtyValue = rowData && typeof rowData.qty_diterima !== 'undefined' && rowData.qty_diterima !== null ? formatInputNumber(rowData.qty_diterima) : '';
                 var qtyValNum = rowData && typeof rowData.qty_diterima !== 'undefined' && rowData.qty_diterima !== null ? parseFloat(rowData.qty_diterima) || 0 : 0;
                 var qtyKecilVal = (rowData && (typeof rowData.qty_diterima_kecil !== 'undefined' || typeof rowData.qty_kecil_diterima !== 'undefined'))
                     ? formatInputNumber(rowData.qty_diterima_kecil || rowData.qty_kecil_diterima)
-                    : (qtyValNum > 0 ? formatInputNumber(qtyValNum * dimensiBr) : '');
+                    : (qtyValNum > 0 ? formatInputNumber(convertSmallQty(qtyValNum)) : '');
 
                 var noLotValue = rowData && rowData.no_lot ? rowData.no_lot : '';
                 var expiredValue = rowData && rowData.expired_date ? rowData.expired_date : '';
@@ -1136,7 +1177,7 @@
                 $('#tmp_display_kd_barang').val(kdBarang);
                 $('#tmp_nama_barang').text(namaBarang);
                 $('#tmp_qty_sisa_besar').val(formatNumber(item.qty_sisa) + (item.satuan_default ? ' ' + item.satuan_default : ''));
-                $('#tmp_qty_sisa_kecil').val(formatNumber(item.qty_kecil_sisa) + ' PCS');
+                $('#tmp_qty_sisa_kecil').val(formatNumber(item.qty_kecil_sisa) + (item.base_unit ? ' ' + item.base_unit : ''));
             }
 
             function renderModalRows(rows) {
@@ -1174,7 +1215,7 @@
                         '<td class="text-center">' + (index + 1) + '</td>' +
                         '<td>' + escHtml(row.kd_barang) + '</td>' +
                         '<td>' + escHtml(row.nama_barang) + '</td>' +
-                        '<td class="text-center">' + formatNumber(row.qty_diterima) + '</td>' +
+                        '<td class="text-center">' + formatNumber(row.qty_diterima) + (row.po_unit ? ' ' + escHtml(row.po_unit) : '') + '</td>' +
                         '<td class="text-center">' + formatNumber(qtyDiterimaKecil) + '</td>' +
                         '<td class="text-center">' + escHtml(row.satuan) + '</td>' +
                         '<td>' + escHtml(row.no_lot || '-') + '</td>' +
@@ -1312,7 +1353,7 @@
                 });
             }
 
-            function reloadSummaryTable() {
+            function reloadSummaryTable(refreshDetailPo) {
                 $.ajax({
                     url: '<?= base_url('ics/ajax_get_tmp_po_received_summary') ?>',
                     type: 'GET',
@@ -1329,7 +1370,7 @@
 
                         renderSummaryTable(res.rows || []);
                         updateDraftBadges(res.rows || []);
-                        reloadDetailPoRows();
+                        if (refreshDetailPo !== false) reloadDetailPoRows();
                     },
                     error: function() {
                         Swal.fire('Gagal', 'Server tidak merespons saat memuat draft temporary.', 'error');
@@ -1358,6 +1399,7 @@
                     nama_barang: getAttr('data-nama-barang') || '-',
                     no_po: getAttr('data-no-po') || '<?= htmlspecialchars($no_po ?? '', ENT_QUOTES) ?>',
                     satuan_default: getAttr('data-satuan'),
+                    base_unit: '',
                     qty_sisa: parseFloat(getAttr('data-sisa-besar')) || 0,
                     qty_kecil_sisa: parseFloat(getAttr('data-sisa-kecil', 'data-sisa')) || 0,
                     dimensi_br: parseFloat(getAttr('data-dimensi')) || 1
@@ -1365,6 +1407,12 @@
 
                 fillModalHeader(currentItem);
                 $('#tmpRowsBody').empty();
+                var requestSeq = ++modalItemRequestSeq;
+                $('#btnSimpanTmp, #btnTambahBarisTmp').prop('disabled', true);
+                $('#tmp_net_gr_ml, #tmp_net_pack_btl_kg, #tmp_net_box, #tmp_net_box_kg').val('');
+                $('#tmp_po_unit_label').text('Satuan PO: ' + currentItem.satuan_default);
+                $('#tmp_base_unit_label').text('Memuat satuan dasar...');
+                $('#tmp_conversion_note').text('Memuat konversi master barang...');
                 $('#tmpModalLoader').show();
 
                 $.ajax({
@@ -1376,19 +1424,23 @@
                         kd_barang: currentItem.kd_barang
                     },
                     success: function(res) {
+                        if (requestSeq !== modalItemRequestSeq) return;
                         $('#tmpModalLoader').hide();
 
-                        if (res.status !== 'success') {
+                        if (res.status !== 'success' || !res.item) {
+                            $('#tmp_conversion_note').text('Konversi gagal dimuat. Tutup lalu buka kembali draft barang ini.');
                             Swal.fire('Gagal', res.message || 'Draft barang tidak dapat dimuat.', 'error');
-                            renderModalRows([]);
                             return;
                         }
 
+                        applyModalItem(res.item);
                         renderModalRows(res.rows || []);
+                        $('#btnSimpanTmp, #btnTambahBarisTmp').prop('disabled', !currentItem.conversion_ready);
                     },
                     error: function() {
+                        if (requestSeq !== modalItemRequestSeq) return;
                         $('#tmpModalLoader').hide();
-                        renderModalRows([]);
+                        $('#tmp_conversion_note').text('Konversi gagal dimuat. Tutup lalu buka kembali draft barang ini.');
                         Swal.fire('Gagal', 'Terjadi kesalahan saat mengambil draft barang.', 'error');
                     }
                 });
@@ -1407,9 +1459,7 @@
 
             $(document).on('input change', '.js-qty-row', function() {
                 var val = parseFloat($(this).val()) || 0;
-                var dimensi = parseFloat(currentItem.dimensi_br) || 1;
-                if (dimensi <= 0) dimensi = 1;
-                var qtyKecil = val > 0 ? formatInputNumber(val * dimensi) : '';
+                var qtyKecil = val > 0 ? formatInputNumber(convertSmallQty(val)) : '';
                 $(this).closest('tr').find('.js-qty-kecil-row').val(qtyKecil);
             });
 
@@ -1505,7 +1555,11 @@
                     return;
                 }
 
-                var totalQtyKecil = totalQty * (currentItem.dimensi_br || 1);
+                var totalQtyKecil = 0;
+                $.each(payloadRows, function(_, row) {
+                    var qty = parseFloat(row.qty_diterima) || 0;
+                    if (qty > 0) totalQtyKecil += convertSmallQty(qty);
+                });
 
                 if (totalQtyKecil > currentItem.qty_kecil_sisa + 0.00001) {
                     Swal.fire(
@@ -1642,7 +1696,8 @@
 
             if (!isPurchasingDetailPo) {
                 resetFinalForm();
-                reloadSummaryTable();
+                // Detail PO sudah dirender oleh server; muat hanya ringkasan draft saat awal.
+                reloadSummaryTable(false);
             }
         });
     </script>

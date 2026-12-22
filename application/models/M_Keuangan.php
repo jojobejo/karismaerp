@@ -348,6 +348,10 @@ class M_Keuangan extends CI_Model
             " . $this->master_barang_text_select('kode_akun_retur_penjualan', '41034') . ",
             " . $this->master_barang_text_select('note_barang', '') . ",
             " . $this->master_barang_text_select('notepo', '') . ",
+            " . ($this->master_barang_field_exists('net_gr_ml') ? 'COALESCE(a.net_gr_ml, 0) AS net_gr_ml,' : '0 AS net_gr_ml,') . "
+            " . ($this->master_barang_field_exists('net_pack_btl_kg') ? 'COALESCE(a.net_pack_btl_kg, 0) AS net_pack_btl_kg,' : '0 AS net_pack_btl_kg,') . "
+            " . ($this->master_barang_field_exists('net_box') ? 'COALESCE(a.net_box, 0) AS net_box,' : '0 AS net_box,') . "
+            " . ($this->master_barang_field_exists('net_box_kg') ? 'COALESCE(a.net_box_kg, 0) AS net_box_kg,' : '0 AS net_box_kg,') . "
             " . $this->master_barang_text_select('kategori_logistik', '') . ",
             " . ($this->master_suplier_table_exists() ? "COALESCE(s.nama_suplier, a.kd_suplier, '') AS nama_suplier" : "COALESCE(a.kd_suplier, '') AS nama_suplier") . "
         ", false);
@@ -448,7 +452,7 @@ class M_Keuangan extends CI_Model
         }
 
         if (!empty($input['_include_purchasing_fields'])) {
-            foreach (['note_barang', 'notepo'] as $purchField) {
+            foreach (['note_barang', 'notepo', 'net_gr_ml', 'net_pack_btl_kg', 'net_box', 'net_box_kg'] as $purchField) {
                 if ($this->master_barang_field_exists($purchField) && isset($input[$purchField])) {
                     $data[$purchField] = $input[$purchField];
                 }

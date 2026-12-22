@@ -231,7 +231,7 @@
                 $('#kd_suplier').prop('disabled', !canFullEdit).trigger('change.select2');
             }
             $('#kotak, #pcs, #dus, #kubikasi, #berat, #isi, #kemasan').prop('disabled', !canInfoLainEdit);
-            $('.note-barang-check, .notepo-check').prop('disabled', !canPurchasingEdit);
+            $('.note-barang-check, .notepo-check, .purchasing-net-input').prop('disabled', !canPurchasingEdit);
             $('.kategori-logistik-check').prop('disabled', !canLogistikEdit);
         }
 
@@ -317,6 +317,10 @@
             setKodeAkunValue('#kode_akun_retur_penjualan', row.kode_akun_retur_penjualan || '41034');
             setNoteBarangValue(row.note_barang || '');
             setNotepoValue(row.notepo || '');
+            $('#net_gr_ml').val(row.net_gr_ml || 0);
+            $('#net_pack_btl_kg').val(row.net_pack_btl_kg || 0);
+            $('#net_box').val(row.net_box || 0);
+            $('#net_box_kg').val(row.net_box_kg || 0);
             setKategoriLogistikValue(row.kategori_logistik || '');
             setFormReadOnlyState();
         }
@@ -551,6 +555,10 @@
                     kode_akun_retur_penjualan: $('#kode_akun_retur_penjualan').val(),
                     note_barang: $('#note_barang').val(),
                     notepo: $('#notepo').val(),
+                    net_gr_ml: $('#net_gr_ml').val(),
+                    net_pack_btl_kg: $('#net_pack_btl_kg').val(),
+                    net_box: $('#net_box').val(),
+                    net_box_kg: $('#net_box_kg').val(),
                     kategori_logistik: $('#kategori_logistik').val()
                 },
                 success: function(resp) {

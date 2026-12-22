@@ -41,6 +41,10 @@ class M_LaporanPurchasing extends CI_Model
                 'kemasan'          => "ALTER TABLE `tbpo_barang` ADD COLUMN `kemasan` DECIMAL(15,2) DEFAULT 0.00 AFTER `isi`",
                 'note_barang'       => "ALTER TABLE `tbpo_barang` ADD COLUMN `note_barang` VARCHAR(30) NULL DEFAULT '' COMMENT 'DEAD_STOCK / SLOW_MOVING' AFTER `kemasan`",
                 'notepo'            => "ALTER TABLE `tbpo_barang` ADD COLUMN `notepo` VARCHAR(10) NULL DEFAULT '' COMMENT 'SP (Sesuai PO) / TP (Tidak PO)' AFTER `note_barang`",
+                'net_gr_ml'         => "ALTER TABLE `tbpo_barang` ADD COLUMN `net_gr_ml` DECIMAL(15,6) NOT NULL DEFAULT 0 COMMENT 'Net (gr/ml)'",
+                'net_pack_btl_kg'   => "ALTER TABLE `tbpo_barang` ADD COLUMN `net_pack_btl_kg` DECIMAL(15,6) NOT NULL DEFAULT 0 COMMENT 'Net /Pack -Btl (Kg)'",
+                'net_box'           => "ALTER TABLE `tbpo_barang` ADD COLUMN `net_box` DECIMAL(15,6) NOT NULL DEFAULT 0 COMMENT 'Net /Box'",
+                'net_box_kg'        => "ALTER TABLE `tbpo_barang` ADD COLUMN `net_box_kg` DECIMAL(15,6) NOT NULL DEFAULT 0 COMMENT 'Net /Box (Kg)'",
                 'kategori_logistik' => "ALTER TABLE `tbpo_barang` ADD COLUMN `kategori_logistik` VARCHAR(30) NULL DEFAULT '' COMMENT 'BENIH / OBAT_TANPA_LOT / OBAT_DENGAN_LOT' AFTER `notepo`",
             ];
             foreach ($colsBarang as $col => $sql) {

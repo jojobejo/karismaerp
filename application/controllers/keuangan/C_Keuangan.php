@@ -120,7 +120,7 @@ class C_Keuangan extends CI_Controller
         $rawKategoriLogistik = strtoupper(trim((string)$this->input->post('kategori_logistik', true)));
         $kategoriLogistik = in_array($rawKategoriLogistik, ['BENIH', 'OBAT_TANPA_LOT', 'OBAT_DENGAN_LOT'], true) ? $rawKategoriLogistik : '';
 
-        return [
+        $payload = [
             'kode_barang' => trim((string)$this->input->post('kode_barang', true)),
             'kd_suplier'  => trim((string)$this->input->post('kd_suplier', true)),
             'nama_barang' => trim((string)$this->input->post('nama_barang', true)),
@@ -165,6 +165,41 @@ class C_Keuangan extends CI_Controller
             '_include_purchasing_fields' => $this->can_edit_purchasing_master_barang(),
             '_include_logistik_fields'   => $this->can_edit_logistik_master_barang(),
         ];
+
+        if ($this->can_edit_purchasing_master_barang()) {
+            foreach (['net_gr_ml', 'net_pack_btl_kg', 'net_box', 'net_box_kg'] as $field) {
+                $value = $this->input->post($field, true);
+                if ($value !== null && is_scalar($value)) {
+                    $payload[$field] = trim((string)$value) === '' ? '0' : str_replace(',', '.', trim((string)$value));
+                }
+            }
+        }
+
+        return $payload;
+    }
+
+    private function validate_master_barang_net()
+    {
+        if (!$this->can_edit_purchasing_master_barang()) {
+            return true;
+        }
+
+        foreach ([
+            'net_gr_ml' => 'Net (gr/ml)',
+            'net_pack_btl_kg' => 'Net /Pack -Btl (Kg)',
+            'net_box' => 'Net /Box',
+            'net_box_kg' => 'Net /Box (Kg)',
+        ] as $field => $label) {
+            $value = $this->input->post($field, true);
+            if ($value === null || (is_scalar($value) && trim((string)$value) === '')) {
+                continue;
+            }
+            if (!is_scalar($value) || !preg_match('/^\d{1,9}([.,]\d{1,6})?$/D', trim((string)$value))) {
+                return $label . ' harus berupa angka 0–999999999.999999 dengan maksimal 6 angka desimal.';
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -353,6 +388,10 @@ class C_Keuangan extends CI_Controller
             ], 403);
         }
 
+        $netValidation = $this->validate_master_barang_net();
+        if ($netValidation !== true) {
+            return $this->response_json(['status' => false, 'message' => $netValidation], 422);
+        }
         $payload = $this->master_barang_payload();
         $requireSuplier = $this->db->table_exists('tbpo_suplier') && strtolower(trim((string)$this->session->userdata('username'))) !== 'admkeu';
         if ($payload['kode_barang'] === '' || $payload['nama_barang'] === '' || ($requireSuplier && $payload['kd_suplier'] === '')) {
@@ -444,6 +483,10 @@ class C_Keuangan extends CI_Controller
             ], 404);
         }
 
+        $netValidation = $this->validate_master_barang_net();
+        if ($netValidation !== true) {
+            return $this->response_json(['status' => false, 'message' => $netValidation], 422);
+        }
         $payload = $this->master_barang_payload();
         if ($this->can_full_edit_master_barang()) {
             $requireSuplier = $this->db->table_exists('tbpo_suplier') && strtolower(trim((string)$this->session->userdata('username'))) !== 'admkeu';

@@ -5269,11 +5269,118 @@ FROM (
         return $this->db->get()->result_array();
     }
 
+    private $poNetFieldCache = [];
+
+    private function po_net_field_exists($field)
+    {
+        if (!array_key_exists($field, $this->poNetFieldCache)) {
+            $this->poNetFieldCache[$field] = $this->db->field_exists($field, 'tbpo_barang');
+        }
+        return $this->poNetFieldCache[$field];
+    }
+
+    private function po_conversion_context_sql($where)
+    {
+        $netColumns = [];
+        foreach (['net_gr_ml', 'net_pack_btl_kg', 'net_box', 'net_box_kg'] as $field) {
+            $netColumns[] = $this->po_net_field_exists($field) ? "COALESCE(m.{$field}, 0) AS {$field}" : "0 AS {$field}";
+        }
+        // Setiap lapisan hanya memproses barang PO terpilih. LIMIT mencegah optimizer
+        // menggabungkan kembali ekspresi berulang menjadi satu query yang sangat besar.
+        $limit = ' LIMIT 18446744073709551615';
+        $raw = "SELECT d.*, TRIM(COALESCE(m.satuan, '')) AS base_unit,
+                    m.isi AS master_isi, m.kemasan AS master_kemasan,
+                    (SELECT MAX(NULLIF(n.nama_barang, '')) FROM tbpo_barang n WHERE n.kode_barang=d.kd_barang) AS conversion_name,
+                    " . implode(', ', $netColumns) . "
+                FROM tbpo_detail_po d
+                LEFT JOIN tbpo_barang m ON m.id_barang=(SELECT MIN(b.id_barang) FROM tbpo_barang b WHERE b.kode_barang=d.kd_barang)
+                WHERE {$where}{$limit}";
+        $normalized = "SELECT p.*, {$this->po_unit_key_expr('p')} AS po_unit_key,
+                    {$this->po_unit_key_expr('p', 'base_unit')} AS base_unit_key,
+                    COALESCE(NULLIF(p.net_pack_btl_kg, 0), NULLIF(p.net_gr_ml, 0)/1000, 0) AS pack_net,
+                    COALESCE(NULLIF(p.net_box_kg, 0), NULLIF(p.net_box, 0)/1000, 0) AS box_net
+                FROM ({$raw}) p{$limit}";
+        $netValues = "SELECT p.*,
+                    CASE WHEN p.po_unit_key IN ('kg','ltr') THEN 1 WHEN p.po_unit_key IN ('gr','ml') THEN 0.001 WHEN p.po_unit_key='box' THEN p.box_net ELSE p.pack_net END AS source_net,
+                    CASE WHEN p.base_unit_key IN ('kg','ltr') THEN 1 WHEN p.base_unit_key IN ('gr','ml') THEN 0.001 WHEN p.base_unit_key='box' THEN p.box_net ELSE p.pack_net END AS base_net
+                FROM ({$normalized}) p{$limit}";
+        $netFactor = "SELECT p.*, CASE WHEN p.base_unit='' THEN 0 WHEN p.po_unit_key=p.base_unit_key THEN 1
+                    WHEN p.source_net>0 AND p.base_net>0 THEN p.source_net/NULLIF(p.base_net,0) ELSE 0 END AS net_factor
+                FROM ({$netValues}) p{$limit}";
+        $factor = "SELECT p.*, CASE WHEN p.net_factor>0 THEN p.net_factor
+                    WHEN COALESCE(p.qty_kecil,0)>0 AND COALESCE(p.qty,0)>0 THEN p.qty_kecil/p.qty
+                    WHEN p.po_unit_key='box' THEN CASE WHEN COALESCE(NULLIF(p.isi,0),NULLIF(p.master_isi,0),0)>0 THEN COALESCE(NULLIF(p.isi,0),NULLIF(p.master_isi,0),0) ELSE 1 END
+                    WHEN p.po_unit_key IN ('kg','ltr') THEN CASE WHEN COALESCE(NULLIF(p.kemasan,0),NULLIF(p.master_kemasan,0),0)>0 THEN 1000/COALESCE(NULLIF(p.kemasan,0),NULLIF(p.master_kemasan,0),0) ELSE 1 END
+                    ELSE 1 END AS conversion_factor
+                FROM ({$netFactor}) p{$limit}";
+        return "SELECT p.*, CASE WHEN p.net_factor>0 THEN ROUND(COALESCE(p.qty,0)*p.conversion_factor,2)
+                    WHEN COALESCE(p.qty_kecil,0)>0 THEN p.qty_kecil ELSE ROUND(COALESCE(p.qty,0)*p.conversion_factor,2) END AS order_small_qty
+                FROM ({$factor}) p{$limit}";
+    }
+
+    private function po_context_net_select_expr($alias)
+    {
+        return "{$alias}.base_unit, COALESCE({$alias}.satuan, '') AS po_unit,
+                CASE WHEN {$alias}.base_unit<>'' AND ({$alias}.net_factor>0 OR {$alias}.base_unit_key='pcs') THEN 1 ELSE 0 END AS conversion_ready,
+                {$alias}.net_gr_ml, {$alias}.net_pack_btl_kg, {$alias}.net_box, {$alias}.net_box_kg,
+                CASE WHEN {$alias}.net_factor>0 THEN 'master_net' ELSE 'legacy' END AS conversion_source";
+    }
+
     private function po_barang_conversion_join($alias = 'pb')
     {
-        return "(SELECT kode_barang, MAX(NULLIF(isi, 0)) AS isi, MAX(NULLIF(kemasan, 0)) AS kemasan
-                FROM tbpo_barang
-                GROUP BY kode_barang) {$alias}";
+        $netColumns = [];
+        foreach (['net_gr_ml', 'net_pack_btl_kg', 'net_box', 'net_box_kg'] as $field) {
+            $netColumns[] = $this->po_net_field_exists($field)
+                ? "COALESCE(b.{$field}, 0) AS {$field}" : "0 AS {$field}";
+        }
+
+        // Ambil satu record utuh agar net per pack dan per box tidak berasal dari duplikat berbeda.
+        return "(SELECT b.kode_barang, b.isi, b.kemasan, TRIM(COALESCE(b.satuan, '')) AS base_unit, " . implode(', ', $netColumns) . "
+                FROM tbpo_barang b
+                INNER JOIN (SELECT kode_barang, MIN(id_barang) AS id_barang FROM tbpo_barang GROUP BY kode_barang) chosen
+                    ON chosen.id_barang = b.id_barang) {$alias}";
+    }
+
+    private function po_master_net_factor_expr($detailAlias = 'pp', $barangAlias = 'pb')
+    {
+        $unit = $this->po_unit_key_expr($detailAlias);
+        $baseUnit = $this->po_unit_key_expr($barangAlias, 'base_unit');
+        $pack = "COALESCE(NULLIF({$barangAlias}.net_pack_btl_kg, 0), NULLIF({$barangAlias}.net_gr_ml, 0) / 1000, 0)";
+        $box = "COALESCE(NULLIF({$barangAlias}.net_box_kg, 0), NULLIF({$barangAlias}.net_box, 0) / 1000, 0)";
+        $sourceNet = "(CASE WHEN {$unit} IN ('kg', 'ltr') THEN 1 WHEN {$unit} IN ('gr', 'ml') THEN 0.001 WHEN {$unit} = 'box' THEN {$box} ELSE {$pack} END)";
+        $baseNet = "(CASE WHEN {$baseUnit} IN ('kg', 'ltr') THEN 1 WHEN {$baseUnit} IN ('gr', 'ml') THEN 0.001 WHEN {$baseUnit} = 'box' THEN {$box} ELSE {$pack} END)";
+
+        return "(CASE
+                    WHEN COALESCE({$barangAlias}.base_unit, '') = '' THEN 0
+                    WHEN {$unit} = {$baseUnit} THEN 1
+                    WHEN {$sourceNet} > 0 AND {$baseNet} > 0 THEN {$sourceNet} / NULLIF({$baseNet}, 0)
+                    ELSE 0
+                END)";
+    }
+
+    private function po_order_small_qty_expr($detailAlias = 'pp', $barangAlias = 'pb')
+    {
+        $netFactor = $this->po_master_net_factor_expr($detailAlias, $barangAlias);
+        $factor = $this->po_conversion_factor_expr($detailAlias, $barangAlias);
+        return "(CASE
+                    WHEN {$netFactor} > 0 THEN ROUND(COALESCE({$detailAlias}.qty, 0) * {$factor}, 2)
+                    WHEN COALESCE({$detailAlias}.qty_kecil, 0) > 0 THEN {$detailAlias}.qty_kecil
+                    ELSE ROUND(COALESCE({$detailAlias}.qty, 0) * {$factor}, 2)
+                END)";
+    }
+
+    private function po_net_select_expr($detailAlias = 'pp', $barangAlias = 'pb')
+    {
+        $factor = $this->po_master_net_factor_expr($detailAlias, $barangAlias);
+        $baseUnitKey = $this->po_unit_key_expr($barangAlias, 'base_unit');
+        return "COALESCE({$barangAlias}.base_unit, '') AS base_unit,
+                COALESCE({$detailAlias}.satuan, '') AS po_unit,
+                CASE WHEN COALESCE({$barangAlias}.base_unit, '') <> '' AND ({$factor} > 0 OR {$baseUnitKey} = 'pcs') THEN 1 ELSE 0 END AS conversion_ready,
+                COALESCE({$barangAlias}.net_gr_ml, 0) AS net_gr_ml,
+                COALESCE({$barangAlias}.net_pack_btl_kg, 0) AS net_pack_btl_kg,
+                COALESCE({$barangAlias}.net_box, 0) AS net_box,
+                COALESCE({$barangAlias}.net_box_kg, 0) AS net_box_kg,
+                CASE WHEN {$factor} > 0 THEN 'master_net' ELSE 'legacy' END AS conversion_source";
     }
 
     private function po_conversion_factor_expr($detailAlias = 'pp', $barangAlias = 'pb')
@@ -5286,8 +5393,10 @@ FROM (
                 END)";
         $isiExpr = "COALESCE(NULLIF({$detailAlias}.isi, 0), NULLIF({$barangAlias}.isi, 0), 0)";
         $kemasanExpr = "COALESCE(NULLIF({$detailAlias}.kemasan, 0), NULLIF({$barangAlias}.kemasan, 0), 0)";
+        $netFactor = $this->po_master_net_factor_expr($detailAlias, $barangAlias);
 
         return "(CASE
+                    WHEN {$netFactor} > 0 THEN {$netFactor}
                     WHEN COALESCE({$detailAlias}.qty_kecil, 0) > 0 AND COALESCE({$detailAlias}.qty, 0) > 0 THEN {$storedFactorExpr}
                     WHEN {$unitKeyExpr} = 'box'
                         THEN CASE WHEN {$isiExpr} > 0 THEN {$isiExpr} ELSE {$storedFactorExpr} END
@@ -5297,14 +5406,16 @@ FROM (
                 END)";
     }
 
-    private function po_unit_key_expr($detailAlias = 'pp')
+    private function po_unit_key_expr($detailAlias = 'pp', $unitField = 'satuan')
     {
-        $satuanExpr = "LOWER(TRIM(COALESCE({$detailAlias}.satuan, '')))";
+        $satuanExpr = "LOWER(TRIM(COALESCE({$detailAlias}.{$unitField}, '')))";
 
         return "(CASE
-                    WHEN {$satuanExpr} = 'box' THEN 'box'
+                    WHEN {$satuanExpr} IN ('box', 'zak', 'dus', 'karton') THEN 'box'
                     WHEN {$satuanExpr} IN ('kg', 'kgs', 'kilogram') THEN 'kg'
                     WHEN {$satuanExpr} IN ('ltr', 'lt', 'liter', 'litre', 'l', 'lr') THEN 'ltr'
+                    WHEN {$satuanExpr} IN ('gr', 'g', 'gram') THEN 'gr'
+                    WHEN {$satuanExpr} IN ('ml', 'mililiter', 'milliliter') THEN 'ml'
                     WHEN {$satuanExpr} IN ('pcs', 'pc', 'piece') THEN 'pcs'
                     ELSE 'pcs'
                 END)";
@@ -5324,20 +5435,16 @@ FROM (
 
     public function detail_po_received($nopo, $kdsup)
     {
-        $dimensiExpr = $this->po_conversion_factor_expr('a', 'pb');
-        $unitKeyExpr = $this->po_unit_key_expr('a');
-        $isiExpr = "COALESCE(NULLIF(a.isi, 0), NULLIF(pb.isi, 0), 0)";
-        $kemasanExpr = "COALESCE(NULLIF(a.kemasan, 0), NULLIF(pb.kemasan, 0), 0)";
+        $conversionSql = $this->po_conversion_context_sql('d.no_po = ? AND d.kd_suplier = ?');
+        $dimensiExpr = 'a.conversion_factor';
+        $unitKeyExpr = 'a.po_unit_key';
         $taxRateExpr = "COALESCE(NULLIF(po.tax, 0), 11)";
-        $qtyOrderKecilExpr = "(CASE
-                    WHEN COALESCE(a.qty_kecil, 0) > 0 THEN COALESCE(a.qty_kecil, 0)
-                    ELSE COALESCE(a.qty, 0) * {$dimensiExpr}
-                END)";
+        $qtyOrderKecilExpr = 'a.order_small_qty';
         $qtyOrderBoxExpr = "(CASE
                     WHEN {$unitKeyExpr} = 'box' AND {$dimensiExpr} > 0 THEN {$qtyOrderKecilExpr} / {$dimensiExpr}
                     ELSE 0
                 END)";
-        $qtyOrderKemasanExpr = "(CASE WHEN {$unitKeyExpr} IN ('kg', 'ltr') THEN (CASE WHEN {$kemasanExpr} > 0 THEN {$qtyOrderKecilExpr} / ({$kemasanExpr} / 1000) ELSE 0 END) ELSE 0 END)";
+        $qtyOrderKemasanExpr = "(CASE WHEN {$unitKeyExpr} IN ('kg', 'ltr') THEN {$qtyOrderKecilExpr} / NULLIF({$dimensiExpr}, 0) ELSE 0 END)";
         $qtyDiterimaKecilExpr = "COALESCE(r.qty_diterima, 0)";
         $qtyInKecilExpr = "(COALESCE(r.qty_diterima, 0) + COALESCE(tmp.qty_in, 0))";
         $qtyDiterimaBaseExpr = "(CASE WHEN {$dimensiExpr} > 0 THEN {$qtyDiterimaKecilExpr} / {$dimensiExpr} ELSE {$qtyDiterimaKecilExpr} END)";
@@ -5345,7 +5452,7 @@ FROM (
                     WHEN {$unitKeyExpr} = 'box' AND {$dimensiExpr} > 0 THEN {$qtyDiterimaKecilExpr} / {$dimensiExpr}
                     ELSE 0
                 END)";
-        $qtyDiterimaKemasanExpr = "(CASE WHEN {$unitKeyExpr} IN ('kg', 'ltr') THEN (CASE WHEN {$kemasanExpr} > 0 THEN {$qtyDiterimaKecilExpr} / ({$kemasanExpr} / 1000) ELSE 0 END) ELSE 0 END)";
+        $qtyDiterimaKemasanExpr = "(CASE WHEN {$unitKeyExpr} IN ('kg', 'ltr') THEN {$qtyDiterimaKecilExpr} / NULLIF({$dimensiExpr}, 0) ELSE 0 END)";
         $hargaSatuanExcludeExpr = "COALESCE(NULLIF(a.harga_satuan_kecil_exclude, 0), NULLIF(a.harga_satuan_exclude, 0), NULLIF(a.hrg_satuan, 0), 0)";
         $hargaSatuanIncludeExpr = "(CASE
                     WHEN LOWER(COALESCE(NULLIF(TRIM(a.keterangan_harga_ppn), ''), NULLIF(TRIM(po.keterangan_harga_ppn), ''), 'exclude')) = 'include'
@@ -5360,8 +5467,9 @@ FROM (
                 a.no_po,
                 a.kd_po,
                 a.kd_barang,
-                COALESCE(NULLIF(a.nama_barang, ''), b.nama_barang, '-') AS nama_barang,
+                COALESCE(NULLIF(a.nama_barang, ''), a.conversion_name, '-') AS nama_barang,
                 {$dimensiExpr} AS dimensi_br,
+                {$this->po_context_net_select_expr('a')},
                 {$qtyOrderKecilExpr} AS qty_kecil,
                 a.qty AS qty_besar,
                 a.satuan,
@@ -5399,15 +5507,7 @@ FROM (
                     ELSE 'FULL'
                 END AS status_barang
 
-            FROM tbpo_detail_po a
-            LEFT JOIN (
-                SELECT kode_barang, MAX(NULLIF(nama_barang, '')) AS nama_barang
-                FROM tbpo_barang
-                GROUP BY kode_barang
-            ) b
-                ON b.kode_barang = a.kd_barang
-            LEFT JOIN {$this->po_barang_conversion_join('pb')}
-                ON pb.kode_barang = a.kd_barang
+            FROM ({$conversionSql}) a
             LEFT JOIN tbpo_po po
                 ON po.no_po = a.no_po
                 AND po.kd_po = a.kd_po
@@ -5420,6 +5520,7 @@ FROM (
                     COUNT(DISTINCT h.id_lpb) AS total_lpb_record
                 FROM tb_lpb_detail d
                 INNER JOIN tb_lpb h ON h.id_lpb = d.id_lpb
+                WHERE h.no_po = ?
                 GROUP BY h.no_po, h.kd_po, d.kd_barang
             ) r 
                 ON r.no_po = a.no_po
@@ -5432,6 +5533,7 @@ FROM (
                     kd_barang,
                     SUM(qty_diterima) AS qty_in
                 FROM tb_tmp_po_received
+                WHERE kd_suplier = ? AND kd_po IN (SELECT kd_po FROM tbpo_detail_po WHERE no_po = ? AND kd_suplier = ?)
                 GROUP BY kd_po, kd_suplier, kd_barang
             ) tmp
                 ON tmp.kd_po = a.kd_po
@@ -5440,7 +5542,7 @@ FROM (
             WHERE a.no_po = ?
                 AND a.kd_suplier = ?";
 
-        return $this->db->query($sql, [$nopo, $kdsup])->result_array();
+        return $this->db->query($sql, [$nopo, $kdsup, $nopo, $kdsup, $nopo, $kdsup, $nopo, $kdsup])->result_array();
     }
 
     public function get_lpb_records_by_kd_po($kd_po, $recordedNomorLpbOnly = FALSE, $selectedIdLpb = 0)
@@ -7153,7 +7255,8 @@ FROM (
     public function get_tmp_po_received_item($kd_po, $kd_barang)
     {
         $this->normalize_tmp_po_received_ids(['kd_po' => $kd_po, 'kd_barang' => $kd_barang]);
-        $dimensiExpr = $this->po_conversion_factor_expr('pp', 'pb');
+        $conversionSql = $this->po_conversion_context_sql('d.kd_po = ? AND d.kd_barang = ?');
+        $dimensiExpr = 'pp.conversion_factor';
 
         $sql = "SELECT
                 t.id_tmp_recieved,
@@ -7166,7 +7269,9 @@ FROM (
                     ELSE t.qty_diterima
                 END AS qty_diterima,
                 t.qty_diterima AS qty_diterima_kecil,
-                t.satuan,
+                COALESCE(NULLIF(pp.base_unit, ''), t.satuan) AS satuan,
+                COALESCE(pp.satuan, '') AS po_unit,
+                COALESCE(pp.base_unit, '') AS base_unit,
                 t.no_lot,
                 t.expired_date,
                 t.harga_satuan,
@@ -7174,17 +7279,15 @@ FROM (
                 t.total_harga,
                 {$dimensiExpr} AS dimensi_br
             FROM tb_tmp_po_received t
-            LEFT JOIN tbpo_detail_po pp
+            LEFT JOIN ({$conversionSql}) pp
                 ON pp.kd_po = t.kd_po
                 AND pp.kd_barang = t.kd_barang
                 AND pp.kd_suplier = t.kd_suplier
-            LEFT JOIN {$this->po_barang_conversion_join('pb')}
-                ON pb.kode_barang = t.kd_barang
             WHERE t.kd_po = ?
                 AND t.kd_barang = ?
             ORDER BY t.id_tmp_recieved ASC";
 
-        return $this->db->query($sql, [$kd_po, $kd_barang])->result_array();
+        return $this->db->query($sql, [$kd_po, $kd_barang, $kd_po, $kd_barang])->result_array();
     }
 
     public function replace_tmp_po_received_item($kd_po, $kd_barang, $rows)
@@ -7345,20 +7448,23 @@ FROM (
     public function get_tmp_po_received_summary($no_po, $kd_suplier)
     {
         $this->normalize_tmp_po_received_ids(['no_po' => $no_po, 'kd_suplier' => $kd_suplier]);
-        $dimensiExpr = $this->po_conversion_factor_expr('pp', 'pb');
+        $conversionSql = $this->po_conversion_context_sql('d.no_po = ? AND d.kd_suplier = ?');
+        $dimensiExpr = 'pp.conversion_factor';
 
         $sql = "SELECT
                 t.id_tmp_recieved,
                 t.id_tmp_recieved AS id_tmp_received,
                 t.kd_po,
                 t.kd_barang,
-                COALESCE(NULLIF(pp.nama_barang, ''), mb.nama_barang, '-') AS nama_barang,
+                COALESCE(NULLIF(pp.nama_barang, ''), pp.conversion_name, '-') AS nama_barang,
                 CASE
                     WHEN {$dimensiExpr} > 0 THEN t.qty_diterima / {$dimensiExpr}
                     ELSE t.qty_diterima
                 END AS qty_diterima,
                 t.qty_diterima AS qty_diterima_kecil,
-                t.satuan,
+                COALESCE(NULLIF(pp.base_unit, ''), t.satuan) AS satuan,
+                COALESCE(pp.satuan, '') AS po_unit,
+                COALESCE(pp.base_unit, '') AS base_unit,
                 t.no_lot,
                 t.expired_date,
                 t.harga_satuan,
@@ -7366,42 +7472,37 @@ FROM (
                 t.total_harga,
                 {$dimensiExpr} AS dimensi_br
             FROM tb_tmp_po_received t
-            INNER JOIN tbpo_detail_po pp
+            INNER JOIN ({$conversionSql}) pp
                 ON pp.kd_po = t.kd_po
                 AND pp.kd_barang = t.kd_barang
                 AND pp.kd_suplier = t.kd_suplier
-            LEFT JOIN (
-                SELECT kode_barang, MAX(NULLIF(nama_barang, '')) AS nama_barang
-                FROM tbpo_barang
-                GROUP BY kode_barang
-            ) mb
-                ON mb.kode_barang = t.kd_barang
-            LEFT JOIN {$this->po_barang_conversion_join('pb')}
-                ON pb.kode_barang = t.kd_barang
             WHERE pp.no_po = ?
                 AND t.kd_suplier = ?
             ORDER BY t.kd_barang ASC, t.id_tmp_recieved ASC";
 
-        return $this->db->query($sql, [$no_po, $kd_suplier])->result_array();
+        return $this->db->query($sql, [$no_po, $kd_suplier, $no_po, $kd_suplier])->result_array();
     }
 
     public function get_tmp_po_received_summary_by_item($kd_po, $kd_barang)
     {
         $this->normalize_tmp_po_received_ids(['kd_po' => $kd_po, 'kd_barang' => $kd_barang]);
-        $dimensiExpr = $this->po_conversion_factor_expr('pp', 'pb');
+        $conversionSql = $this->po_conversion_context_sql('d.kd_po = ? AND d.kd_barang = ?');
+        $dimensiExpr = 'pp.conversion_factor';
 
         $sql = "SELECT
                 t.id_tmp_recieved,
                 t.id_tmp_recieved AS id_tmp_received,
                 t.kd_po,
                 t.kd_barang,
-                COALESCE(NULLIF(pp.nama_barang, ''), mb.nama_barang, '-') AS nama_barang,
+                COALESCE(NULLIF(pp.nama_barang, ''), pp.conversion_name, '-') AS nama_barang,
                 CASE
                     WHEN {$dimensiExpr} > 0 THEN t.qty_diterima / {$dimensiExpr}
                     ELSE t.qty_diterima
                 END AS qty_diterima,
                 t.qty_diterima AS qty_diterima_kecil,
-                t.satuan,
+                COALESCE(NULLIF(pp.base_unit, ''), t.satuan) AS satuan,
+                COALESCE(pp.satuan, '') AS po_unit,
+                COALESCE(pp.base_unit, '') AS base_unit,
                 t.no_lot,
                 t.expired_date,
                 t.harga_satuan,
@@ -7409,23 +7510,15 @@ FROM (
                 t.total_harga,
                 {$dimensiExpr} AS dimensi_br
             FROM tb_tmp_po_received t
-            LEFT JOIN tbpo_detail_po pp
+            LEFT JOIN ({$conversionSql}) pp
                 ON pp.kd_po = t.kd_po
                 AND pp.kd_barang = t.kd_barang
                 AND pp.kd_suplier = t.kd_suplier
-            LEFT JOIN (
-                SELECT kode_barang, MAX(NULLIF(nama_barang, '')) AS nama_barang
-                FROM tbpo_barang
-                GROUP BY kode_barang
-            ) mb
-                ON mb.kode_barang = t.kd_barang
-            LEFT JOIN {$this->po_barang_conversion_join('pb')}
-                ON pb.kode_barang = t.kd_barang
             WHERE t.kd_po = ?
                 AND t.kd_barang = ?
             ORDER BY t.id_tmp_recieved ASC";
 
-        return $this->db->query($sql, [$kd_po, $kd_barang])->result_array();
+        return $this->db->query($sql, [$kd_po, $kd_barang, $kd_po, $kd_barang])->result_array();
     }
 
     public function delete_tmp_po_received_row($idTmpReceived, $kdSuplier = '', $noPo = '')
@@ -7465,11 +7558,9 @@ FROM (
 
     public function get_po_remaining_qty($no_po, $kd_suplier)
     {
-        $dimensiExpr = $this->po_conversion_factor_expr('pp', 'pb');
-        $qtyOrderKecilExpr = "(CASE
-                    WHEN COALESCE(pp.qty_kecil, 0) > 0 THEN COALESCE(pp.qty_kecil, 0)
-                    ELSE COALESCE(pp.qty, 0) * {$dimensiExpr}
-                END)";
+        $conversionSql = $this->po_conversion_context_sql('d.no_po = ? AND d.kd_suplier = ?');
+        $dimensiExpr = 'pp.conversion_factor';
+        $qtyOrderKecilExpr = 'pp.order_small_qty';
 
         $sql = "SELECT
                 pp.kd_po,
@@ -7483,9 +7574,7 @@ FROM (
                 END AS qty_sisa,
                 GREATEST({$qtyOrderKecilExpr} - COALESCE(rcv.qty_diterima, 0), 0) AS qty_kecil_sisa,
                 {$dimensiExpr} AS dimensi_br
-            FROM tbpo_detail_po pp
-            LEFT JOIN {$this->po_barang_conversion_join('pb')}
-                ON pb.kode_barang = pp.kd_barang
+            FROM ({$conversionSql}) pp
             LEFT JOIN (
                 SELECT
                     h.no_po,
@@ -7493,6 +7582,7 @@ FROM (
                     SUM(d.qty_diterima) AS qty_diterima
                 FROM tb_lpb_detail d
                 INNER JOIN tb_lpb h ON h.id_lpb = d.id_lpb
+                WHERE h.no_po = ?
                 GROUP BY h.no_po, d.kd_barang
             ) rcv
                 ON rcv.no_po = pp.no_po
@@ -7501,16 +7591,14 @@ FROM (
                 AND pp.kd_suplier = ?
         ";
 
-        return $this->db->query($sql, [$no_po, $kd_suplier])->result_array();
+        return $this->db->query($sql, [$no_po, $kd_suplier, $no_po, $no_po, $kd_suplier])->result_array();
     }
 
     public function get_po_remaining_qty_by_item($kd_po, $kd_barang)
     {
-        $dimensiExpr = $this->po_conversion_factor_expr('pp', 'pb');
-        $qtyOrderKecilExpr = "(CASE
-                    WHEN COALESCE(pp.qty_kecil, 0) > 0 THEN COALESCE(pp.qty_kecil, 0)
-                    ELSE COALESCE(pp.qty, 0) * {$dimensiExpr}
-                END)";
+        $conversionSql = $this->po_conversion_context_sql('d.kd_po = ? AND d.kd_barang = ?');
+        $dimensiExpr = 'pp.conversion_factor';
+        $qtyOrderKecilExpr = 'pp.order_small_qty';
 
         $sql = "SELECT
                 pp.no_po,
@@ -7518,6 +7606,8 @@ FROM (
                 pp.kd_po,
                 pp.kd_barang,
                 pp.satuan,
+                COALESCE(pp.hrg_satuan, 0) AS hrg_satuan,
+                {$this->po_context_net_select_expr('pp')},
                 {$qtyOrderKecilExpr} AS qty_order,
                 COALESCE(rcv.qty_diterima, 0) AS qty_diterima,
                 CASE
@@ -7527,9 +7617,7 @@ FROM (
                 END AS qty_sisa,
                 GREATEST({$qtyOrderKecilExpr} - COALESCE(rcv.qty_diterima, 0), 0) AS qty_kecil_sisa,
                 {$dimensiExpr} AS dimensi_br
-            FROM tbpo_detail_po pp
-            LEFT JOIN {$this->po_barang_conversion_join('pb')}
-                ON pb.kode_barang = pp.kd_barang
+            FROM ({$conversionSql}) pp
             LEFT JOIN (
                 SELECT
                     h.no_po,
@@ -7537,6 +7625,7 @@ FROM (
                     SUM(d.qty_diterima) AS qty_diterima
                 FROM tb_lpb_detail d
                 INNER JOIN tb_lpb h ON h.id_lpb = d.id_lpb
+                WHERE h.no_po IN (SELECT no_po FROM tbpo_detail_po WHERE kd_po = ? AND kd_barang = ?)
                 GROUP BY h.no_po, d.kd_barang
             ) rcv
                 ON rcv.no_po = pp.no_po
@@ -7546,7 +7635,7 @@ FROM (
             LIMIT 1
         ";
 
-        return $this->db->query($sql, [$kd_po, $kd_barang])->row_array();
+        return $this->db->query($sql, [$kd_po, $kd_barang, $kd_po, $kd_barang, $kd_po, $kd_barang])->row_array();
     }
 
     public function get_tmp_po_received_posting_rows($no_po, $kd_suplier)

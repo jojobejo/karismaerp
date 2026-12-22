@@ -51,7 +51,9 @@ class M_PoSync extends M_Api
             if ($missing) throw new RuntimeException('Skema integrasi belum siap: '.implode(', ',$missing).'. Terapkan migrasi audit/prefix sesuai panduan upload.');
             $active=$this->db->where('source_system',$this->source)->where('status','RUNNING')->order_by('id','DESC')->get('tbpo_sync_runs',1)->row_array();
             $progress=$active ? json_decode($active['summary'] ?: '{}',true) : null;
-            $resumable=$active && isset($progress['next_cursor'],$progress['statistics']) && array_key_exists('upper_id',$progress);
+            // Checkpoint dari endpoint berbeda wajib dipindai ulang sejak awal.
+            $resumable=$active && isset($progress['next_cursor'],$progress['statistics']) && array_key_exists('upper_id',$progress)
+                && ($progress['source_url'] ?? null) === $this->config->item('po_source_url');
             if ($automatic && !$resumable) {
                 $last = $this->db->where('source_system',$this->source)->where('status','SUCCESS')->order_by('id','DESC')->get('tbpo_sync_runs',1)->row_array();
                 if ($last && time()-strtotime($last['finished_at']) < (int)$this->config->item('po_sync_interval')) {
@@ -69,7 +71,7 @@ class M_PoSync extends M_Api
             } else {
                 if ($active) {
                     $this->must($this->db->where('id',$active['id'])->update('tbpo_sync_runs',[
-                        'status'=>'FAILED','finished_at'=>date('Y-m-d H:i:s'),'message'=>'Eksekusi lama terputus tanpa checkpoint; pemindaian dimulai ulang.'
+                        'status'=>'FAILED','finished_at'=>date('Y-m-d H:i:s'),'message'=>'Checkpoint lama tidak sesuai atau sumber berubah; pemindaian dimulai ulang.'
                     ]));
                 }
                 $this->must($this->db->insert('tbpo_sync_runs',['source_system'=>$this->source,'actor'=>$this->actor,'status'=>'RUNNING','started_at'=>date('Y-m-d H:i:s')]));
@@ -104,7 +106,8 @@ class M_PoSync extends M_Api
                 if ($page['has_more'] && $next <= $cursor) throw new RuntimeException('Cursor API tidak bergerak.');
                 $cursor = $next; $upper = (int)$page['upper_id'];
                 // Checkpoint hanya setelah satu halaman selesai; scan belum lengkap tidak menandai sumber hilang.
-                $checkpoint=['next_cursor'=>$cursor,'upper_id'=>$upper,'statistics'=>$this->statistics];
+                $checkpoint=['next_cursor'=>$cursor,'upper_id'=>$upper,'statistics'=>$this->statistics,
+                    'source_url'=>$this->config->item('po_source_url')];
                 $this->must($this->db->where('id',$this->runId)->update('tbpo_sync_runs',[
                     'summary'=>$this->encode($checkpoint),'message'=>'Pemindaian berjalan; cursor '.$cursor
                 ]));

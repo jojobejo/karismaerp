@@ -921,6 +921,28 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                                             <input type="hidden" id="note_barang" name="note_barang" value="">
                                             <input type="hidden" id="notepo" name="notepo" value="">
 
+                                            <div class="purchasing-section-card mb-3">
+                                                <div class="purchasing-section-title">
+                                                    <i class="fas fa-weight text-primary"></i> Informasi Net Barang
+                                                </div>
+                                                <div class="purchasing-section-subtitle">
+                                                    Isi nilai net sesuai spesifikasi barang. Nilai diisi manual tanpa konversi otomatis.
+                                                </div>
+                                                <div class="row">
+                                                    <?php foreach ([
+                                                        'net_gr_ml' => 'Net (gr/ml)',
+                                                        'net_pack_btl_kg' => 'Net /Pack -Btl (Kg)',
+                                                        'net_box' => 'Net /Box',
+                                                        'net_box_kg' => 'Net /Box (Kg)',
+                                                    ] as $netField => $netLabel) : ?>
+                                                        <div class="col-md-6 col-xl-3 form-group mb-2">
+                                                            <label for="<?= $netField ?>"><?= $netLabel ?></label>
+                                                            <input type="number" class="form-control purchasing-net-input" id="<?= $netField ?>" name="<?= $netField ?>" min="0" max="999999999.999999" step="0.000001" value="0" <?= !$canPurchasingEdit ? 'disabled' : '' ?>>
+                                                        </div>
+                                                    <?php endforeach; ?>
+                                                </div>
+                                            </div>
+
                                             <div class="purchasing-card-grid">
                                                 <div class="purchasing-section-card">
                                                     <div class="purchasing-section-title">
