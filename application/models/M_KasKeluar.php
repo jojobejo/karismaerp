@@ -9,24 +9,29 @@ class M_KasKeluar extends CI_Model
         $this->load->database();
     }
 
-    public function generate_ref_no($idAkunKas = null)
+    public function generate_ref_no($idAkunKas = null, $transactionDate = null)
     {
         $account = null;
         if ((int)$idAkunKas > 0) {
-            $account = $this->db->select('kode_akun, tipe_kontrol')
+            $account = $this->db->select('kode_akun, nama_akun, tipe_kontrol')
                 ->where('id_akun', (int)$idAkunKas)
                 ->get('tbkeu_akun')->row_array();
         }
 
         $accountCode = strtoupper(trim((string)($account['kode_akun'] ?? 'A')));
         $accountType = strtoupper(trim((string)($account['tipe_kontrol'] ?? 'KAS')));
-        $accountPrefix = (strpos($accountCode, 'Q') === 0) ? 'Q' : 'A';
+        $accountName = strtoupper(trim((string)($account['nama_akun'] ?? '')));
+        $accountPrefix = (strpos($accountCode, 'Q') === 0 || preg_match('/^Q(?:\s|$)/', $accountName)) ? 'Q' : 'A';
         $transactionPrefix = ($accountType === 'BANK') ? 'MR' : 'KK';
         if ($accountPrefix === 'A') {
             $transactionPrefix = ($accountType === 'BANK') ? 'AMR' : 'AKK';
         }
 
-        $dateStr = date('dmy');
+        $date = DateTime::createFromFormat('!Y-m-d', (string)$transactionDate);
+        if (!$date || $date->format('Y-m-d') !== (string)$transactionDate) {
+            $date = new DateTime('today');
+        }
+        $dateStr = $date->format('dmy');
         $prefix = $transactionPrefix . $dateStr . '-';
         $rows = $this->db->select('no_referensi')
             ->like('no_referensi', $prefix, 'after')

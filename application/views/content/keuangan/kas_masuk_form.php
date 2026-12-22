@@ -279,7 +279,13 @@
                                     <div class="col-sm-9">
                                         <?php $tanggalIso = $header ? $header['tanggal'] : date('Y-m-d'); ?>
                                         <input type="hidden" name="tanggal" id="tanggal" value="<?= html_escape($tanggalIso) ?>">
-                                        <input type="text" class="form-control form-control-zahir w-100" id="tanggal_keyboard" value="<?= html_escape(date('d/m/Y', strtotime($tanggalIso))) ?>" inputmode="numeric" autocomplete="off" placeholder="DD/MM/YYYY" aria-label="Tanggal, format hari bulan tahun" required>
+                                        <div class="d-flex align-items-center" style="gap:6px;">
+                                            <input type="text" class="form-control form-control-zahir text-center" id="tanggal_hari" value="<?= html_escape(date('d', strtotime($tanggalIso))) ?>" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="Hari" title="Hari" style="max-width:62px;" required>
+                                            <span>/</span>
+                                            <input type="text" class="form-control form-control-zahir text-center" id="tanggal_bulan" value="<?= html_escape(date('m', strtotime($tanggalIso))) ?>" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="Bulan" title="Bulan" style="max-width:62px;" required>
+                                            <span>/</span>
+                                            <input type="text" class="form-control form-control-zahir text-center" id="tanggal_tahun" value="<?= html_escape(date('Y', strtotime($tanggalIso))) ?>" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Tahun" title="Tahun" style="max-width:86px;" required>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -524,7 +530,7 @@ $(document).ready(function() {
     let referenceRequest = 0;
     function refreshReferenceNumber(accountId) {
         let requestId = ++referenceRequest;
-        $.getJSON("<?= base_url('keuangan/kas_masuk/ref_no_ajax') ?>", {id_akun_kas: accountId}, function(response) {
+        $.getJSON("<?= base_url('keuangan/kas_masuk/ref_no_ajax') ?>", {id_akun_kas: accountId, tanggal: $('#tanggal').val()}, function(response) {
             if (requestId === referenceRequest && response.success && !$('#id_kas_masuk').val()) {
                 $('#no_referensi').val(response.ref_no || '');
             }
@@ -536,27 +542,30 @@ $(document).ready(function() {
         let month = String(date.getMonth() + 1).padStart(2, '0');
         let day = String(date.getDate()).padStart(2, '0');
         $('#tanggal').val(year + '-' + month + '-' + day);
-        $('#tanggal_keyboard').val(day + '/' + month + '/' + year);
+        $('#tanggal_hari').val(day);
+        $('#tanggal_bulan').val(month);
+        $('#tanggal_tahun').val(year);
     }
 
-    $('#tanggal_keyboard').on('input change blur', function() {
-        let match = this.value.trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
-        if (!match) {
+    $('#tanggal_hari, #tanggal_bulan, #tanggal_tahun').on('input change blur', function() {
+        let day = Number($('#tanggal_hari').val());
+        let month = Number($('#tanggal_bulan').val());
+        let year = Number($('#tanggal_tahun').val());
+        if ($('#tanggal_hari').val().length < 1 || $('#tanggal_bulan').val().length < 1 || $('#tanggal_tahun').val().length !== 4) {
             $('#tanggal').val('');
             return;
         }
-        let day = Number(match[1]), month = Number(match[2]), year = Number(match[3]);
         let date = new Date(year, month - 1, day);
         if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
             let mm = String(month).padStart(2, '0');
             let dd = String(day).padStart(2, '0');
             $('#tanggal').val(year + '-' + mm + '-' + dd);
-        } else {
-            $('#tanggal').val('');
-        }
+            let accountId = $('#id_akun_kas').val();
+            if (accountId && !$('#id_kas_masuk').val()) refreshReferenceNumber(accountId);
+        } else $('#tanggal').val('');
     });
 
-    $('#tanggal_keyboard').on('keydown', function(event) {
+    $('#tanggal_hari, #tanggal_bulan, #tanggal_tahun').on('keydown', function(event) {
         if (event.key !== '+' && event.key !== '-' && event.key !== '=' && event.key !== '_') return;
         event.preventDefault();
         let current = $('#tanggal').val();
@@ -565,6 +574,8 @@ $(document).ready(function() {
         let direction = (event.key === '+' || event.key === '=') ? 1 : -1;
         date.setDate(date.getDate() + direction);
         setTanggalKeyboard(date);
+        let accountId = $('#id_akun_kas').val();
+        if (accountId && !$('#id_kas_masuk').val()) refreshReferenceNumber(accountId);
     });
 
     $('#form-kas-masuk').on('keydown', function(event) {
@@ -573,14 +584,13 @@ $(document).ready(function() {
             return $(this).attr('tabindex') !== '-1' && !$(this).is('#total_amount_display');
         });
         if (!fields.length) return;
-        let first = fields[0], last = fields[fields.length - 1];
-        if (event.shiftKey && (document.activeElement === first || document.activeElement === this)) {
-            event.preventDefault();
-            last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first.focus();
-        }
+        let currentIndex = fields.index(document.activeElement);
+        let nextIndex = event.shiftKey ? currentIndex - 1 : currentIndex + 1;
+        if (currentIndex < 0) nextIndex = event.shiftKey ? fields.length - 1 : 0;
+        if (nextIndex < 0) nextIndex = fields.length - 1;
+        if (nextIndex >= fields.length) nextIndex = 0;
+        event.preventDefault();
+        fields.eq(nextIndex).trigger('focus');
     });
 
     $('#modalLookupAkun').on('shown.bs.modal', function() {
@@ -769,7 +779,7 @@ $(document).ready(function() {
         $.ajax({
             url: "<?= base_url('keuangan/kas_masuk/ref_no_ajax') ?>",
             type: "GET",
-            data: {id_akun_kas: $('#id_akun_kas').val()},
+            data: {id_akun_kas: $('#id_akun_kas').val(), tanggal: $('#tanggal').val()},
             dataType: "json",
             success: function(res) {
                 if (res.success && res.ref_no) {
