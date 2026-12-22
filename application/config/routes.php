@@ -1487,3 +1487,7 @@ $route['admin/access_log/update_location']                   = 'admin/C_Access_l
 
 
 
+
+$route['po-sync/adopt-legacy'] = 'api/C_PoSync/adopt_legacy';
+
+$route['po-sync/verify-live'] = 'api/C_PoSync/verify_live';

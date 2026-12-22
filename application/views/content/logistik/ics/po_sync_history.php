@@ -3,8 +3,14 @@
 $escape=function($value){return htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');};
 $pretty=function($value){$json=json_decode((string)$value,true);return $json===null?$value:json_encode($json,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);};
 ?>
-<div class="content-wrapper"><section class="content p-3">
-    <h1 class="h4">Riwayat Sinkronisasi PO</h1>
+<body class="hold-transition sidebar-mini sidebar-collapse"><div class="wrapper">
+<?php $this->load->view('partial/main/navbar'); $this->load->view('partial/main/sidebar'); ?>
+<style>
+.po-sync-page {padding:24px;max-width:1600px;margin:auto}.po-sync-page h1{font-weight:700;color:#18334d}.po-sync-page .card{border:0;border-radius:12px;box-shadow:0 2px 12px #18334d0d}.po-sync-page .card-header{font-weight:600;background:white;border-bottom:1px solid #edf1f5;padding:16px 20px}.po-sync-page pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto;background:#f5f7fa;padding:14px;font-size:12px;border-radius:8px}.po-sync-page th{white-space:nowrap;background:#f5f7fa;color:#526579;font-size:12px;text-transform:uppercase}.po-sync-page td{vertical-align:middle;font-size:13px}.po-sync-page .sync-stat{background:white;border:1px solid #e6edf3;border-radius:12px;padding:16px;height:100%}.sync-stat strong{display:block;font-size:28px;color:#18334d}.po-sync-page summary{cursor:pointer}.po-sync-page .form-inline{gap:8px}.po-sync-page .table-responsive{padding:0}.po-sync-page .table{margin-bottom:0}.po-sync-page .sync-stat small{color:#60768a}@media(max-width:767px){.po-sync-page{padding:16px}.po-sync-page .form-control{width:100%}.po-sync-page .form-inline{display:grid}}
+</style>
+<div class="content-wrapper"><section class="content po-sync-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-start mb-3"><div><h1 class="h4 mb-1">Sinkronisasi PO</h1><p class="text-muted">Kiupobaru → KarismaERP · PO komersil DONE yang sudah ACC direktur</p></div><span class="badge badge-light p-2">Pembaruan berkala setiap 5 menit</span></div>
+    <div class="row mb-3"><?php $counts=array_column($stateCounts??[],'total','state'); foreach (['APPLIED'=>'PO tersinkron','CONFLICT'=>'Perlu rekonsiliasi','NEEDS_MAPPING'=>'Verifikasi supplier','SOURCE_MISSING'=>'Tidak ditemukan di sumber'] as $k=>$label): ?><div class="col-6 col-lg-3 mb-2"><div class="sync-stat"><small><?= $escape($label) ?></small><strong><?= number_format((int)($counts[$k]??0)) ?></strong></div></div><?php endforeach ?></div>
     <?php if (!empty($syncError)): ?><div class="alert alert-warning" role="alert"><?= $escape($syncError) ?></div><?php endif; ?>
     <?php if (!empty($po_auto_sync_enabled)) $this->load->view('content/logistik/ics/po_sync_auto'); ?>
     <a href="<?= base_url('ics/icspo') ?>" class="btn btn-secondary mb-3">Kembali ke Data PO</a>
@@ -19,12 +25,12 @@ $pretty=function($value){$json=json_decode((string)$value,true);return $json===n
             <?php endforeach; ?>
         </select><button class="btn btn-primary">Tampilkan</button>
     </form>
-    <div class="card"><div class="card-header">Record sumber</div><div class="card-body table-responsive">
+    <div class="card"><div class="card-header">Daftar PO sumber <small class="text-muted ml-2">50 PO per halaman · buka log untuk memeriksa perubahan</small></div><div class="card-body table-responsive">
         <table class="table table-sm table-bordered"><thead><tr><th>Record</th><th>Entitas / ID sumber</th><th>Kode PO</th><th>Record ERP</th><th>Kondisi</th><th>Waktu</th><th>Riwayat</th></tr></thead><tbody>
         <?php foreach ($records as $record): ?><tr>
             <td><?= (int)$record['id'] ?></td><td><?= $escape($record['entity'].' / '.$record['source_id']) ?></td>
             <td><?= $escape($record['kd_po']) ?></td><td><?= $escape($record['local_table'].' #'.$record['local_id']) ?></td>
-            <td><?= $escape($record['state']) ?></td><td><?= $escape($record['updated_at']) ?></td>
+            <td><span class="badge badge-<?= $record['state']==='APPLIED'?'success':($record['state']==='CONFLICT'?'warning':'secondary') ?>"><?= $escape($record['state']) ?></span></td><td><?= $escape($record['updated_at']) ?></td>
             <td><a href="<?= base_url('ics/po-sync-history').'?record_id='.(int)$record['id'] ?>">Buka log</a>
             <details><summary>Snapshot sumber</summary><pre><?= $escape($pretty($record['payload'])) ?></pre></details></td>
         </tr><?php endforeach; ?>
@@ -49,17 +55,30 @@ $pretty=function($value){$json=json_decode((string)$value,true);return $json===n
             <div class="col-md-6"><strong>Sesudah</strong><pre><?= $escape($pretty($change['after_data'])) ?></pre></div></div>
         </details><?php endforeach; ?>
     </div></div><?php endif; ?>
-    <div class="card"><div class="card-header">20 eksekusi terakhir</div><div class="card-body">
+    <div class="card"><div class="card-header">Riwayat proses <small class="text-muted">20 eksekusi terakhir</small></div><div class="card-body">
         <?php foreach ($runs as $run): ?><details class="border p-2 mb-1"><summary><?= $escape('#'.$run['id'].' '.$run['started_at'].' — '.$run['status'].' — '.$run['actor']) ?></summary>
-            <pre><?= $escape($pretty($run['summary'])) ?></pre>
+            <?php $summary=json_decode($run['summary']?:'{}',true)?:[]; $stats=$summary['statistics']??$summary; ?>
+            <div class="d-flex flex-wrap mt-2 mb-2" style="gap:16px"><?php foreach (['inserted'=>'Baru','updated'=>'Diperbarui','skipped'=>'Tetap / dilewati','conflicts'=>'Konflik','failed'=>'Gagal'] as $field=>$label): ?><span><?= $escape($label) ?> <strong><?= (int)($stats[$field]??0) ?></strong></span><?php endforeach ?></div>
+            <p class="text-muted mb-1"><?= $escape($run['message']??'') ?></p><details><summary>Detail proses</summary><pre><?= $escape($pretty($run['summary'])) ?></pre></details>
             <?php $errors=$this->db->where('run_id',$run['id'])->where('action','ERROR')->limit(50)->get('tbpo_sync_changes')->result_array(); ?>
             <?php foreach ($errors as $error): ?><p class="text-danger"><?= $escape($error['kd_po'].' '.$error['changed_fields']) ?></p><?php endforeach; ?>
         </details><?php endforeach; ?>
     </div></div>
-</section></div>
+</section></div></div>
 <script>
 // Teks hasil API tidak dirender sebagai HTML.
 (function(){
+    function csrfBody(body) {
+        var panel=document.getElementById('poAutoSync');
+        body.set(panel ? panel.dataset.csrfName : <?= json_encode($this->security->get_csrf_token_name()) ?>, panel ? panel.dataset.csrfHash : (window.poSyncCsrf || <?= json_encode($this->security->get_csrf_hash()) ?>));
+        return body;
+    }
+    function updateCsrf(result) {
+        if (!result.csrf_hash) return;
+        window.poSyncCsrf=result.csrf_hash;
+        var panel=document.getElementById('poAutoSync');
+        if(panel){panel.dataset.csrfName=result.csrf_name;panel.dataset.csrfHash=result.csrf_hash;}
+    }
     var reconcile=document.getElementById('reconcilePoForm');
     if(reconcile)reconcile.addEventListener('submit',async function(event){
         event.preventDefault();
@@ -68,8 +87,8 @@ $pretty=function($value){$json=json_decode((string)$value,true);return $json===n
         try {
             var body=new URLSearchParams(new FormData(reconcile));
             body.set(<?= json_encode($this->security->get_csrf_token_name()) ?>,<?= json_encode($this->security->get_csrf_hash()) ?>);
-            var response=await fetch(<?= json_encode(base_url('ics/po-sync-reconcile')) ?>,{method:'POST',credentials:'same-origin',body:body});
-            var result=await response.json(); status.textContent=result.message;
+            var response=await (window.poSyncFetch || fetch)(<?= json_encode(base_url('ics/po-sync-reconcile')) ?>,{method:'POST',credentials:'same-origin',body:csrfBody(body)});
+            var result=await response.json(); updateCsrf(result); status.textContent=result.message;
         } catch(error) {status.textContent='Hasil belum dapat dibaca. Periksa log sebelum mengulang.';}
         finally {button.disabled=false;}
     });
@@ -82,8 +101,8 @@ $pretty=function($value){$json=json_decode((string)$value,true);return $json===n
         try {
             var body=new URLSearchParams();
             body.set(<?= json_encode($this->security->get_csrf_token_name()) ?>,<?= json_encode($this->security->get_csrf_hash()) ?>);
-            var response=await fetch(<?= json_encode(base_url('sync_pre_po_erp')) ?>,{method:'POST',credentials:'same-origin',body:body});
-            var data=await response.json();
+            var response=await (window.poSyncFetch || fetch)(<?= json_encode(base_url('sync_pre_po_erp')) ?>,{method:'POST',credentials:'same-origin',body:csrfBody(body)});
+            var data=await response.json(); updateCsrf(data);
             result.textContent=data.message+' Tambah: '+(data.inserted||0)+', perbarui: '+(data.updated||0)+', konflik: '+(data.conflicts||0)+'. Muat ulang untuk melihat log terbaru.';
         } catch(error) { result.textContent='Hasil belum dapat dibaca. Periksa riwayat eksekusi sebelum mengulang.'; }
         finally {button.disabled=false;}

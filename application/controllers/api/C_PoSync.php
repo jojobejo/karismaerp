@@ -44,6 +44,24 @@ class C_PoSync extends CI_Controller
         catch (Throwable $error) { fwrite(STDERR,$error->getMessage().PHP_EOL); exit(1); }
     }
 
+    public function verify_live()
+    {
+        if (!is_cli()) { show_404(); return; }
+        set_time_limit(0);
+        $this->load->model('Api/M_PoSync');
+        require APPPATH.'../scripts/po_live_sync_test.php';
+        try { verifyLivePoSync($this,$this->M_PoSync); }
+        catch(Throwable $e) { fwrite(STDERR,$e->getMessage().PHP_EOL); exit(1); }
+    }
+
+    public function adopt_legacy()
+    {
+        if (!is_cli()) { show_404(); return; }
+        $this->load->model('Api/M_PoSync');
+        require APPPATH.'../scripts/po_adopt_legacy.php';
+        adoptLegacyPo($this,$this->M_PoSync);
+    }
+
     public function run()
     {
         if (!is_cli()) { show_404(); return; }
@@ -65,17 +83,19 @@ class C_PoSync extends CI_Controller
         $this->load->model('Api/M_PoSync');
         $this->config->load('po_integration');
         $po_auto_sync_enabled=(bool)$this->config->item('po_auto_sync');
-        $syncError=''; $records=[]; $changes=[]; $runs=[];
+        $syncError=''; $records=[]; $changes=[]; $runs=[]; $stateCounts=[];
         $debug=$this->db->db_debug;
         $this->db->db_debug=false;
         try {
         $missing=$this->M_PoSync->checkReadiness();
         if ($missing) throw new RuntimeException('Skema integrasi belum siap: '.implode(', ',$missing).'. Terapkan migrasi audit/prefix sesuai panduan upload.');
+        $stateCounts=$this->db->select('state, COUNT(*) total',false)->group_start()->where('entity','po')->or_group_start()->where('entity','supplier_issue')->where('state','NEEDS_MAPPING')->group_end()->group_end()->group_by('state')->get('tbpo_sync_records')->result_array();
         $this->db->from('tbpo_sync_records');
+        if (!$recordId) $this->db->where('entity',$state==='NEEDS_MAPPING'?'supplier_issue':'po');
         if ($recordId) $this->db->where('id',$recordId);
         if ($code!=='') $this->db->where('kd_po',$code);
         if ($state!=='') $this->db->where('state',$state);
-        $records=$this->db->order_by('id','DESC')->limit(50,$offset)->get()->result_array();
+        $records=$this->db->order_by('id','DESC')->limit(50,$recordId ? 0 : $offset)->get()->result_array();
         $changes=[];
         if ($recordId) $changes=$this->db->where('record_id',$recordId)->order_by('id','DESC')->limit(50,$offset)->get('tbpo_sync_changes')->result_array();
         $runs=$this->db->order_by('id','DESC')->limit(20)->get('tbpo_sync_runs')->result_array();
@@ -97,7 +117,7 @@ class C_PoSync extends CI_Controller
             unset($change);
         }
         $this->load->view('partial/main/header',['page_title'=>'Riwayat Sinkronisasi PO']);
-        $this->load->view('content/logistik/ics/po_sync_history',compact('records','changes','runs','recordId','code','state','offset','canSync','canReconcile','syncError','po_auto_sync_enabled'));
+        $this->load->view('content/logistik/ics/po_sync_history',compact('records','changes','runs','recordId','code','state','offset','canSync','canReconcile','syncError','po_auto_sync_enabled','stateCounts'));
         $this->load->view('partial/main/footer');
     }
 
@@ -110,6 +130,8 @@ class C_PoSync extends CI_Controller
         }
         $this->load->model('Api/M_PoSync');
         $result=$this->M_PoSync->reconcile((string)$this->input->post('source_id'),(string)$this->input->post('reason'),(string)$this->session->userdata('username'));
+        $result['csrf_name']=$this->security->get_csrf_token_name();
+        $result['csrf_hash']=$this->security->get_csrf_hash();
         $this->output->set_status_header($result['http_code'])->set_content_type('application/json')->set_output(json_encode($result,JSON_UNESCAPED_UNICODE));
     }
 

@@ -128,6 +128,8 @@ class C_Api extends CI_Controller
 
     private function _json_response(array $payload, $httpCode = 200)
     {
+        $payload['csrf_name']=$this->security->get_csrf_token_name();
+        $payload['csrf_hash']=$this->security->get_csrf_hash();
         return $this->output
             ->set_status_header($httpCode)
             ->set_content_type('application/json', 'utf-8')

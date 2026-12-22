@@ -21,3 +21,5 @@ if (is_file(APPPATH . 'config/po_sync_local.php')) {
 }
 $config['po_source_url'] = getenv('KIUPO_API_URL') ?: $config['po_source_url'];
 $config['po_sync_token'] = getenv('KIUPO_SYNC_TOKEN') ?: ($config['po_sync_token'] ?? '');
+
+$config['po_api_key'] = getenv('KIUPO_API_KEY') ?: ($config['po_api_key'] ?? '');

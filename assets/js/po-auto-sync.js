@@ -2,6 +2,21 @@
     'use strict';
     var panel = document.getElementById('poAutoSync');
     if (!panel) return;
+    // Semua permintaan sinkronisasi memakai antrean yang sama agar rotasi CSRF tidak bertabrakan.
+    window.poSyncFetch = function (url, options) {
+        var request = (window.poSyncQueue || Promise.resolve()).then(async function () {
+            options.body.set(panel.dataset.csrfName, panel.dataset.csrfHash);
+            var response = await fetch(url, options);
+            if (response.headers.get('content-type') && response.headers.get('content-type').indexOf('application/json') !== -1) {
+                var result = await response.clone().json();
+                if (result.csrf_hash) panel.dataset.csrfHash = result.csrf_hash;
+                if (result.csrf_name) panel.dataset.csrfName = result.csrf_name;
+            }
+            return response;
+        });
+        window.poSyncQueue = request.then(function () {}, function () {});
+        return request;
+    };
     var timer;
     var stopped = false;
 
@@ -14,7 +29,7 @@
         try {
             var body = new URLSearchParams();
             body.set(panel.dataset.csrfName, panel.dataset.csrfHash);
-            var response = await fetch(panel.dataset.url, {
+            var response = await window.poSyncFetch(panel.dataset.url, {
                 method: 'POST', credentials: 'same-origin', body: body,
                 headers: {'X-Requested-With': 'XMLHttpRequest'}
             });

@@ -151,11 +151,12 @@ class M_PoSync extends M_Api
         if ($upper !== null) $query['upper_id']=$upper;
         $url .= (strpos($url,'?')===false?'?':'&').http_build_query($query);
         $token = (string)$this->config->item('po_sync_token');
-        if ($token==='') throw new RuntimeException('Token integrasi belum dikonfigurasi.');
+        $key=(string)$this->config->item('po_api_key');
+        if ($key==='' && $token==='') throw new RuntimeException('Token integrasi belum dikonfigurasi.');
         $ch=curl_init($url);
         curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,
             CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>(int)$this->config->item('po_api_timeout'),
-            CURLOPT_HTTPHEADER=>['Accept: application/json','X-Integration-Token: '.$token]]);
+            CURLOPT_HTTPHEADER=>['Accept: application/json',($key!=='' ? 'X-API-Key: '.$key : 'X-Integration-Token: '.$token)]]);
         $body=curl_exec($ch); $code=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE); $error=curl_error($ch); curl_close($ch);
         $page=json_decode((string)$body,true);
         if ($error || $code!==200 || !is_array($page) || empty($page['status']) || ($page['version']??0)!==2
@@ -183,7 +184,7 @@ class M_PoSync extends M_Api
         $local=$this->db->query('SELECT * FROM tbpo_po WHERE source_system=? AND source_po_id=? FOR UPDATE',[$this->source,$sid])->row_array();
         if (!$local) {
             $local=$this->db->query('SELECT * FROM tbpo_po WHERE kd_po=? FOR UPDATE',[$code])->row_array();
-            if ($local && (!$prior || ($local['source_system']??null)!==$this->source)) throw new RuntimeException('Kode PO bertabrakan dengan PO lokal; perlu pemetaan manual.');
+            if ($local && (($local['source_system']??null)!==$this->source || (string)($local['source_po_id']??'')!==$sid)) throw new RuntimeException('Kode PO bertabrakan dengan PO lokal; perlu pemetaan manual.');
         }
         $oldCode=$local['kd_po']??$code;
         if ($prior && $local && $prior['state']==='APPLIED'
@@ -276,7 +277,7 @@ class M_PoSync extends M_Api
     private function syncProduct(array $product, $supplierCode)
     {
         $sid=(string)$product['id_barang'];
-        $local=$this->db->get_where('tbpo_barang',['kode_barang'=>$product['kode_barang']])->row_array();
+        $local=$this->db->order_by('id_barang')->get_where('tbpo_barang',['kode_barang'=>$product['kode_barang']])->row_array();
         // ERP memiliki satu master per kode; variasi supplier tetap tersimpan pada snapshot sumber.
         $fields=['kode_barang','nama_barang','produsen','spesifikasi_merk','golongan','kelompok','komposisi','grup','satuan',
             'berat','kubikasi','isi','kemasan','merk_barang','bhn_aktif','kelompok_barang','kategori_barang','kelompok_dagang','produk_fokus'];

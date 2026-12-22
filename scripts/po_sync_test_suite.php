@@ -20,12 +20,12 @@ class PoSyncTestSuite
         }
         $fetch=$reflect->getMethod('fetchPage'); $fetch->setAccessible(true);
         $apply=$reflect->getMethod('syncDocument'); $apply->setAccessible(true);
-        $cursor=0; $upper=null; $headers=0; $details=0; $anomalies=0;
+        $cursor=0; $upper=null; $headers=0; $details=0; $anomalies=0; $sourceCodes=[];
         do {
             $page=$fetch->invoke($model,$cursor,$upper);
             foreach ($page['data'] as $document) {
                 if (strtoupper(trim($document['header']['status']))!=='DONE') continue;
-                $headers++; $details+=count($document['details']);
+                $headers++; $sourceCodes[]=$document['header']['kd_po']; $details+=count($document['details']);
                 $local=$db->get_where('tbpo_po',['source_system'=>'kiupobaru_dev','source_po_id'=>$document['header']['id_po']])->row_array();
                 $this->checkQuiet((bool)$local,'Header sumber belum tersimpan.');
                 $actual=$db->get_where('tbpo_detail_po',['kd_po'=>$local['kd_po'],'source_system'=>'kiupobaru_dev'])->result_array();
@@ -128,7 +128,7 @@ class PoSyncTestSuite
         $this->check($db->where('source_po_id',$tag)->count_all_results('tbpo_po')===0,'Seluruh fixture database di-rollback.');
         $this->ci->load->model('M_Logistik');
         $rows=$this->ci->M_Logistik->get_lpb();
-        $this->check(count($rows)===$headers,'Tab Data PO menyajikan seluruh PO DONE.');
+        $this->check(!array_diff($sourceCodes,array_column($rows,'kd_po')),'Tab Data PO menyajikan seluruh PO DONE.');
         $supplier=$rows[0]['kdsupp'];
         $items=$this->ci->M_Logistik->get_po_items_by_supplier($supplier);
         $this->check(count($items)>0,'Query tab Data PO Supplier dan agregasi penerimaan berjalan.');
