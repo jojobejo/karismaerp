@@ -954,7 +954,12 @@ class M_SalesOrder extends CI_Model
                            (sb.' . $qty_col . ' - COALESCE(sb.qty_reserved, 0)) AS available_stock,
                            mb.nama_barang AS nama_barang', false);
         $this->db->from('tberp_stock_batch sb');
-        $this->db->join('tbpo_barang mb', 'mb.kode_barang = sb.kd_barang', 'left');
+        $this->db->join(
+            'tbpo_barang mb',
+            'CONVERT(mb.kode_barang USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(sb.kd_barang USING utf8mb4) COLLATE utf8mb4_general_ci',
+            'left',
+            false
+        );
 
         if (!empty($kd_barang))     $this->db->where('sb.kd_barang', $kd_barang);
         if (!empty($gudang_id_str)) {
@@ -968,7 +973,9 @@ class M_SalesOrder extends CI_Model
         $this->db->order_by('sb.no_lot', 'ASC');
         $this->db->order_by('sb.id', 'ASC');
 
-        $stocks = $this->db->get()->result_array();
+        $stockQuery = $this->db->get();
+        if ($stockQuery === false) return [];
+        $stocks = $stockQuery->result_array();
 
         if (empty($stocks)) return [];
 

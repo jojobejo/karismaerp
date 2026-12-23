@@ -62,21 +62,7 @@ class C_Checker extends CI_Controller
 
     private function canView()
     {
-        $username = strtolower(trim((string) $this->session->userdata('username')));
-        $role = $this->role();
-        $jobdesk = strtoupper(trim((string) $this->session->userdata('jobdesk')));
-
-        if ($username === 'amar') {
-            return true;
-        }
-
-        return in_array($role, [
-            self::ROLE_CHECKER, self::ROLE_MANAGERCK, self::ROLE_ADMLOG,
-            self::ROLE_MANAGER_WH, self::ROLE_SALES, self::ROLE_DIREKTUR,
-        ], true) || in_array($jobdesk, [
-            'DIREKTURCK', 'ADMLOG', 'MANAGERWH', 'SALESCK', 'MANAGERCK',
-            'MT MANAGER DISTRIBUSI',
-        ], true);
+        return (bool) $this->session->userdata('logged_in');
     }
 
     public function __construct()
@@ -87,12 +73,12 @@ class C_Checker extends CI_Controller
         $this->load->library('session');
         $this->load->helper('url');
         date_default_timezone_set('Asia/Jakarta');
-        if (!$this->session->userdata('nik')) redirect('Auth');
+        if (!$this->session->userdata('logged_in')) redirect('Auth');
     }
 
     private function role()
     {
-        $jobdesk = strtoupper((string) $this->session->userdata('jobdesk'));
+        $jobdesk = strtoupper(trim((string) $this->session->userdata('jobdesk')));
         $lv      = (int) $this->session->userdata('lv');
 
         if ($jobdesk === 'ADMIN' || $lv >= 99) {
@@ -117,11 +103,15 @@ class C_Checker extends CI_Controller
             return self::ROLE_MANAGER_WH;
         }
 
+        if ($jobdesk === 'MT MANAGER DISTRIBUSI') {
+            return self::ROLE_MANAGER_WH;
+        }
+
         if (in_array($jobdesk, ['SALES', 'SALESMAN', 'SALESORDER', 'SALES_ORDER', 'SC', 'SALES COUNTER', 'MT SALES COUNTER', 'ADMIN SALES COUNTER'], true)) {
             return self::ROLE_SALES;
         }
 
-        if (in_array($jobdesk, ['LOGISTIK', 'ADMLOGISTIK', 'ADMIN LOGISTIK', 'ADMIN_LOGISTIK', 'MT ADMIN LOGISTIK', 'MT KADEP LOGISTIK', 'DISTRIBUSI', 'MT MANAGER DISTRIBUSI', 'ADMIN GUDANG'], true)) {
+        if (in_array($jobdesk, ['LOGISTIK', 'ADMLOGISTIK', 'ADMIN LOGISTIK', 'ADMIN_LOGISTIK', 'MT ADMIN LOGISTIK', 'MT KADEP LOGISTIK', 'DISTRIBUSI', 'ADMIN GUDANG'], true)) {
             return self::ROLE_ADMLOG;
         }
 

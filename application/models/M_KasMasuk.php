@@ -44,6 +44,19 @@ class M_KasMasuk extends CI_Model
             }
         }
 
+        // Lewati nomor yang sudah dipakai jurnal, termasuk referensi dari modul lain.
+        if ($this->db->table_exists('tbkeu_jurnal')) {
+            while (true) {
+                $candidate = $prefix . sprintf('%02d', $nextNumber);
+                $journalExists = $this->db->where('nomor_jurnal', $candidate)
+                    ->count_all_results('tbkeu_jurnal') > 0;
+                if (!$journalExists) {
+                    break;
+                }
+                $nextNumber++;
+            }
+        }
+
         return $prefix . sprintf('%02d', $nextNumber);
     }
 

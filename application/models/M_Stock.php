@@ -103,7 +103,7 @@ class M_Stock extends CI_Model
         $params = array_merge($params, $snapshotParams);
         $isiExpr = $this->_isiExpr();
 
-        $where = ["(b.is_active = 'T' OR b.is_active IS NULL)"];
+        $where = ["(b.is_active = 'F' OR b.is_active IS NULL OR s.ledger_qty_on_hand <> 0)"];
         if (!empty($filters['search'])) {
             $where[] = '(s.kd_barang LIKE ? OR b.nama_barang LIKE ?)';
             $params[] = '%' . $filters['search'] . '%';
@@ -218,7 +218,7 @@ class M_Stock extends CI_Model
         $params = [];
         $snapshotSql = $this->_ledgerSnapshotSql($this->_ledgerSnapshotFilterSql($filters, $params));
 
-        $where = ["(b.is_active = 'T' OR b.is_active IS NULL)"];
+        $where = ["(b.is_active = 'F' OR b.is_active IS NULL OR s.ledger_qty_on_hand <> 0)"];
         if (!empty($filters['search'])) {
             $where[] = '(s.kd_barang LIKE ? OR b.nama_barang LIKE ?)';
             $params[] = '%' . $filters['search'] . '%';
@@ -262,7 +262,7 @@ class M_Stock extends CI_Model
         $params = [];
         $snapshotSql = $this->_ledgerSnapshotSql($this->_ledgerSnapshotFilterSql($filters, $params));
 
-        $where = ["(b.is_active = 'T' OR b.is_active IS NULL)"];
+        $where = ["(b.is_active = 'F' OR b.is_active IS NULL OR s.ledger_qty_on_hand <> 0)"];
         if (!empty($filters['search'])) {
             $where[] = '(s.kd_barang LIKE ? OR b.nama_barang LIKE ?)';
             $params[] = '%' . $filters['search'] . '%';
