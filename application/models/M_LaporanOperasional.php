@@ -114,7 +114,7 @@ class M_LaporanOperasional extends CI_Model
                 END AS nilai_barang
             FROM tbpo_po p
             JOIN tbpo_detail_po d ON d.kd_po = p.kd_po AND d.no_po = p.no_po
-            LEFT JOIN tbpo_suplier s ON s.kd_suplier = p.kd_suplier
+            LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = p.kd_suplier
             WHERE p.tgl_transaksi >= ? AND p.tgl_transaksi <= ?
               AND LOWER(COALESCE(p.status, '')) NOT IN ('batal', 'cancelled', 'ditolak')
             ORDER BY p.tgl_transaksi ASC, p.no_po ASC, d.id_det_po ASC
@@ -171,7 +171,7 @@ class M_LaporanOperasional extends CI_Model
             LEFT JOIN tbkeu_kelompok_dagang g ON g.NOINDEX = b.kelompok_dagang
             LEFT JOIN tb_master_barang mb ON mb.kode_barang = ld.kd_barang OR mb.kd_system = ld.kd_barang
             LEFT JOIN tbpo_po p ON p.kd_po = l.kd_po AND p.no_po = l.no_po
-            LEFT JOIN tbpo_suplier s ON s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)
+            LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)
             LEFT JOIN (
                 SELECT no_po, kd_barang, SUM(CASE WHEN COALESCE(qty_kecil, 0) > 0 THEN qty_kecil ELSE COALESCE(qty, 0) END) AS qty_po
                 FROM tbpo_detail_po
@@ -275,7 +275,7 @@ class M_LaporanOperasional extends CI_Model
                 COALESCE(rbd.total, 0) AS total_retur
             FROM tb_retur_pembelian rb
             JOIN tb_retur_pembelian_detail rbd ON rbd.id_retur_pembelian = rb.id_retur_pembelian
-            LEFT JOIN tbpo_suplier s ON s.kd_suplier = rb.kd_supplier
+            LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = rb.kd_supplier
             LEFT JOIN tb_lpb l ON l.id_lpb = rb.id_lpb
             LEFT JOIN tb_master_barang mb ON mb.kode_barang = rbd.kd_barang OR mb.kd_system = rbd.kd_barang
             LEFT JOIN tbkeu_jurnal j ON j.id_jurnal = COALESCE(

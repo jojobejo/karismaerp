@@ -4130,7 +4130,7 @@ FROM (
                     END
                 ), 0) AS total_qty_order
             FROM tbpo_po p
-            LEFT JOIN tbpo_suplier supp
+            LEFT JOIN vw_tbpo_supplier_by_code supp
                 ON supp.kd_suplier = p.kd_suplier
             LEFT JOIN tbpo_detail_po d
                 ON d.kd_po = p.kd_po
@@ -4177,7 +4177,7 @@ FROM (
                 COALESCE(NULLIF(TRIM(MAX(supp.nama_suplier)), ''), p.kd_suplier) AS nm_suplier,
                 COUNT(DISTINCT p.kd_po) AS total_po
             FROM tbpo_po p
-            LEFT JOIN tbpo_suplier supp
+            LEFT JOIN vw_tbpo_supplier_by_code supp
                 ON supp.kd_suplier = p.kd_suplier
             WHERE UPPER(TRIM(COALESCE(p.status, ''))) = 'DONE'
               AND COALESCE(TRIM(p.kd_suplier), '') <> ''
@@ -4239,7 +4239,7 @@ FROM (
                 FROM tbpo_po p
                 INNER JOIN tbpo_detail_po d
                     ON d.kd_po = p.kd_po
-                LEFT JOIN tbpo_suplier supp
+                LEFT JOIN vw_tbpo_supplier_by_code supp
                     ON supp.kd_suplier = p.kd_suplier
                 LEFT JOIN tbpo_barang b
                     ON b.kode_barang = d.kd_barang
@@ -4323,7 +4323,7 @@ FROM (
                     END
                 ), 0) AS total_qty_order
             FROM tbpo_po p
-            LEFT JOIN tbpo_suplier supp
+            LEFT JOIN vw_tbpo_supplier_by_code supp
                 ON supp.kd_suplier = p.kd_suplier
             LEFT JOIN tbpo_detail_po d
                 ON d.kd_po = p.kd_po
@@ -4515,9 +4515,9 @@ FROM (
             FROM tb_lpb h
             LEFT JOIN tbpo_po p
                 ON p.kd_po = h.kd_po
-            LEFT JOIN tbpo_suplier s
+            LEFT JOIN vw_tbpo_supplier_by_code s
                 ON s.kd_suplier = p.kd_suplier
-            LEFT JOIN tbpo_suplier sm
+            LEFT JOIN vw_tbpo_supplier_by_code sm
                 ON sm.kd_suplier = h.kd_suplier
             LEFT JOIN tb_gudang g
                 ON g.id_gudang = h.gudang_id
@@ -4867,7 +4867,7 @@ FROM (
                     COALESCE(ds.total_verified, 0) AS total_verified,
                     h.input_at
                 FROM tb_lpb h
-                LEFT JOIN tbpo_suplier sm ON sm.kd_suplier = h.kd_suplier
+                LEFT JOIN vw_tbpo_supplier_by_code sm ON sm.kd_suplier = h.kd_suplier
                 LEFT JOIN tb_gudang g ON g.id_gudang = h.gudang_id
                 LEFT JOIN (
                     SELECT
@@ -5820,7 +5820,7 @@ FROM (
             : "'' AS pengakuan_konsinyasi";
         $supplierJoin = $hasSupplierPengakuan
             ? "LEFT JOIN tbpo_po p ON p.kd_po = h.kd_po AND p.no_po = h.no_po
-            LEFT JOIN tbpo_suplier s ON s.kd_suplier = {$supplierCodeExpr}"
+            LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = {$supplierCodeExpr}"
             : "";
 
         $sql = "SELECT

@@ -805,7 +805,7 @@ class M_Konsinyasi extends CI_Model
                 $supplierBarang = $this->db
                     ->select('b.kd_suplier, COALESCE(s.nama_suplier, b.kd_suplier) AS nama_suplier')
                     ->from('tbpo_barang b')
-                    ->join('tbpo_suplier s', 's.kd_suplier = b.kd_suplier', 'left')
+                    ->join('vw_tbpo_supplier_by_code s', 's.kd_suplier = b.kd_suplier', 'left')
                     ->  where('b.kode_barang', $kdBarang)
                     ->limit(1)
                     ->get()
@@ -824,7 +824,7 @@ class M_Konsinyasi extends CI_Model
         $barang = $this->db
             ->select('b.kd_suplier, COALESCE(s.nama_suplier, b.kd_suplier) AS nama_suplier')
             ->from('tbpo_barang b')
-            ->join('tbpo_suplier s', 's.kd_suplier = b.kd_suplier', 'left')
+            ->join('vw_tbpo_supplier_by_code s', 's.kd_suplier = b.kd_suplier', 'left')
             ->where('b.kode_barang', $kdBarang)
             ->limit(1)
             ->get()
@@ -1017,7 +1017,7 @@ class M_Konsinyasi extends CI_Model
                 FROM tb_lpb lpb
                 JOIN tb_lpb_detail lpbd ON lpbd.id_lpb = lpb.id_lpb
                 LEFT JOIN tbpo_barang b ON b.kode_barang = lpbd.kd_barang
-                LEFT JOIN tbpo_suplier sup ON sup.kd_suplier = COALESCE(lpb.kd_suplier, b.kd_suplier)
+                LEFT JOIN vw_tbpo_supplier_by_code sup ON sup.kd_suplier = COALESCE(lpb.kd_suplier, b.kd_suplier)
                 LEFT JOIN tbpo_po po ON po.no_po = lpb.no_po
                 LEFT JOIN tbpo_detail_po pod ON pod.no_po = po.no_po AND pod.kd_barang = lpbd.kd_barang
                 LEFT JOIN tb_gudang g ON g.id_gudang = COALESCE(lpb.gudang_id, 13)
@@ -1117,7 +1117,7 @@ class M_Konsinyasi extends CI_Model
         $this->db->from('tb_konsinyasi_settlement s');
         $this->db->join('tb_gudang g', 'g.id_gudang = s.gudang_id', 'left');
         $this->db->join('tbkeu_jurnal j', 'j.id_jurnal = s.id_jurnal_pembelian', 'left');
-        $this->db->join('tbpo_suplier sup', 'sup.kd_suplier = s.kd_suplier', 'left');
+        $this->db->join('vw_tbpo_supplier_by_code sup', 'sup.kd_suplier = s.kd_suplier', 'left');
         $this->db->join('tb_lpb lpb', '(lpb.id_lpb = s.id_lpb_asal OR (s.id_lpb_asal IS NULL AND lpb.nomor_lpb = s.nomor_lpb_asal))', 'left');
         $this->db->join('tbpo_po po', 'po.no_po = lpb.no_po', 'left');
         $this->db->join('tbpo_detail_po pod', 'pod.no_po = po.no_po AND pod.kd_barang = s.kd_barang', 'left');
@@ -2175,7 +2175,7 @@ class M_Konsinyasi extends CI_Model
              ) s_all GROUP BY kd_barang) sub_sup
         ", "sub_sup.kd_barang = b.kode_barang", "left", false);
 
-        $this->db->join('tbpo_suplier sup', 'sup.kd_suplier = b.kd_suplier', 'left');
+        $this->db->join('vw_tbpo_supplier_by_code sup', 'sup.kd_suplier = b.kd_suplier', 'left');
 
         // Filter hanya barang yang memiliki stok aktif di gudang, di kios, atau laku
         $this->db->where("(COALESCE(gudang.stok_gudang, 0) > 0 OR COALESCE(kios.stok_kios, 0) > 0 OR COALESCE(laku.stok_laku, 0) > 0)", null, false);

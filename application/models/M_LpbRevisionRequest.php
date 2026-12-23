@@ -120,7 +120,7 @@ class M_LpbRevisionRequest extends CI_Model
             FROM tb_lpb l
             INNER JOIN tb_lpb_detail d ON d.id_lpb = l.id_lpb
             LEFT JOIN tbpo_po p ON p.kd_po = l.kd_po AND p.no_po = l.no_po
-            LEFT JOIN tbpo_suplier s ON s.kd_suplier = p.kd_suplier
+            LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = p.kd_suplier
             LEFT JOIN tb_lpb_revision_request rr
                 ON rr.id_lpb = l.id_lpb
                 AND rr.status IN ('REQUESTED','ACCOUNTING_PROCESS','READY_LPB_UNPOST','LPB_UNPOSTED')
@@ -614,7 +614,7 @@ class M_LpbRevisionRequest extends CI_Model
                 COALESCE(NULLIF(TRIM(s.nama_suplier), ''), p.kd_suplier, '-') AS nama_supplier
             FROM tb_lpb l
             LEFT JOIN tbpo_po p ON p.kd_po = l.kd_po AND p.no_po = l.no_po
-            LEFT JOIN tbpo_suplier s ON s.kd_suplier = p.kd_suplier
+            LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = p.kd_suplier
             WHERE l.id_lpb = ?
             LIMIT 1
         ", [(int) $idLpb])->row_array();

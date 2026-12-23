@@ -213,7 +213,7 @@ class M_Transaksi extends CI_Model
                         l.input_at AS created_at
                     FROM tb_lpb l
                     LEFT JOIN tbpo_po p ON (CONVERT(p.kd_po USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(l.kd_po USING utf8mb4) COLLATE utf8mb4_general_ci AND CONVERT(p.no_po USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(l.no_po USING utf8mb4) COLLATE utf8mb4_general_ci)
-                    LEFT JOIN tbpo_suplier s ON CONVERT(s.kd_suplier USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(p.kd_suplier USING utf8mb4) COLLATE utf8mb4_general_ci
+                    LEFT JOIN vw_tbpo_supplier_by_code s ON CONVERT(s.kd_suplier USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(p.kd_suplier USING utf8mb4) COLLATE utf8mb4_general_ci
                     LEFT JOIN tbkeu_jurnal j ON j.id_jurnal = (
                         SELECT j2.id_jurnal 
                         FROM tbkeu_jurnal j2 
@@ -383,7 +383,7 @@ class M_Transaksi extends CI_Model
                         rb.created_at AS created_at
                     FROM tb_retur_pembelian rb
                     LEFT JOIN tb_lpb l ON l.id_lpb = rb.id_lpb
-                    LEFT JOIN tbpo_suplier s ON CONVERT(s.kd_suplier USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(rb.kd_supplier USING utf8mb4) COLLATE utf8mb4_general_ci
+                    LEFT JOIN vw_tbpo_supplier_by_code s ON CONVERT(s.kd_suplier USING utf8mb4) COLLATE utf8mb4_general_ci = CONVERT(rb.kd_supplier USING utf8mb4) COLLATE utf8mb4_general_ci
                     LEFT JOIN tbkeu_jurnal j ON j.id_jurnal = COALESCE(
                         NULLIF(rb.id_jurnal, 0),
                         (SELECT j2.id_jurnal FROM tbkeu_jurnal j2 
@@ -741,7 +741,7 @@ class M_Transaksi extends CI_Model
                 $header = $this->db->select('l.*, s.nama_suplier, s.alamat_suplier AS alamat, p.tgl_transaksi AS tgl_po')
                     ->from('tb_lpb l')
                     ->join('tbpo_po p', 'p.kd_po = l.kd_po AND p.no_po = l.no_po', 'left')
-                    ->join('tbpo_suplier s', 's.kd_suplier = p.kd_suplier', 'left')
+                    ->join('vw_tbpo_supplier_by_code s', 's.kd_suplier = p.kd_suplier', 'left')
                     ->where('l.id_lpb', (int)$idTransaksi)
                     ->get()->row_array();
                 if ($header) {
@@ -899,7 +899,7 @@ class M_Transaksi extends CI_Model
             case 'retur_pembelian':
                 $header = $this->db->select('rb.*, s.nama_suplier, l.nomor_lpb')
                     ->from('tb_retur_pembelian rb')
-                    ->join('tbpo_suplier s', 's.kd_suplier = rb.kd_supplier', 'left')
+                    ->join('vw_tbpo_supplier_by_code s', 's.kd_suplier = rb.kd_supplier', 'left')
                     ->join('tb_lpb l', 'l.id_lpb = rb.id_lpb', 'left')
                     ->where('rb.id_retur_pembelian', (int)$idTransaksi)
                     ->get()->row_array();

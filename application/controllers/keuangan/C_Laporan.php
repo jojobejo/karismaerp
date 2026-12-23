@@ -2368,7 +2368,7 @@ class C_Laporan extends CI_Controller
                         FROM tb_lpb l
                         JOIN tb_lpb_detail ld ON l.id_lpb = ld.id_lpb
                         JOIN tbpo_barang b ON ld.kd_barang = b.kode_barang
-                        LEFT JOIN tbpo_suplier sup ON l.kd_suplier = sup.kd_suplier
+                        LEFT JOIN vw_tbpo_supplier_by_code sup ON l.kd_suplier = sup.kd_suplier
                         WHERE l.status_lpb = 1 
                           AND (l.gudang_id = {$id_wh_konsinyasi} OR l.nomor_lpb LIKE 'LPBK%')
                           AND l.tgl_sj <= " . $this->db->escape($end_date) . "

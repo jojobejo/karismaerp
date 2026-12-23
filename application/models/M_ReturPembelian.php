@@ -204,7 +204,7 @@ class M_ReturPembelian extends CI_Model
                     COALESCE(SUM(d.qty_retur), 0) AS total_qty_retur
                 FROM tb_retur_pembelian r
                 LEFT JOIN tb_lpb l ON l.id_lpb = r.id_lpb
-                LEFT JOIN tbpo_suplier s ON s.kd_suplier = r.kd_supplier
+                LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = r.kd_supplier
                 LEFT JOIN tb_gudang g ON CAST(g.id_gudang AS CHAR) = CAST(r.gudang_id AS CHAR)
                 LEFT JOIN tb_retur_pembelian_detail d ON d.id_retur_pembelian = r.id_retur_pembelian
                 GROUP BY r.id_retur_pembelian
@@ -256,7 +256,7 @@ class M_ReturPembelian extends CI_Model
                     GROUP_CONCAT(DISTINCT COALESCE(b.nama_barang, d.kd_barang) SEPARATOR ', ') AS ringkasan_barang
                 FROM tb_retur_pembelian r
                 LEFT JOIN tb_lpb l ON l.id_lpb = r.id_lpb
-                LEFT JOIN tbpo_suplier s ON s.kd_suplier = r.kd_supplier
+                LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = r.kd_supplier
                 LEFT JOIN tb_retur_pembelian_detail d ON d.id_retur_pembelian = r.id_retur_pembelian
                 LEFT JOIN tbpo_barang b ON b.kode_barang = d.kd_barang
                 {$whereClause}
@@ -438,7 +438,7 @@ class M_ReturPembelian extends CI_Model
                     p.kd_suplier, COALESCE(s.nama_suplier, '') AS nama_suplier
                 FROM tb_lpb l
                 LEFT JOIN tbpo_po p ON p.kd_po = l.kd_po AND p.no_po = l.no_po
-                LEFT JOIN tbpo_suplier s ON s.kd_suplier = p.kd_suplier
+                LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = p.kd_suplier
                 {$where}
                 ORDER BY l.input_at DESC, l.id_lpb DESC
                 LIMIT 30";
@@ -617,7 +617,7 @@ class M_ReturPembelian extends CI_Model
                     COALESCE(NULLIF(TRIM(b.nama_barang), ''), t.nama_barang, t.kd_barang) AS barang_label,
                     COALESCE(NULLIF(TRIM(b.satuan), ''), t.satuan, 'PCS') AS satuan_kecil
                 FROM tb_tmp_retur_pembelian t
-                LEFT JOIN tbpo_suplier s ON s.kd_suplier = t.kd_supplier
+                LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = t.kd_supplier
                 LEFT JOIN tbpo_barang b ON b.kode_barang = t.kd_barang
                 WHERE t.user_inputer = ?
                 ORDER BY t.id ASC";

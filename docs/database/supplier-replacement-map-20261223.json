@@ -1,0 +1,1352 @@
+[
+    {
+        "old_id": "1",
+        "old_supplier_id": "1",
+        "old_code": "KIU-S113",
+        "source_code": "JAWAA01",
+        "new_id": "248",
+        "new_supplier_id": "248",
+        "new_code": "JAWAA01",
+        "new_name": " PT.Jawa Agrindo Internasional"
+    },
+    {
+        "old_id": "2",
+        "old_supplier_id": "2",
+        "old_code": "KIU-S41",
+        "source_code": "AGRIM01",
+        "new_id": "176",
+        "new_supplier_id": "176",
+        "new_code": "AGRIM01",
+        "new_name": " PT.Agri Makmur Pertiwi"
+    },
+    {
+        "old_id": "3",
+        "old_supplier_id": "3",
+        "old_code": "KIU-S233",
+        "source_code": "WINON01",
+        "new_id": "368",
+        "new_supplier_id": "368",
+        "new_code": "WINON01",
+        "new_name": "PT Winon International"
+    },
+    {
+        "old_id": "4",
+        "old_supplier_id": "4",
+        "old_code": "KIU-S117",
+        "source_code": "KARUN03",
+        "new_id": "252",
+        "new_supplier_id": "252",
+        "new_code": "KARUN03",
+        "new_name": " PT.Karunia Sukses Utama"
+    },
+    {
+        "old_id": "5",
+        "old_supplier_id": "5",
+        "old_code": "KIU-S43",
+        "source_code": "AGRIC02",
+        "new_id": "178",
+        "new_supplier_id": "178",
+        "new_code": "AGRIC02",
+        "new_name": " PT.Agriculture Constraction Indonesia"
+    },
+    {
+        "old_id": "6",
+        "old_supplier_id": "6",
+        "old_code": "KIU-S236",
+        "source_code": "SONGG01",
+        "new_id": "371",
+        "new_supplier_id": "371",
+        "new_code": "SONGG01",
+        "new_name": "Songgolangit Persada - Denpasar"
+    },
+    {
+        "old_id": "7",
+        "old_supplier_id": "7",
+        "old_code": "KIU-S235",
+        "source_code": "SONGG02",
+        "new_id": "370",
+        "new_supplier_id": "370",
+        "new_code": "SONGG02",
+        "new_name": "Songgolangit Persada - Surabaya"
+    },
+    {
+        "old_id": "8",
+        "old_supplier_id": "8",
+        "old_code": "KIU-S45",
+        "source_code": "AGROG01",
+        "new_id": "180",
+        "new_supplier_id": "180",
+        "new_code": "AGROG01",
+        "new_name": " PT.Agro Guna Makmur"
+    },
+    {
+        "old_id": "9",
+        "old_supplier_id": "9",
+        "old_code": "KIU-S140",
+        "source_code": "NUFAR01",
+        "new_id": "275",
+        "new_supplier_id": "275",
+        "new_code": "NUFAR01",
+        "new_name": " PT.Nufarm Indonesia"
+    },
+    {
+        "old_id": "10",
+        "old_supplier_id": "10",
+        "old_code": "KIU-S128",
+        "source_code": "MIOCH01",
+        "new_id": "263",
+        "new_supplier_id": "263",
+        "new_code": "MIOCH01",
+        "new_name": " PT.Miochem Winner Indonesia"
+    },
+    {
+        "old_id": "11",
+        "old_supplier_id": "11",
+        "old_code": "KIU-S115",
+        "source_code": "KALAT01",
+        "new_id": "250",
+        "new_supplier_id": "250",
+        "new_code": "KALAT01",
+        "new_name": " PT.Kalatham"
+    },
+    {
+        "old_id": "12",
+        "old_supplier_id": "12",
+        "old_code": "KIU-S58",
+        "source_code": "BAYER01",
+        "new_id": "193",
+        "new_supplier_id": "193",
+        "new_code": "BAYER01",
+        "new_name": " PT.Bayer Indonesia"
+    },
+    {
+        "old_id": "13",
+        "old_supplier_id": "13",
+        "old_code": "KIU-S170",
+        "source_code": "SARIK02",
+        "new_id": "305",
+        "new_supplier_id": "305",
+        "new_code": "SARIK02",
+        "new_name": " PT.Sari Kresna Kimia"
+    },
+    {
+        "old_id": "14",
+        "old_supplier_id": "14",
+        "old_code": "KIU-S5",
+        "source_code": "ARTHA01",
+        "new_id": "140",
+        "new_supplier_id": "140",
+        "new_code": "ARTHA01",
+        "new_name": " CV.Artha Buana Mandiri\/Graha Niaga Mandiri"
+    },
+    {
+        "old_id": "15",
+        "old_supplier_id": "15",
+        "old_code": "KIU-S77",
+        "source_code": "DALZO01",
+        "new_id": "212",
+        "new_supplier_id": "212",
+        "new_code": "DALZO01",
+        "new_name": " PT.Dalzon Chemicals Indonesia"
+    },
+    {
+        "old_id": "16",
+        "old_supplier_id": "16",
+        "old_code": "KIU-S72",
+        "source_code": "CATUR01",
+        "new_id": "207",
+        "new_supplier_id": "207",
+        "new_code": "CATUR01",
+        "new_name": " PT.Catur Agrodaya Mandiri"
+    },
+    {
+        "old_id": "17",
+        "old_supplier_id": "17",
+        "old_code": "KIU-S62",
+        "source_code": "BENIH01",
+        "new_id": "197",
+        "new_supplier_id": "197",
+        "new_code": "BENIH01",
+        "new_name": " PT.Benih Citra Asia"
+    },
+    {
+        "old_id": "18",
+        "old_supplier_id": "18",
+        "old_code": "KIU-S179",
+        "source_code": "SUMBE01",
+        "new_id": "314",
+        "new_supplier_id": "314",
+        "new_code": "SUMBE01",
+        "new_name": " PT.Sumber Makmur Agrikultur Indonesia"
+    },
+    {
+        "old_id": "19",
+        "old_supplier_id": "19",
+        "old_code": "KIU-S231",
+        "source_code": "TANIM01",
+        "new_id": "366",
+        "new_supplier_id": "366",
+        "new_code": "TANIM01",
+        "new_name": "CV Tani Murni Paskal"
+    },
+    {
+        "old_id": "20",
+        "old_supplier_id": "20",
+        "old_code": "KIU-S166",
+        "source_code": "SAPRO03",
+        "new_id": "301",
+        "new_supplier_id": "301",
+        "new_code": "SAPRO03",
+        "new_name": " PT.Saprotan Utama Nusantara"
+    },
+    {
+        "old_id": "21",
+        "old_supplier_id": "21",
+        "old_code": "KIU-S249",
+        "source_code": "TEGUH03",
+        "new_id": "384",
+        "new_supplier_id": "384",
+        "new_code": "TEGUH03",
+        "new_name": "PT. Teguh Satyakarsa"
+    },
+    {
+        "old_id": "22",
+        "old_supplier_id": "22",
+        "old_code": "KIU-S253",
+        "source_code": "SUMAN01",
+        "new_id": "388",
+        "new_supplier_id": "388",
+        "new_code": "SUMAN01",
+        "new_name": "Sumans Mandiri Sejahtera, PT"
+    },
+    {
+        "old_id": "23",
+        "old_supplier_id": "23",
+        "old_code": "KIU-S118",
+        "source_code": "KENSO01",
+        "new_id": "253",
+        "new_supplier_id": "253",
+        "new_code": "KENSO01",
+        "new_name": " PT.Kenso Indonesia"
+    },
+    {
+        "old_id": "24",
+        "old_supplier_id": "24",
+        "old_code": "KIU-S176",
+        "source_code": "SINAR01",
+        "new_id": "311",
+        "new_supplier_id": "311",
+        "new_code": "SINAR01",
+        "new_name": " PT.Sinar General Industries"
+    },
+    {
+        "old_id": "25",
+        "old_supplier_id": "25",
+        "old_code": "KIU-S24",
+        "source_code": "SYNER01",
+        "new_id": "159",
+        "new_supplier_id": "159",
+        "new_code": "SYNER01",
+        "new_name": " CV.Synergy Sedaya"
+    },
+    {
+        "old_id": "26",
+        "old_supplier_id": "26",
+        "old_code": "KIU-S192",
+        "source_code": "TIGAM01",
+        "new_id": "327",
+        "new_supplier_id": "327",
+        "new_code": "TIGAM01",
+        "new_name": " PT.Tiga Muara Emas Makmur"
+    },
+    {
+        "old_id": "27",
+        "old_supplier_id": "27",
+        "old_code": "KIU-S178",
+        "source_code": "STARM01",
+        "new_id": "313",
+        "new_supplier_id": "313",
+        "new_code": "STARM01",
+        "new_name": " PT.Star Metal Ware Industry"
+    },
+    {
+        "old_id": "28",
+        "old_supplier_id": "28",
+        "old_code": "KIU-S133",
+        "source_code": "MITRA01",
+        "new_id": "268",
+        "new_supplier_id": "268",
+        "new_code": "MITRA01",
+        "new_name": " PT.Mitra Kreasi Dharma"
+    },
+    {
+        "old_id": "29",
+        "old_supplier_id": "29",
+        "old_code": "KIU-S124",
+        "source_code": "MAJUM01",
+        "new_id": "259",
+        "new_supplier_id": "259",
+        "new_code": "MAJUM01",
+        "new_name": " PT.Maju Makmur Utomo"
+    },
+    {
+        "old_id": "30",
+        "old_supplier_id": "30",
+        "old_code": "KIU-S142",
+        "source_code": "OATMI01",
+        "new_id": "277",
+        "new_supplier_id": "277",
+        "new_code": "OATMI01",
+        "new_name": " PT.Oat Mitoku Agrio"
+    },
+    {
+        "old_id": "31",
+        "old_supplier_id": "31",
+        "old_code": "KIU-S40",
+        "source_code": "ADVAN02",
+        "new_id": "175",
+        "new_supplier_id": "175",
+        "new_code": "ADVAN02",
+        "new_name": " PT.Advanta Seeds Indonesia"
+    },
+    {
+        "old_id": "32",
+        "old_supplier_id": "32",
+        "old_code": "KIU-S111",
+        "source_code": "JAVAK01",
+        "new_id": "246",
+        "new_supplier_id": "246",
+        "new_code": "JAVAK01",
+        "new_name": " PT.Java Karlos Indonesia"
+    },
+    {
+        "old_id": "33",
+        "old_supplier_id": "33",
+        "old_code": "KIU-S250",
+        "source_code": "RIZKY01",
+        "new_id": "385",
+        "new_supplier_id": "385",
+        "new_code": "RIZKY01",
+        "new_name": "CV.Rizky Jaya"
+    },
+    {
+        "old_id": "34",
+        "old_supplier_id": "34",
+        "old_code": "KIU-S121",
+        "source_code": "KRIST01",
+        "new_id": "256",
+        "new_supplier_id": "256",
+        "new_code": "KRIST01",
+        "new_name": " PT.Kristalindo Karunia Internasional"
+    },
+    {
+        "old_id": "35",
+        "old_supplier_id": "35",
+        "old_code": "KIU-S56",
+        "source_code": "ASIAN01",
+        "new_id": "191",
+        "new_supplier_id": "191",
+        "new_code": "ASIAN01",
+        "new_name": " PT.Asiana Chemicalindo Lestari"
+    },
+    {
+        "old_id": "36",
+        "old_supplier_id": "36",
+        "old_code": "KIU-S15",
+        "source_code": "MITRA25",
+        "new_id": "150",
+        "new_supplier_id": "150",
+        "new_code": "MITRA25",
+        "new_name": " CV.Mitra Tani Abadi Jaya"
+    },
+    {
+        "old_id": "37",
+        "old_supplier_id": "37",
+        "old_code": "KIU-S254",
+        "source_code": "BAY01",
+        "new_id": "389",
+        "new_supplier_id": "389",
+        "new_code": "BAY01",
+        "new_name": "Bayer Seeds Indonesia, PT"
+    },
+    {
+        "old_id": "38",
+        "old_supplier_id": "38",
+        "old_code": "KIU-U82",
+        "source_code": "BERKA01",
+        "new_id": "386",
+        "new_supplier_id": "386",
+        "new_code": "BERKA01",
+        "new_name": "Berkah Tani Mukti, PT"
+    },
+    {
+        "old_id": "39",
+        "old_supplier_id": "39",
+        "old_code": "KIU-S182",
+        "source_code": "SURYA03",
+        "new_id": "317",
+        "new_supplier_id": "317",
+        "new_code": "SURYA03",
+        "new_name": " PT.Surya Berkah Plastindo"
+    },
+    {
+        "old_id": "40",
+        "old_supplier_id": "40",
+        "old_code": "KIU-S194",
+        "source_code": "TOMAN01",
+        "new_id": "329",
+        "new_supplier_id": "329",
+        "new_code": "TOMAN01",
+        "new_name": " PT.Tomang Plastindo Utama"
+    },
+    {
+        "old_id": "41",
+        "old_supplier_id": "41",
+        "old_code": "KIU-S57",
+        "source_code": "BASFI01",
+        "new_id": "192",
+        "new_supplier_id": "192",
+        "new_code": "BASFI01",
+        "new_name": " PT.BASF Indonesia"
+    },
+    {
+        "old_id": "42",
+        "old_supplier_id": "42",
+        "old_code": "KIU-S151",
+        "source_code": "PRIMA03",
+        "new_id": "286",
+        "new_supplier_id": "286",
+        "new_code": "PRIMA03",
+        "new_name": " PT.Prima Karya Berjaya"
+    },
+    {
+        "old_id": "43",
+        "old_supplier_id": "43",
+        "old_code": "KIU-S147",
+        "source_code": "PETRO01",
+        "new_id": "282",
+        "new_supplier_id": "282",
+        "new_code": "PETRO01",
+        "new_name": " PT.Petrokimia Kayaku"
+    },
+    {
+        "old_id": "44",
+        "old_supplier_id": "44",
+        "old_code": "KIU-S38",
+        "source_code": "ADILM01",
+        "new_id": "173",
+        "new_supplier_id": "173",
+        "new_code": "ADILM01",
+        "new_name": " PT.Adil Makmur Fajar"
+    },
+    {
+        "old_id": "45",
+        "old_supplier_id": "45",
+        "old_code": "KIU-S33",
+        "source_code": "NUSAP01",
+        "new_id": "168",
+        "new_supplier_id": "168",
+        "new_code": "NUSAP01",
+        "new_name": " PT.Nusa Palapa Gemilang"
+    },
+    {
+        "old_id": "46",
+        "old_supplier_id": "46",
+        "old_code": "KIU-S96",
+        "source_code": "GOLDE02",
+        "new_id": "231",
+        "new_supplier_id": "231",
+        "new_code": "GOLDE02",
+        "new_name": " PT.Golden Planter Indonesia"
+    },
+    {
+        "old_id": "47",
+        "old_supplier_id": "47",
+        "old_code": "KIU-S94",
+        "source_code": "GLOBA01",
+        "new_id": "229",
+        "new_supplier_id": "229",
+        "new_code": "GLOBA01",
+        "new_name": " PT.Global Agrotech"
+    },
+    {
+        "old_id": "48",
+        "old_supplier_id": "48",
+        "old_code": "KIU-S201",
+        "source_code": "WILMA01",
+        "new_id": "336",
+        "new_supplier_id": "336",
+        "new_code": "WILMA01",
+        "new_name": " PT.Wilmar Chemical Indonesia"
+    },
+    {
+        "old_id": "49",
+        "old_supplier_id": "49",
+        "old_code": "KIU-S173",
+        "source_code": "SENTA01",
+        "new_id": "308",
+        "new_supplier_id": "308",
+        "new_code": "SENTA01",
+        "new_name": " PT.Sentana Adidaya Pratama"
+    },
+    {
+        "old_id": "50",
+        "old_supplier_id": "50",
+        "old_code": "KIU-S59",
+        "source_code": "BEHNM01",
+        "new_id": "194",
+        "new_supplier_id": "194",
+        "new_code": "BEHNM01",
+        "new_name": " PT.Behn Meyer AgriCare"
+    },
+    {
+        "old_id": "51",
+        "old_supplier_id": "51",
+        "old_code": "KIU-S136",
+        "source_code": "MULTI04",
+        "new_id": "271",
+        "new_supplier_id": "271",
+        "new_code": "MULTI04",
+        "new_name": " PT.Multidaya Putra Sejahtera"
+    },
+    {
+        "old_id": "52",
+        "old_supplier_id": "52",
+        "old_code": "KIU-S119",
+        "source_code": "KERTO01",
+        "new_id": "254",
+        "new_supplier_id": "254",
+        "new_code": "KERTO01",
+        "new_name": " PT.Kertopaten Kencana"
+    },
+    {
+        "old_id": "53",
+        "old_supplier_id": "53",
+        "old_code": "KIU-S32",
+        "source_code": "INTIE01",
+        "new_id": "167",
+        "new_supplier_id": "167",
+        "new_code": "INTIE01",
+        "new_name": " PT.Inti Everspring Indonesia"
+    },
+    {
+        "old_id": "54",
+        "old_supplier_id": "54",
+        "old_code": "KIU-S109",
+        "source_code": "INTER01",
+        "new_id": "244",
+        "new_supplier_id": "244",
+        "new_code": "INTER01",
+        "new_name": " PT.Inter Agro Indonesia"
+    },
+    {
+        "old_id": "55",
+        "old_supplier_id": "55",
+        "old_code": "KIU-S75",
+        "source_code": "CORTE01",
+        "new_id": "210",
+        "new_supplier_id": "210",
+        "new_code": "CORTE01",
+        "new_name": " PT.Corteva Agriscience Indonesia"
+    },
+    {
+        "old_id": "56",
+        "old_supplier_id": "56",
+        "old_code": "KIU-S47",
+        "source_code": "AGRON01",
+        "new_id": "182",
+        "new_supplier_id": "182",
+        "new_code": "AGRON01",
+        "new_name": " PT.Agro Natural Technology"
+    },
+    {
+        "old_id": "57",
+        "old_supplier_id": "57",
+        "old_code": "KIU-S19",
+        "source_code": "SARAN04",
+        "new_id": "154",
+        "new_supplier_id": "154",
+        "new_code": "SARAN04",
+        "new_name": " CV.Sarana Tani Makmur"
+    },
+    {
+        "old_id": "58",
+        "old_supplier_id": "58",
+        "old_code": "KIU-S25",
+        "source_code": "TANIA05",
+        "new_id": "160",
+        "new_supplier_id": "160",
+        "new_code": "TANIA05",
+        "new_name": " CV.Tani Abadi"
+    },
+    {
+        "old_id": "59",
+        "old_supplier_id": "59",
+        "old_code": "KIU-S26",
+        "source_code": "TANIA04",
+        "new_id": "161",
+        "new_supplier_id": "161",
+        "new_code": "TANIA04",
+        "new_name": " CV.Tani Abadi Borneo"
+    },
+    {
+        "old_id": "60",
+        "old_supplier_id": "60",
+        "old_code": "KIU-S12",
+        "source_code": "LESTA01",
+        "new_id": "147",
+        "new_supplier_id": "147",
+        "new_code": "LESTA01",
+        "new_name": " CV.Lestari Inti Agro"
+    },
+    {
+        "old_id": "61",
+        "old_supplier_id": "61",
+        "old_code": "KIU-S255",
+        "source_code": "QTMM",
+        "new_id": "390",
+        "new_supplier_id": "390",
+        "new_code": "QTMM",
+        "new_name": "PT. Tanaman Makmur Mandiri"
+    },
+    {
+        "old_id": "62",
+        "old_supplier_id": "62",
+        "old_code": "KIU-S48",
+        "source_code": "AGROI01",
+        "new_id": "183",
+        "new_supplier_id": "183",
+        "new_code": "AGROI01",
+        "new_name": " PT.Agroiris Crop Protection Indonesia"
+    },
+    {
+        "old_id": "63",
+        "old_supplier_id": "63",
+        "old_code": "KIU-S239",
+        "source_code": "SINER01",
+        "new_id": "374",
+        "new_supplier_id": "374",
+        "new_code": "SINER01",
+        "new_name": "Sinergi Chem Indonesia, PT"
+    },
+    {
+        "old_id": "64",
+        "old_supplier_id": "64",
+        "old_code": "KIU-S81",
+        "source_code": "DHARM03",
+        "new_id": "216",
+        "new_supplier_id": "216",
+        "new_code": "DHARM03",
+        "new_name": " PT.Dharma Ayu Tani"
+    },
+    {
+        "old_id": "65",
+        "old_supplier_id": "65",
+        "old_code": "KIU-S88",
+        "source_code": "EXCEL01",
+        "new_id": "223",
+        "new_supplier_id": "223",
+        "new_code": "EXCEL01",
+        "new_name": " PT.Excel Meg Indo"
+    },
+    {
+        "old_id": "66",
+        "old_supplier_id": "66",
+        "old_code": "KIU-S257",
+        "source_code": "NUR01",
+        "new_id": "392",
+        "new_supplier_id": "392",
+        "new_code": "NUR01",
+        "new_name": "CV. Nuralifa Berniaga"
+    },
+    {
+        "old_id": "67",
+        "old_supplier_id": "67",
+        "old_code": "KIU-S243",
+        "source_code": "BERB01",
+        "new_id": "378",
+        "new_supplier_id": "378",
+        "new_code": "BERB01",
+        "new_name": "Berbak Agro Sejati, PT"
+    },
+    {
+        "old_id": "68",
+        "old_supplier_id": "68",
+        "old_code": "KIU-S198",
+        "source_code": "UTOMO01",
+        "new_id": "333",
+        "new_supplier_id": "333",
+        "new_code": "UTOMO01",
+        "new_name": " PT.Utomo Utomo"
+    },
+    {
+        "old_id": "69",
+        "old_supplier_id": "69",
+        "old_code": "KIU-S49",
+        "source_code": "AGROM01",
+        "new_id": "184",
+        "new_supplier_id": "184",
+        "new_code": "AGROM01",
+        "new_name": " PT.Agromanna Jaya Lestari"
+    },
+    {
+        "old_id": "70",
+        "old_supplier_id": "70",
+        "old_code": "KIU-S259",
+        "source_code": "CULTU01",
+        "new_id": "394",
+        "new_supplier_id": "394",
+        "new_code": "CULTU01",
+        "new_name": "Culture Agritech Interzona"
+    },
+    {
+        "old_id": "71",
+        "old_supplier_id": "71",
+        "old_code": "KIU-S260",
+        "source_code": "AGROR01",
+        "new_id": "395",
+        "new_supplier_id": "395",
+        "new_code": "AGROR01",
+        "new_name": "Agrorisen Indomakmur Cemerlang, PT"
+    },
+    {
+        "old_id": "72",
+        "old_supplier_id": "72",
+        "old_code": "KIU-S160",
+        "source_code": "ROYAL01",
+        "new_id": "295",
+        "new_supplier_id": "295",
+        "new_code": "ROYAL01",
+        "new_name": " PT.Royal Agro Indonesia"
+    },
+    {
+        "old_id": "73",
+        "old_supplier_id": "73",
+        "old_code": "KIU-S200",
+        "source_code": "WAHAN01",
+        "new_id": "335",
+        "new_supplier_id": "335",
+        "new_code": "WAHAN01",
+        "new_name": " PT.Wahana Pundhi Karsa Abadi"
+    },
+    {
+        "old_id": "74",
+        "old_supplier_id": "74",
+        "old_code": "KIU-S261",
+        "source_code": "EDYKI01",
+        "new_id": "396",
+        "new_supplier_id": "396",
+        "new_code": "EDYKI01",
+        "new_name": "Edy Kia"
+    },
+    {
+        "old_id": "75",
+        "old_supplier_id": "75",
+        "old_code": "KIU-S252",
+        "source_code": "MEGA01",
+        "new_id": "387",
+        "new_supplier_id": "387",
+        "new_code": "MEGA01",
+        "new_name": "CV. Mega Jaya Semesta"
+    },
+    {
+        "old_id": "76",
+        "old_supplier_id": "76",
+        "old_code": "KIU-S39",
+        "source_code": "ADVAN01",
+        "new_id": "174",
+        "new_supplier_id": "174",
+        "new_code": "ADVAN01",
+        "new_name": " PT.Advansia Indotani"
+    },
+    {
+        "old_id": "77",
+        "old_supplier_id": "77",
+        "old_code": "KIU-S262",
+        "source_code": "RESTU04",
+        "new_id": "397",
+        "new_supplier_id": "397",
+        "new_code": "RESTU04",
+        "new_name": "RESTU AGROPRO JAYAMAS, PT"
+    },
+    {
+        "old_id": "78",
+        "old_supplier_id": "78",
+        "old_code": "KIU-S263",
+        "source_code": "REST01",
+        "new_id": "398",
+        "new_supplier_id": "398",
+        "new_code": "REST01",
+        "new_name": "Restu Agropro Jayamas, PT"
+    },
+    {
+        "old_id": "79",
+        "old_supplier_id": "79",
+        "old_code": "KIU-S78",
+        "source_code": "DANKE01",
+        "new_id": "213",
+        "new_supplier_id": "213",
+        "new_code": "DANKE01",
+        "new_name": " PT.Danken Indonesia"
+    },
+    {
+        "old_id": "80",
+        "old_supplier_id": "80",
+        "old_code": "KIU-S238",
+        "source_code": "ANUGE01",
+        "new_id": "373",
+        "new_supplier_id": "373",
+        "new_code": "ANUGE01",
+        "new_name": "Anugerah Agro Mandiri, PT"
+    },
+    {
+        "old_id": "81",
+        "old_supplier_id": "81",
+        "old_code": "KIU-S197",
+        "source_code": "TRIMA01",
+        "new_id": "332",
+        "new_supplier_id": "332",
+        "new_code": "TRIMA01",
+        "new_name": " PT.Trimarga Nusantara Indonesia"
+    },
+    {
+        "old_id": "82",
+        "old_supplier_id": "82",
+        "old_code": "KIU-S265",
+        "source_code": "SAF04",
+        "new_id": "400",
+        "new_supplier_id": "400",
+        "new_code": "SAF04",
+        "new_name": "PT. Safeeko Bio Indonesia"
+    },
+    {
+        "old_id": "83",
+        "old_supplier_id": "83",
+        "old_code": "KIU-S234",
+        "source_code": "TUNAS05",
+        "new_id": "369",
+        "new_supplier_id": "369",
+        "new_code": "TUNAS05",
+        "new_name": "Tunas Harapan Murni, PT"
+    },
+    {
+        "old_id": "84",
+        "old_supplier_id": "84",
+        "old_code": "KIU-S92",
+        "source_code": "FORUM02",
+        "new_id": "227",
+        "new_supplier_id": "227",
+        "new_code": "FORUM02",
+        "new_name": " PT.Forum Agro Sukses Timur"
+    },
+    {
+        "old_id": "85",
+        "old_supplier_id": "85",
+        "old_code": "KIU-S1",
+        "source_code": "SAPRO01",
+        "new_id": "136",
+        "new_supplier_id": "136",
+        "new_code": "SAPRO01",
+        "new_name": " CV .Saprotan Utama"
+    },
+    {
+        "old_id": "86",
+        "old_supplier_id": "86",
+        "old_code": "KIU-S148",
+        "source_code": "PETRO02",
+        "new_id": "283",
+        "new_supplier_id": "283",
+        "new_code": "PETRO02",
+        "new_name": " PT.Petrosida Gresik"
+    },
+    {
+        "old_id": "87",
+        "old_supplier_id": "87",
+        "old_code": "KIU-S171",
+        "source_code": "SATYA01",
+        "new_id": "306",
+        "new_supplier_id": "306",
+        "new_code": "SATYA01",
+        "new_name": " PT.Satya Agro Indonesia"
+    },
+    {
+        "old_id": "88",
+        "old_supplier_id": "88",
+        "old_code": "KIU-S145",
+        "source_code": "PERSA01",
+        "new_id": "280",
+        "new_supplier_id": "280",
+        "new_code": "PERSA01",
+        "new_name": " PT.Persada Agro Sukses"
+    },
+    {
+        "old_id": "89",
+        "old_supplier_id": "89",
+        "old_code": "KIU-S162",
+        "source_code": "SANIT01",
+        "new_id": "297",
+        "new_supplier_id": "297",
+        "new_code": "SANIT01",
+        "new_name": " PT.Sanitas"
+    },
+    {
+        "old_id": "90",
+        "old_supplier_id": "90",
+        "old_code": "KIU-S18",
+        "source_code": "RESTU03",
+        "new_id": "153",
+        "new_supplier_id": "153",
+        "new_code": "RESTU03",
+        "new_name": " CV.Restu Tani"
+    },
+    {
+        "old_id": "91",
+        "old_supplier_id": "91",
+        "old_code": "KIU-S205",
+        "source_code": "ZENIT01",
+        "new_id": "340",
+        "new_supplier_id": "340",
+        "new_code": "ZENIT01",
+        "new_name": " PT.Zenith Cropsciences Indonesia"
+    },
+    {
+        "old_id": "92",
+        "old_supplier_id": "92",
+        "old_code": "KIU-S266",
+        "source_code": "SERIB01",
+        "new_id": "401",
+        "new_supplier_id": "401",
+        "new_code": "SERIB01",
+        "new_name": "PT. Seribu Bintang Utama"
+    },
+    {
+        "old_id": "93",
+        "old_supplier_id": "93",
+        "old_code": "KIU-S268",
+        "source_code": "ADIKA01",
+        "new_id": "403",
+        "new_supplier_id": "403",
+        "new_code": "ADIKA01",
+        "new_name": "Adi Karya Mandiri"
+    },
+    {
+        "old_id": "94",
+        "old_supplier_id": "94",
+        "old_code": "KIU-S267",
+        "source_code": "ALFA02",
+        "new_id": "402",
+        "new_supplier_id": "402",
+        "new_code": "ALFA02",
+        "new_name": "PT. Alfabeta Agrochemical"
+    },
+    {
+        "old_id": "95",
+        "old_supplier_id": "95",
+        "old_code": "KIU-S215",
+        "source_code": "AURAS01",
+        "new_id": "350",
+        "new_supplier_id": "350",
+        "new_code": "AURAS01",
+        "new_name": "Aura Seed"
+    },
+    {
+        "old_id": "96",
+        "old_supplier_id": "96",
+        "old_code": "KIU-U911",
+        "source_code": "BERKA01",
+        "new_id": "386",
+        "new_supplier_id": "386",
+        "new_code": "BERKA01",
+        "new_name": "Berkah Tani Mukti, PT"
+    },
+    {
+        "old_id": "97",
+        "old_supplier_id": "97",
+        "old_code": "KIU-S23",
+        "source_code": "SURYA01",
+        "new_id": "158",
+        "new_supplier_id": "158",
+        "new_code": "SURYA01",
+        "new_name": " CV.Surya Kencana Agrifarm"
+    },
+    {
+        "old_id": "98",
+        "old_supplier_id": "98",
+        "old_code": "KIU-S269",
+        "source_code": "NUSAN01",
+        "new_id": "404",
+        "new_supplier_id": "404",
+        "new_code": "NUSAN01",
+        "new_name": "PT. Nusantara Pertanian Indonesia"
+    },
+    {
+        "old_id": "99",
+        "old_supplier_id": "99",
+        "old_code": "KIU-S270",
+        "source_code": "SUBUR04",
+        "new_id": "405",
+        "new_supplier_id": "405",
+        "new_code": "SUBUR04",
+        "new_name": "Subur Tani Agro Raya Sejahtera, CV"
+    },
+    {
+        "old_id": "100",
+        "old_supplier_id": "100",
+        "old_code": "KIU-S237",
+        "source_code": "KHARI01",
+        "new_id": "372",
+        "new_supplier_id": "372",
+        "new_code": "KHARI01",
+        "new_name": "CV Kharisma Eka Putra"
+    },
+    {
+        "old_id": "101",
+        "old_supplier_id": "101",
+        "old_code": "KIU-S271",
+        "source_code": "SENTR02",
+        "new_id": "406",
+        "new_supplier_id": "406",
+        "new_code": "SENTR02",
+        "new_name": "Sentral Tani Nusantara, PT"
+    },
+    {
+        "old_id": "102",
+        "old_supplier_id": "102",
+        "old_code": "KIU-U1370",
+        "source_code": "SUBUR01",
+        "new_id": "408",
+        "new_supplier_id": "408",
+        "new_code": "SUBUR01",
+        "new_name": "Subur Makmur, CV"
+    },
+    {
+        "old_id": "103",
+        "old_supplier_id": "103",
+        "old_code": "KIU-S274",
+        "source_code": "CULT01",
+        "new_id": "409",
+        "new_supplier_id": "409",
+        "new_code": "CULT01",
+        "new_name": "Culture Agritech Interzona, PT"
+    },
+    {
+        "old_id": "104",
+        "old_supplier_id": "104",
+        "old_code": "KIU-S275",
+        "source_code": "SAKAS01",
+        "new_id": "410",
+        "new_supplier_id": "410",
+        "new_code": "SAKAS01",
+        "new_name": "Sakasaki Indonesia, CV"
+    },
+    {
+        "old_id": "105",
+        "old_supplier_id": "105",
+        "old_code": "KIU-S276",
+        "source_code": "PUPUK03",
+        "new_id": "411",
+        "new_supplier_id": "411",
+        "new_code": "PUPUK03",
+        "new_name": "Pupuk Karya Polowijo, PT"
+    },
+    {
+        "old_id": "106",
+        "old_supplier_id": "106",
+        "old_code": "KIU-S277",
+        "source_code": "PETAN03",
+        "new_id": "412",
+        "new_supplier_id": "412",
+        "new_code": "PETAN03",
+        "new_name": "Petani Panen Makmur, PT"
+    },
+    {
+        "old_id": "107",
+        "old_supplier_id": "107",
+        "old_code": "KIU-S36",
+        "source_code": "ABADI02",
+        "new_id": "171",
+        "new_supplier_id": "171",
+        "new_code": "ABADI02",
+        "new_name": " PT.Abadi Nylon Rope & Fishing Net Manufacturing"
+    },
+    {
+        "old_id": "108",
+        "old_supplier_id": "108",
+        "old_code": "KIU-S279",
+        "source_code": "ZINO01",
+        "new_id": "414",
+        "new_supplier_id": "414",
+        "new_code": "ZINO01",
+        "new_name": "PT Zinon Agro Indonesia"
+    },
+    {
+        "old_id": "109",
+        "old_supplier_id": "109",
+        "old_code": "KIU-S280",
+        "source_code": "TANGG01",
+        "new_id": "415",
+        "new_supplier_id": "415",
+        "new_code": "TANGG01",
+        "new_name": "Tangguh Agro Nusa Indonesia, PT"
+    },
+    {
+        "old_id": "110",
+        "old_supplier_id": "110",
+        "old_code": "KIU-U1861",
+        "source_code": "BERKA01",
+        "new_id": "386",
+        "new_supplier_id": "386",
+        "new_code": "BERKA01",
+        "new_name": "Berkah Tani Mukti, PT"
+    },
+    {
+        "old_id": "111",
+        "old_supplier_id": "111",
+        "old_code": "KIU-S281",
+        "source_code": "BAHTE01",
+        "new_id": "416",
+        "new_supplier_id": "416",
+        "new_code": "BAHTE01",
+        "new_name": "Bahtera Boniaga Lestari, PT"
+    },
+    {
+        "old_id": "112",
+        "old_supplier_id": "112",
+        "old_code": "KIU-S282",
+        "source_code": "JJMIN01",
+        "new_id": "417",
+        "new_supplier_id": "417",
+        "new_code": "JJMIN01",
+        "new_name": "JJM Indonesia, PT"
+    },
+    {
+        "old_id": "113",
+        "old_supplier_id": "113",
+        "old_code": "KIU-S284",
+        "source_code": "LAUTA01",
+        "new_id": "419",
+        "new_supplier_id": "419",
+        "new_code": "LAUTA01",
+        "new_name": "Lautan Luas, PT"
+    },
+    {
+        "old_id": "114",
+        "old_supplier_id": "114",
+        "old_code": "KIU-S285",
+        "source_code": "DUNIA02",
+        "new_id": "420",
+        "new_supplier_id": "420",
+        "new_code": "DUNIA02",
+        "new_name": "Dunia Kimia Jaya, PT"
+    },
+    {
+        "old_id": "115",
+        "old_supplier_id": "115",
+        "old_code": "KIU-S286",
+        "source_code": "WELLI01",
+        "new_id": "421",
+        "new_supplier_id": "421",
+        "new_code": "WELLI01",
+        "new_name": "Well Indonesia Duta Agriculture, PT"
+    },
+    {
+        "old_id": "116",
+        "old_supplier_id": "116",
+        "old_code": "KIU-S287",
+        "source_code": "SAPRO02",
+        "new_id": "422",
+        "new_supplier_id": "422",
+        "new_code": "SAPRO02",
+        "new_name": "Saprotan Agro Makmur, CV"
+    },
+    {
+        "old_id": "117",
+        "old_supplier_id": "117",
+        "old_code": "KIU-S288",
+        "source_code": "FAJA04",
+        "new_id": "423",
+        "new_supplier_id": "423",
+        "new_code": "FAJA04",
+        "new_name": "Fajar Tani Makmur, CV"
+    },
+    {
+        "old_id": "118",
+        "old_supplier_id": "118",
+        "old_code": "KIU-S7",
+        "source_code": "BUNGA04",
+        "new_id": "142",
+        "new_supplier_id": "142",
+        "new_code": "BUNGA04",
+        "new_name": " CV.Bunga Tani Sejahtera"
+    },
+    {
+        "old_id": "119",
+        "old_supplier_id": "119",
+        "old_code": "KIU-S289",
+        "source_code": "STELL01",
+        "new_id": "424",
+        "new_supplier_id": "424",
+        "new_code": "STELL01",
+        "new_name": "Stellar Agri Indonesia, PT"
+    },
+    {
+        "old_id": "120",
+        "old_supplier_id": "120",
+        "old_code": "KIU-S290",
+        "source_code": "QPRIMA09",
+        "new_id": "425",
+        "new_supplier_id": "425",
+        "new_code": "QPRIMA09",
+        "new_name": "Prima Agro Tech, PT"
+    },
+    {
+        "old_id": "121",
+        "old_supplier_id": "121",
+        "old_code": "KIU-U2759",
+        "source_code": "CHAMP01",
+        "new_id": "426",
+        "new_supplier_id": "426",
+        "new_code": "CHAMP01",
+        "new_name": "Champion, PT"
+    },
+    {
+        "old_id": "122",
+        "old_supplier_id": "122",
+        "old_code": "KIU-S294",
+        "source_code": "BERKA02",
+        "new_id": "428",
+        "new_supplier_id": "429",
+        "new_code": "BERKA02",
+        "new_name": "Berkah Istana Seed, CV"
+    },
+    {
+        "old_id": "123",
+        "old_supplier_id": "123",
+        "old_code": "KIU-S295",
+        "source_code": "UNICH01",
+        "new_id": "429",
+        "new_supplier_id": "430",
+        "new_code": "UNICH01",
+        "new_name": "Unichem Malindo Raya, PT"
+    },
+    {
+        "old_id": "124",
+        "old_supplier_id": "124",
+        "old_code": "KIU-S296",
+        "source_code": "SUMBE35",
+        "new_id": "430",
+        "new_supplier_id": "431",
+        "new_code": "SUMBE35",
+        "new_name": "Sumber Tani"
+    },
+    {
+        "old_id": "125",
+        "old_supplier_id": "125",
+        "old_code": "KIU-S297",
+        "source_code": "ARTHA06",
+        "new_id": "431",
+        "new_supplier_id": "432",
+        "new_code": "ARTHA06",
+        "new_name": "Artha Prima Humatindo, PT"
+    },
+    {
+        "old_id": "126",
+        "old_supplier_id": "126",
+        "old_code": "KIU-S300",
+        "source_code": "INAGR01",
+        "new_id": "434",
+        "new_supplier_id": "435",
+        "new_code": "INAGR01",
+        "new_name": "Inagri Jaya Multi Niaga, PT"
+    },
+    {
+        "old_id": "127",
+        "old_supplier_id": "127",
+        "old_code": "KIU-S301",
+        "source_code": "DGW01",
+        "new_id": "435",
+        "new_supplier_id": "436",
+        "new_code": "DGW01",
+        "new_name": "DGW, PT"
+    },
+    {
+        "old_id": "128",
+        "old_supplier_id": "128",
+        "old_code": "KIU-S302",
+        "source_code": "SINAR22",
+        "new_id": "436",
+        "new_supplier_id": "437",
+        "new_code": "SINAR22",
+        "new_name": "Sinar Hidup Satwa, PT"
+    },
+    {
+        "old_id": "129",
+        "old_supplier_id": "129",
+        "old_code": "KIU-S303",
+        "source_code": "SEMES01",
+        "new_id": "437",
+        "new_supplier_id": "438",
+        "new_code": "SEMES01",
+        "new_name": "Semesta Alam Sejati, PT"
+    },
+    {
+        "old_id": "130",
+        "old_supplier_id": "130",
+        "old_code": "KIU-S208",
+        "source_code": "KELUD01",
+        "new_id": "343",
+        "new_supplier_id": "343",
+        "new_code": "KELUD01",
+        "new_name": " UD.Kelud Jaya"
+    },
+    {
+        "old_id": "131",
+        "old_supplier_id": "131",
+        "old_code": "KIU-S306",
+        "source_code": "KINGA02",
+        "new_id": "440",
+        "new_supplier_id": "441",
+        "new_code": "KINGA02",
+        "new_name": "KingAgroot Biotechnology Indonesia, PT"
+    },
+    {
+        "old_id": "132",
+        "old_supplier_id": "132",
+        "old_code": "KIU-S307",
+        "source_code": "KARYA12",
+        "new_id": "441",
+        "new_supplier_id": "442",
+        "new_code": "KARYA12",
+        "new_name": "Karya Inti Niaga Gemilang, PT"
+    },
+    {
+        "old_id": "133",
+        "old_supplier_id": "133",
+        "old_code": "KIU-S87",
+        "source_code": "ETONG01",
+        "new_id": "222",
+        "new_supplier_id": "222",
+        "new_code": "ETONG01",
+        "new_name": " PT.Etong Chemical Indonesia"
+    },
+    {
+        "old_id": "134",
+        "old_supplier_id": "134",
+        "old_code": "KIU-S309",
+        "source_code": "LAKUA01",
+        "new_id": "443",
+        "new_supplier_id": "444",
+        "new_code": "LAKUA01",
+        "new_name": "Laku Agung Bahagia Indonesia, PT"
+    },
+    {
+        "old_id": "135",
+        "old_supplier_id": "135",
+        "old_code": "KIU-S308",
+        "source_code": "CORTE03",
+        "new_id": "442",
+        "new_supplier_id": "443",
+        "new_code": "CORTE03",
+        "new_name": "Corteva Crop Solutions Indonesia, PT"
+    }
+]

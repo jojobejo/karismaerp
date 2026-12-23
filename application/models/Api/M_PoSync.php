@@ -212,24 +212,30 @@ class M_PoSync extends M_Api
         }
         if ($reconcile) $this->validateReconciliation($document,$local,$document['supplier']??null);
         $supplier=$document['supplier']??null;
-        // Kode integrasi supplier berbasis ID menghindari kode lama yang tidak unik.
+        // Gunakan identitas hasil pemetaan agar kode master dari SQL tidak dibuat ulang.
         $supplierSid=$supplier ? (string)$supplier['id_suplier'] : 'po:'.$sid;
-        $supplierCode=$supplier ? 'KIU-S'.$supplierSid : 'KIU-U'.$sid;
         $supplierData=$supplier?:['kd_suplier'=>$header['kd_suplier'],'nama_suplier'=>'Perlu verifikasi supplier '.$header['kd_suplier']];
+        $supplierRecord=$this->findRecord('supplier',$supplierSid);
+        $supplierLocal=$supplierRecord ? $this->db->get_where('tbpo_suplier',['id'=>$supplierRecord['local_id']])->row_array() : null;
+        if (!$supplierLocal && !$supplier && $local && !empty($local['id_suplier'])) {
+            $supplierLocal=$this->db->get_where('tbpo_suplier',['id_suplier'=>$local['id_suplier']])->row_array();
+        }
+        if (!$supplierLocal) {
+            $sourceCode=(string)($supplierData['kd_suplier']??'');
+            $candidates=$sourceCode!=='' ? $this->db->get_where('tbpo_suplier',['kd_suplier'=>$sourceCode])->result_array() : [];
+            if (count($candidates)!==1) throw new RuntimeException('Supplier sumber belum memiliki pemetaan tunggal ke master SQL. Petakan supplier sebelum sinkronisasi.');
+            $supplierLocal=$candidates[0];
+        }
+        $supplierCode=$supplierLocal['kd_suplier'];
+        if (trim((string)$supplierCode)==='') throw new RuntimeException('Supplier tanpa kode belum dapat digunakan pada transaksi berbasis kode.');
+        if (!$supplier && (string)$header['kd_suplier']!==(string)$supplierCode) throw new RuntimeException('Kode supplier sumber berubah; pemetaan transaksi perlu diperiksa sebelum sinkronisasi.');
         if (!$supplier) $this->record('supplier_issue',$sid,$code,[
             'reason'=>empty($document['supplier_candidates'])?'SUPPLIER_MISSING':'SUPPLIER_AMBIGUOUS',
             'source_code'=>$header['kd_suplier'],'candidates'=>$document['supplier_candidates']??[]
         ],null,null,'NEEDS_MAPPING');
         elseif ($this->findRecord('supplier_issue',$sid)) $this->record('supplier_issue',$sid,$code,['resolved_supplier_id'=>$supplierSid],null,null,'APPLIED');
-        $mapped=$this->filter('tbpo_suplier',$supplierData,['id','id_suplier','gbr_logo','pengakuan_konsinyasi']);
-        $mapped['kd_suplier']=$supplierCode;
-        $supplierLocal=$this->db->get_where('tbpo_suplier',['kd_suplier'=>$supplierCode])->row_array();
-        if (!$supplierLocal) {
-            $next=$this->db->select('COALESCE(MAX(id_suplier),0)+1 n',false)->get('tbpo_suplier')->row_array();
-            $mapped['id_suplier']=(int)$next['n'];
-        }
-        $supplierId=$this->write('supplier',$supplierSid,'','tbpo_suplier','id',$mapped,$supplierData,$supplierLocal);
-        $supplierLocal=$this->db->get_where('tbpo_suplier',['id'=>$supplierId])->row_array();
+        // Simpan riwayat sinkronisasi tanpa menimpa master supplier yang disetujui pengguna.
+        $this->record('supplier',$supplierSid,'',$supplierData,'tbpo_suplier',$supplierLocal['id'],'APPLIED');
         foreach ($document['products'] as $product) $this->syncProduct($product,$supplierCode);
         foreach ($document['details'] as $detail) {
             if (!$this->db->where('kode_barang',$detail['kd_barang'])->count_all_results('tbpo_barang')) {
@@ -334,7 +340,9 @@ class M_PoSync extends M_Api
         if (!$local || !$supplier) throw new RuntimeException('Identitas PO/supplier belum lengkap.');
         $header=$document['header']; $code=$local['kd_po'];
         if ($this->db->where('kd_po',$code)->count_all_results('tb_tmp_po_received')) throw new RuntimeException('Hapus atau rekonsiliasi draft penerimaan terlebih dahulu.');
-        if (strtoupper(trim($header['status']))!=='DONE' || $header['kd_po']!==$code || $header['no_po']!==$local['no_po'] || 'KIU-S'.$supplier['id_suplier']!==$local['kd_suplier']) {
+        $supplierRecord=$this->findRecord('supplier',(string)$supplier['id_suplier']);
+        $mappedSupplier=$supplierRecord ? $this->db->get_where('tbpo_suplier',['id'=>$supplierRecord['local_id']])->row_array() : null;
+        if (strtoupper(trim($header['status']))!=='DONE' || $header['kd_po']!==$code || $header['no_po']!==$local['no_po'] || !$mappedSupplier || (int)$mappedSupplier['id_suplier']!==(int)$local['id_suplier'] || $mappedSupplier['kd_suplier']!==$local['kd_suplier']) {
             throw new RuntimeException('Status, nomor, kode PO, atau supplier berubah. Gunakan alur revisi/unpost LPB dan rekonsiliasi dokumen terlebih dahulu.');
         }
         $quantities=[]; $units=[];

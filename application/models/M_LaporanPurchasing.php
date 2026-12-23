@@ -212,12 +212,12 @@ class M_LaporanPurchasing extends CI_Model
                 $supplierSelect = "COALESCE(NULLIF(TRIM(po.kd_suplier), ''), NULLIF(TRIM(s.kd_suplier), ''), '-') AS kd_supplier,
                                    COALESCE(NULLIF(TRIM(s.nama_suplier), ''), '-') AS nama_supplier,
                                    {$alamatCol} AS alamat_supplier,";
-                $supplierJoin = "LEFT JOIN tbpo_suplier s ON s.kd_suplier = po.kd_suplier";
+                $supplierJoin = "LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = po.kd_suplier";
             } elseif ($hasPoKdSupplier) {
                 $supplierSelect = "COALESCE(NULLIF(TRIM(po.kd_supplier), ''), NULLIF(TRIM(s.kd_suplier), ''), '-') AS kd_supplier,
                                    COALESCE(NULLIF(TRIM(s.nama_suplier), ''), '-') AS nama_supplier,
                                    {$alamatCol} AS alamat_supplier,";
-                $supplierJoin = "LEFT JOIN tbpo_suplier s ON s.kd_suplier = po.kd_supplier";
+                $supplierJoin = "LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = po.kd_supplier";
             } else {
                 $supplierSelect = "COALESCE(NULLIF(TRIM(s.kd_suplier), ''), '-') AS kd_supplier,
                                    COALESCE(NULLIF(TRIM(s.nama_suplier), ''), '-') AS nama_supplier,
@@ -529,7 +529,7 @@ class M_LaporanPurchasing extends CI_Model
         if ($hasSupplierTable === 'tbpo_suplier') {
             $supplierSelect = "COALESCE(NULLIF(TRIM(po.kd_suplier), ''), NULLIF(TRIM(s.kd_suplier), ''), '-') AS kd_supplier,
                                COALESCE(NULLIF(TRIM(s.nama_suplier), ''), '-') AS nama_supplier,";
-            $supplierJoin = "LEFT JOIN tbpo_suplier s ON s.kd_suplier = po.kd_suplier";
+            $supplierJoin = "LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = po.kd_suplier";
         } elseif ($hasSupplierTable === 'tbpo_supplier') {
             $supplierSelect = "COALESCE(NULLIF(TRIM(po.kd_supplier), ''), NULLIF(TRIM(s.kd_supplier), ''), '-') AS kd_supplier,
                                COALESCE(NULLIF(TRIM(s.nama_supplier), ''), '-') AS nama_supplier,";

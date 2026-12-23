@@ -81,7 +81,7 @@ class M_LpbPriceAdjustment extends CI_Model
                     jl.nomor_jurnal AS nomor_jurnal_lpb,
                     jr.nomor_jurnal AS nomor_jurnal_prpp
                 FROM tb_lpb_price_adjustment a
-                LEFT JOIN tbpo_suplier s ON s.kd_suplier = a.kd_supplier
+                LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = a.kd_supplier
                 LEFT JOIN tb_retur_pembelian rp ON rp.id_retur_pembelian = a.id_retur_pembelian
                 LEFT JOIN tbkeu_jurnal jl ON jl.id_jurnal = a.id_jurnal_lpb_adjustment
                 LEFT JOIN tbkeu_jurnal jr ON jr.id_jurnal = a.id_jurnal_prpp
@@ -110,7 +110,7 @@ class M_LpbPriceAdjustment extends CI_Model
                 FROM tb_lpb l
                 INNER JOIN tb_lpb_detail d ON d.id_lpb = l.id_lpb
                 LEFT JOIN tbpo_po p ON p.kd_po = l.kd_po AND p.no_po = l.no_po
-                LEFT JOIN tbpo_suplier s ON s.kd_suplier = p.kd_suplier
+                LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = p.kd_suplier
                 LEFT JOIN tb_lpb_price_adjustment adj ON adj.id_lpb_adjustment = l.id_lpb
                 {$where}
                 GROUP BY l.id_lpb
@@ -672,7 +672,7 @@ class M_LpbPriceAdjustment extends CI_Model
         $sql = "SELECT l.*, p.kd_suplier, COALESCE(s.id_suplier, 0) AS id_suplier, COALESCE(s.nama_suplier, '') AS nama_suplier
                 FROM tb_lpb l
                 LEFT JOIN tbpo_po p ON p.kd_po = l.kd_po AND p.no_po = l.no_po
-                LEFT JOIN tbpo_suplier s ON s.kd_suplier = p.kd_suplier
+                LEFT JOIN vw_tbpo_supplier_by_code s ON s.kd_suplier = p.kd_suplier
                 WHERE l.id_lpb = ?
                 LIMIT 1";
         return $this->db->query($sql, [(int)$idLpb])->row_array();

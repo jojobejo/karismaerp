@@ -400,7 +400,7 @@ class Accounting_source_service
         $this->CI->db->select("h.*, {$supplierCodeExpression} AS kd_suplier_source, COALESCE(s.id_suplier, 0) AS id_supplier_source, {$supplierNameExpression} AS nama_suplier_source", false);
         $this->CI->db->from('tb_lpb h');
         $this->CI->db->join('tbpo_po p', 'p.kd_po = h.kd_po AND p.no_po = h.no_po', 'left');
-        $this->CI->db->join('tbpo_suplier s', "s.kd_suplier = {$supplierCodeExpression}", 'left', false);
+        $this->CI->db->join('vw_tbpo_supplier_by_code s', "s.kd_suplier = {$supplierCodeExpression}", 'left', false);
         $this->CI->db->where('h.id_lpb', $idLpb);
         $header = $this->CI->db->get()->row();
         if (!$header) {

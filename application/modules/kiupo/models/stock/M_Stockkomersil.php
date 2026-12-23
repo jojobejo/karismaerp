@@ -95,7 +95,7 @@ class M_Stockkomersil extends CI_Model
         C.nm_satuan AS qtysatuan,
         a.qty_min AS qtymin
         FROM tbpo_barang a
-        JOIN tbpo_suplier b ON b.kd_suplier = a.kd_suplier
+        JOIN vw_tbpo_supplier_by_code b ON b.kd_suplier = a.kd_suplier
         JOIN tbpo_satuan c ON c.id_satuan = a.satuan_qty
         WHERE a.id_barang = '$id'
         ");
@@ -115,7 +115,7 @@ class M_Stockkomersil extends CI_Model
         f.nama_user
         FROM tbpo_transaksi a
         JOIN tbpo_barang b ON b.kode_barang = a.kd_barang
-        JOIN tbpo_suplier c ON c.kd_suplier = b.kd_suplier
+        JOIN vw_tbpo_supplier_by_code c ON c.kd_suplier = b.kd_suplier
         JOIN tbpo_satuan d ON d.id_satuan = b.satuan_qty
         JOIN tbpo_po e ON e.kd_po =a.kd_po_nk
         JOIN tbpo_user f ON f.kode_user = a.inputer 

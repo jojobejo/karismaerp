@@ -118,7 +118,7 @@ class M_Api extends CI_Model
     private function join_barang_supplier()
     {
         if ($this->db->table_exists('tbpo_suplier') && $this->db->field_exists('kd_suplier', 'tbpo_suplier')) {
-            $this->db->join('tbpo_suplier s', "s.kd_suplier = a.kd_suplier AND a.kd_suplier <> ''", 'left');
+            $this->db->join('vw_tbpo_supplier_by_code s', "s.kd_suplier = a.kd_suplier AND a.kd_suplier <> ''", 'left');
         }
     }
 
@@ -172,7 +172,7 @@ class M_Api extends CI_Model
                 ')
                 ->from('tbpo_diskon d')
                 ->join('tbpo_po p', 'p.kd_po = d.kd_po', 'left')
-                ->join('tbpo_suplier s', 's.kd_suplier = d.kd_suplier', 'left')
+                ->join('vw_tbpo_supplier_by_code s', 's.kd_suplier = d.kd_suplier', 'left')
                 ->where_in('d.kd_po', $chunk)
                 ->order_by('d.kd_po', 'ASC')
                 ->order_by('d.id_diskon', 'ASC')

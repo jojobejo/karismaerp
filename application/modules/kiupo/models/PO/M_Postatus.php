@@ -16,7 +16,7 @@ class M_PoStatus extends CI_Model
     {
         $this->db->select('*');
         $this->db->from('tbpo_po a');
-        $this->db->join('tbpo_suplier b', 'b.kd_suplier = a.kd_suplier');
+        $this->db->join('vw_tbpo_supplier_by_code b', 'b.kd_suplier = a.kd_suplier');
         $this->db->order_by('a.id_po', 'DESC');
         return $this->db->get()->result();
     }
@@ -29,7 +29,7 @@ class M_PoStatus extends CI_Model
         return $this->db->query("SELECT *,
         a.status
         FROM tbpo_po a
-        JOIN tbpo_suplier b ON b.kd_suplier = a.kd_suplier
+        JOIN vw_tbpo_supplier_by_code b ON b.kd_suplier = a.kd_suplier
         WHERE SUBSTR(a.tgl_transaksi,1,10)=DATE(NOW())
         ORDER BY a.id_po DESC
             ");
@@ -39,7 +39,7 @@ class M_PoStatus extends CI_Model
     {
         $this->db->select('*');
         $this->db->from('tbpo_po a');
-        $this->db->join('tbpo_suplier b', 'b.kd_suplier = a.kd_suplier');
+        $this->db->join('vw_tbpo_supplier_by_code b', 'b.kd_suplier = a.kd_suplier');
         $this->db->where('a.status', 'ON PROGRESS');
         $this->db->or_where('a.status', 'NOTE KEUANGAN');
         $this->db->or_where('a.status', 'NOTE DIREKTUR');
@@ -52,7 +52,7 @@ class M_PoStatus extends CI_Model
         return $this->db->query("SELECT *,
         a.status
         FROM tbpo_po a
-        JOIN tbpo_suplier b ON b.kd_suplier = a.kd_suplier
+        JOIN vw_tbpo_supplier_by_code b ON b.kd_suplier = a.kd_suplier
         WHERE SUBSTR(a.tgl_transaksi,1,10)=DATE(NOW()) AND a.status = 'DONE'
         ORDER BY a.id_po DESC
             ");
@@ -62,7 +62,7 @@ class M_PoStatus extends CI_Model
         return $this->db->query("SELECT *,
         a.status
         FROM tbpo_po a
-        JOIN tbpo_suplier b ON b.kd_suplier = a.kd_suplier
+        JOIN vw_tbpo_supplier_by_code b ON b.kd_suplier = a.kd_suplier
         WHERE SUBSTR(a.tgl_transaksi,1,10)=DATE(NOW()) AND a.status = 'ON PROGRESS' OR a.status = 'PO REVISI'
         ORDER BY a.id_po DESC
             ");
@@ -72,7 +72,7 @@ class M_PoStatus extends CI_Model
         return $this->db->query("SELECT *,
         a.status
         FROM tbpo_po a
-        JOIN tbpo_suplier b ON b.kd_suplier = a.kd_suplier
+        JOIN vw_tbpo_supplier_by_code b ON b.kd_suplier = a.kd_suplier
         WHERE SUBSTR(a.tgl_transaksi,1,10)=DATE(NOW()) AND a.status = 'REJECT'
         ORDER BY a.id_po DESC
             ");
@@ -81,7 +81,7 @@ class M_PoStatus extends CI_Model
     {
         $this->db->select('*');
         $this->db->from('tbpo_po a');
-        $this->db->join('tbpo_suplier b', 'b.kd_suplier = a.kd_suplier');
+        $this->db->join('vw_tbpo_supplier_by_code b', 'b.kd_suplier = a.kd_suplier');
         $this->db->where('a.status', 'DONE');
         $this->db->order_by('a.id_po', 'DESC');
         return $this->db->get()->result();
@@ -91,7 +91,7 @@ class M_PoStatus extends CI_Model
     {
         $this->db->select('*');
         $this->db->from('tbpo_po a');
-        $this->db->join('tbpo_suplier b', 'b.kd_suplier = a.kd_suplier');
+        $this->db->join('vw_tbpo_supplier_by_code b', 'b.kd_suplier = a.kd_suplier');
         $this->db->where('a.status', 'REJECT');
         $this->db->order_by('a.id_po', 'DESC');
         return $this->db->get()->result();
@@ -104,7 +104,7 @@ class M_PoStatus extends CI_Model
             $this->db->select('c.merk_barang');
         }
         $this->db->from('tbpo_detail_po a');
-        $this->db->join('tbpo_suplier b', 'b.kd_suplier = a.kd_suplier');
+        $this->db->join('vw_tbpo_supplier_by_code b', 'b.kd_suplier = a.kd_suplier');
         if ($this->db->field_exists('merk_barang', 'tbpo_barang')) {
             $this->db->join('tbpo_barang c', 'c.kode_barang = a.kd_barang AND c.kd_suplier = a.kd_suplier', 'left');
         }
@@ -177,7 +177,7 @@ class M_PoStatus extends CI_Model
     {
         $this->db->select('*');
         $this->db->from('tbpo_po a');
-        $this->db->join('tbpo_suplier b', 'b.kd_suplier = a.kd_suplier');
+        $this->db->join('vw_tbpo_supplier_by_code b', 'b.kd_suplier = a.kd_suplier');
         $this->db->where('kd_po', $kdpo);
         return $this->db->get()->result();
     }
@@ -185,7 +185,7 @@ class M_PoStatus extends CI_Model
     {
         $this->db->select('*');
         $this->db->from('tbpo_po a');
-        $this->db->join('tbpo_suplier b', 'b.kd_suplier = a.kd_suplier');
+        $this->db->join('vw_tbpo_supplier_by_code b', 'b.kd_suplier = a.kd_suplier');
         $this->db->join('tbpo_user c', 'c.kode_user = a.acc_with');
         $this->db->join('tbpo_notetemplate d', 'd.kd_nt_template = a.kd_printout_note');
         $this->db->where('kd_po', $kdpo);
@@ -195,7 +195,7 @@ class M_PoStatus extends CI_Model
     {
         $this->db->select('*');
         $this->db->from('tbpo_po a');
-        $this->db->join('tbpo_suplier b', 'b.kd_suplier = a.kd_suplier');
+        $this->db->join('vw_tbpo_supplier_by_code b', 'b.kd_suplier = a.kd_suplier');
         $this->db->join('tbpo_user c', 'c.kode_user = a.acc_with', 'left');
         $this->db->join('tbpo_notetemplate d', 'd.kd_nt_template = a.kd_printout_note', 'left');
         $this->db->where('kd_po', $kdpo);
@@ -386,7 +386,7 @@ class M_PoStatus extends CI_Model
         ');
         $this->db->from('tbpo_diskon a');
         $this->db->join('tbpo_po b', 'b.kd_po = a.kd_po', 'left');
-        $this->db->join('tbpo_suplier c', 'c.kd_suplier = b.kd_suplier', 'left');
+        $this->db->join('vw_tbpo_supplier_by_code c', 'c.kd_suplier = b.kd_suplier', 'left');
         $this->db->where('a.kd_po', $kdpo);
         $this->db->order_by('a.id_diskon', 'ASC');
         return $this->db->get()->result();
@@ -846,7 +846,7 @@ class M_PoStatus extends CI_Model
         $this->db->where("a.tgl_transaksi >='$dt1'");
         $this->db->where("a.tgl_transaksi <='$dt2'");
         $this->db->from('tbpo_po a');
-        $this->db->join('tbpo_suplier b', 'b.kd_suplier = a.kd_suplier');
+        $this->db->join('vw_tbpo_supplier_by_code b', 'b.kd_suplier = a.kd_suplier');
         $query = $this->db->get();
         return $query->result();
     }

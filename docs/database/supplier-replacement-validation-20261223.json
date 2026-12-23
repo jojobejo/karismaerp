@@ -1,0 +1,239 @@
+{
+    "before": {
+        "tbkeu_jurnal_detail": {
+            "rows": 113,
+            "unchanged_columns_hash": "a22b040c95ba8d5cdfca91d5a8fb5854ee1e7cc32b851a6e7304af44d512c14e"
+        },
+        "tbkeu_pembayaran": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_barang": {
+            "rows": 8238,
+            "unchanged_columns_hash": "9dc2705862056945aa4b5dfbb7ddd97093b5b47683e9530b17b906b38d9d0fc4"
+        },
+        "tbpo_barang_copy": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_detail_po": {
+            "rows": 8767,
+            "unchanged_columns_hash": "4b60eee68300a1bdba6d2551f6cccf84351c4dfe1f674647fb2a8ad0de1e6667"
+        },
+        "tbpo_diskon": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_note_barang": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_po": {
+            "rows": 3860,
+            "unchanged_columns_hash": "696b11977b5a9ad392b34e4a03e4496ea6a9c63232a4897b6abb04c4e28a8b42"
+        },
+        "tbpo_tmp_diskon": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_tmp_item": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_tmp_note_barang": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_tmp_tax": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_konsinyasi_faktur": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_konsinyasi_lpb_batch_stock": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_konsinyasi_masuk": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_konsinyasi_settlement": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_lpb": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_lpb_price_adjustment": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_lpb_revision_request": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_pre_po": {
+            "rows": 8767,
+            "unchanged_columns_hash": "bd606d787aae427a5f51fbf7606777c193718e0e0a234474e271844eff484292"
+        },
+        "tb_pre_po_diskon_history": {
+            "rows": 1405,
+            "unchanged_columns_hash": "75d12ba1e7debb63df038a82afd260e57764e2e398354ad4690d81704f834395"
+        },
+        "tb_pre_po_invoice_adjustment": {
+            "rows": 8698,
+            "unchanged_columns_hash": "e2860223833e6367acc5ecd792d799e8c336a835447ec8b9dedec7ed9f480900"
+        },
+        "tb_pricelist_barang": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_pricelist_sheet_items": {
+            "rows": 3442,
+            "unchanged_columns_hash": "7b875a57b46130e653cc35872fab074f876c7742c727212357cd8d342a80651d"
+        },
+        "tb_retur_pembelian": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_suplier": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_tmp_po_received": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_tmp_retur_pembelian": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_sync_records": {
+            "rows": 39326,
+            "unchanged_columns_hash": "208c3465f714ac013a090659f8f5a5f93c6374518bb50ee6a46b0a4e4aa247af"
+        }
+    },
+    "after": {
+        "tbkeu_jurnal_detail": {
+            "rows": 113,
+            "unchanged_columns_hash": "a22b040c95ba8d5cdfca91d5a8fb5854ee1e7cc32b851a6e7304af44d512c14e"
+        },
+        "tbkeu_pembayaran": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_barang": {
+            "rows": 8238,
+            "unchanged_columns_hash": "9dc2705862056945aa4b5dfbb7ddd97093b5b47683e9530b17b906b38d9d0fc4"
+        },
+        "tbpo_barang_copy": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_detail_po": {
+            "rows": 8767,
+            "unchanged_columns_hash": "4b60eee68300a1bdba6d2551f6cccf84351c4dfe1f674647fb2a8ad0de1e6667"
+        },
+        "tbpo_diskon": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_note_barang": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_po": {
+            "rows": 3860,
+            "unchanged_columns_hash": "696b11977b5a9ad392b34e4a03e4496ea6a9c63232a4897b6abb04c4e28a8b42"
+        },
+        "tbpo_tmp_diskon": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_tmp_item": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_tmp_note_barang": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_tmp_tax": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_konsinyasi_faktur": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_konsinyasi_lpb_batch_stock": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_konsinyasi_masuk": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_konsinyasi_settlement": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_lpb": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_lpb_price_adjustment": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_lpb_revision_request": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_pre_po": {
+            "rows": 8767,
+            "unchanged_columns_hash": "bd606d787aae427a5f51fbf7606777c193718e0e0a234474e271844eff484292"
+        },
+        "tb_pre_po_diskon_history": {
+            "rows": 1405,
+            "unchanged_columns_hash": "75d12ba1e7debb63df038a82afd260e57764e2e398354ad4690d81704f834395"
+        },
+        "tb_pre_po_invoice_adjustment": {
+            "rows": 8698,
+            "unchanged_columns_hash": "e2860223833e6367acc5ecd792d799e8c336a835447ec8b9dedec7ed9f480900"
+        },
+        "tb_pricelist_barang": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_pricelist_sheet_items": {
+            "rows": 3442,
+            "unchanged_columns_hash": "7b875a57b46130e653cc35872fab074f876c7742c727212357cd8d342a80651d"
+        },
+        "tb_retur_pembelian": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_suplier": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_tmp_po_received": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tb_tmp_retur_pembelian": {
+            "rows": 0,
+            "unchanged_columns_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tbpo_sync_records": {
+            "rows": 39326,
+            "unchanged_columns_hash": "208c3465f714ac013a090659f8f5a5f93c6374518bb50ee6a46b0a4e4aa247af"
+        }
+    },
+    "unchanged": true
+}

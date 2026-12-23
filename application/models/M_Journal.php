@@ -903,7 +903,7 @@ class M_Journal extends CI_Model
         $this->db->from('tbkeu_jurnal j');
         $this->db->join('tb_retur_pembelian r', 'r.id_retur_pembelian = CAST(j.source_id AS UNSIGNED)', 'left', false);
         $this->db->join('tb_lpb l', 'l.id_lpb = r.id_lpb', 'left');
-        $this->db->join('tbpo_suplier s', 's.kd_suplier = r.kd_supplier', 'left');
+        $this->db->join('vw_tbpo_supplier_by_code s', 's.kd_suplier = r.kd_supplier', 'left');
         $this->db->where('j.source_module', 'LOGISTIK');
         $this->db->where('j.source_type', 'RETUR_PEMBELIAN');
         $this->db->where('j.posting_event', 'PURCHASE_RETURN');
@@ -6159,7 +6159,7 @@ class M_Journal extends CI_Model
             $this->db->join('tb_lpb_detail ld', 'ld.id_lpb = l.id_lpb', 'inner');
             $this->db->join('tb_lpb_batch lb', 'lb.id_detail_lpb = ld.id_detail_lpb', 'left');
             $this->db->join('tbpo_po p', 'p.kd_po = l.kd_po', 'left');
-            $this->db->join('tbpo_suplier s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
+            $this->db->join('vw_tbpo_supplier_by_code s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
             $this->db->join('tb_gudang g', 'g.id_gudang = l.gudang_id', 'left');
             if ($supplier !== '') $this->db->where("COALESCE(NULLIF(TRIM(l.kd_suplier), ''), p.kd_suplier) =", $supplier);
             if ($status !== '') $this->db->where('l.status_lpb', $status);
@@ -6275,7 +6275,7 @@ class M_Journal extends CI_Model
             ", false);
             $this->db->from('tb_lpb l');
             $this->db->join('tbpo_po p', 'p.kd_po = l.kd_po', 'left');
-            $this->db->join('tbpo_suplier s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
+            $this->db->join('vw_tbpo_supplier_by_code s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
             $this->db->join('tb_gudang g', 'g.id_gudang = l.gudang_id', 'left');
             if ($supplier !== '') $this->db->where("COALESCE(NULLIF(TRIM(l.kd_suplier), ''), p.kd_suplier) =", $supplier);
             if ($status !== '') $this->db->where('l.status_lpb', $status);
@@ -6380,7 +6380,7 @@ class M_Journal extends CI_Model
             $this->db->join('tblpb_faktur_pajak fp', 'fp.id_lpb = l.id_lpb', 'left');
             $this->db->join('tb_lpb_detail ld', 'ld.id_lpb = l.id_lpb', 'left');
             $this->db->join('tbpo_po p', 'p.kd_po = l.kd_po', 'left');
-            $this->db->join('tbpo_suplier s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
+            $this->db->join('vw_tbpo_supplier_by_code s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
             if ($serialStatus !== 'Tidak') {
                 $this->db->where("COALESCE(NULLIF(TRIM(fp.no_seri_fp), ''), NULLIF(TRIM(l.kode_faktur_pajak), '')) IS NOT NULL", null, false);
             }
@@ -6428,7 +6428,7 @@ class M_Journal extends CI_Model
                 COALESCE(p.hrg_pajak, 0) AS hrg_pajak
             ", false);
             $this->db->from('tbpo_po p');
-            $this->db->join('tbpo_suplier s', 's.kd_suplier = p.kd_suplier', 'left');
+            $this->db->join('vw_tbpo_supplier_by_code s', 's.kd_suplier = p.kd_suplier', 'left');
             if ($supplier !== '') $this->db->where('p.kd_suplier', $supplier);
             if ($status !== '') $this->db->where('p.status', $status);
             if ($employee !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf WHERE dpf.kd_po = p.kd_po AND dpf.kd_user = " . $this->db->escape($employee) . ")", null, false);
@@ -6535,7 +6535,7 @@ class M_Journal extends CI_Model
             $this->db->from('tb_lpb l');
             $this->db->join('tb_lpb_detail ld', 'ld.id_lpb = l.id_lpb', 'left');
             $this->db->join('tbpo_po p', 'p.kd_po = l.kd_po', 'left');
-            $this->db->join('tbpo_suplier s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
+            $this->db->join('vw_tbpo_supplier_by_code s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
             if ($supplier !== '') $this->db->where("COALESCE(NULLIF(TRIM(l.kd_suplier), ''), p.kd_suplier) =", $supplier);
             if ($status !== '') $this->db->where('l.status_lpb', $status);
             if ($employee !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf WHERE dpf.kd_po = p.kd_po AND dpf.kd_user = " . $this->db->escape($employee) . ")", null, false);
@@ -6581,7 +6581,7 @@ class M_Journal extends CI_Model
             $this->db->from('tb_lpb l');
             $this->db->join('tb_lpb_detail ld', 'ld.id_lpb = l.id_lpb', 'left');
             $this->db->join('tbpo_po p', 'p.kd_po = l.kd_po', 'left');
-            $this->db->join('tbpo_suplier s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
+            $this->db->join('vw_tbpo_supplier_by_code s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
             if ($supplier !== '') $this->db->where("COALESCE(NULLIF(TRIM(l.kd_suplier), ''), p.kd_suplier) =", $supplier);
             if ($status !== '') $this->db->where('l.status_lpb', $status);
             if ($employee !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf WHERE dpf.kd_po = p.kd_po AND dpf.kd_user = " . $this->db->escape($employee) . ")", null, false);
@@ -6636,7 +6636,7 @@ class M_Journal extends CI_Model
                 COALESCE(r.grand_total, 0) AS grand_total
             ", false);
             $this->db->from('tb_retur_pembelian r');
-            $this->db->join('tbpo_suplier s', 's.kd_suplier = r.kd_supplier', 'left');
+            $this->db->join('vw_tbpo_supplier_by_code s', 's.kd_suplier = r.kd_supplier', 'left');
             $this->db->join('tb_gudang g', 'g.id_gudang = r.gudang_id', 'left');
             $this->db->where("COALESCE(r.status, '') NOT IN ('CANCELLED', 'VOID', 'REJECTED')", null, false);
             if ($supplier !== '') $this->db->where('r.kd_supplier', $supplier);
@@ -6732,7 +6732,7 @@ class M_Journal extends CI_Model
                 COALESCE(r.grand_total, 0) AS jumlah
             ", false);
             $this->db->from('tb_retur_pembelian r');
-            $this->db->join('tbpo_suplier s', 's.kd_suplier = r.kd_supplier', 'left');
+            $this->db->join('vw_tbpo_supplier_by_code s', 's.kd_suplier = r.kd_supplier', 'left');
             $this->db->where("COALESCE(r.status, '') NOT IN ('CANCELLED', 'VOID', 'REJECTED')", null, false);
             if ($supplier !== '') $this->db->where('r.kd_supplier', $supplier);
             if ($status !== '') $this->db->where('r.status', $status);
@@ -6776,7 +6776,7 @@ class M_Journal extends CI_Model
                 p.status
             ", false);
             $this->db->from('tbpo_po p');
-            $this->db->join('tbpo_suplier s', 's.kd_suplier = p.kd_suplier', 'left');
+            $this->db->join('vw_tbpo_supplier_by_code s', 's.kd_suplier = p.kd_suplier', 'left');
             if ($supplier !== '') $this->db->where('p.kd_suplier', $supplier);
             if ($status !== '') $this->db->where('p.status', $status);
             if ($employee !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf WHERE dpf.kd_po = p.kd_po AND dpf.kd_user = " . $this->db->escape($employee) . ")", null, false);
@@ -6819,7 +6819,7 @@ class M_Journal extends CI_Model
                 COALESCE(NULLIF(p.total_harga_diskon, 0), p.total_harga, 0) AS total
             ", false);
             $this->db->from('tbpo_po p');
-            $this->db->join('tbpo_suplier s', 's.kd_suplier = p.kd_suplier', 'left');
+            $this->db->join('vw_tbpo_supplier_by_code s', 's.kd_suplier = p.kd_suplier', 'left');
             if ($supplier !== '') $this->db->where('p.kd_suplier', $supplier);
             if ($status !== '') $this->db->where('p.status', $status);
             if ($employee !== '') $this->db->where("EXISTS (SELECT 1 FROM tbpo_detail_po dpf WHERE dpf.kd_po = p.kd_po AND dpf.kd_user = " . $this->db->escape($employee) . ")", null, false);
@@ -8206,7 +8206,7 @@ class M_Journal extends CI_Model
             $this->db->from('tb_lpb_detail ld');
             $this->db->join('tb_lpb l', 'l.id_lpb = ld.id_lpb', 'inner');
             $this->db->join('tbpo_po p', 'p.kd_po = l.kd_po', 'left');
-            $this->db->join('tbpo_suplier s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
+            $this->db->join('vw_tbpo_supplier_by_code s', "s.kd_suplier = COALESCE(NULLIF(l.kd_suplier, ''), p.kd_suplier)", 'left');
             $this->db->join('tb_gudang g', 'g.id_gudang = l.gudang_id', 'left');
             $this->db->join('tbpo_barang b', 'b.kode_barang = ld.kd_barang', 'left');
             $this->applyInventoryReportFilters($filters, 'ld.kd_barang', 'b.kelompok_dagang', 'l.gudang_id', 'l.status_lpb');

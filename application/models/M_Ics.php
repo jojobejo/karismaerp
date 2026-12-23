@@ -2190,7 +2190,7 @@ class M_Ics extends CI_Model
             ", false)
             ->from('tb_retur_pembelian r')
             ->join('tb_lpb l', 'l.id_lpb = r.id_lpb', 'left')
-            ->join('tbpo_suplier s', 's.kd_suplier = r.kd_supplier', 'left')
+            ->join('vw_tbpo_supplier_by_code s', 's.kd_suplier = r.kd_supplier', 'left')
             ->join("($sub) d", 'd.id_retur_pembelian = r.id_retur_pembelian', 'left', false)
             ->order_by('r.created_at', 'DESC')
             ->limit(200)

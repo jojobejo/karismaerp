@@ -1222,7 +1222,7 @@ class M_Keuangan extends CI_Model
         $this->db->join('tb_konsinyasi_settlement ks', 'ks.id_settlement = CAST(j.source_id AS UNSIGNED) AND j.source_module = \'PURCHASING\'', 'left', false);
         $this->db->join('tb_lpb h', "(h.id_lpb = CAST(j.source_id AS UNSIGNED) AND j.source_module = 'LOGISTIK') OR (j.source_module = 'PURCHASING' AND j.source_type = 'CONSIGNMENT_SETTLEMENT' AND (h.id_lpb = ks.id_lpb_asal OR (ks.id_lpb_asal IS NULL AND h.nomor_lpb = ks.nomor_lpb_asal)))", 'left', false);
         $this->db->join('tbpo_po p', 'p.kd_po = h.kd_po AND p.no_po = h.no_po', 'left');
-        $this->db->join('tbpo_suplier s', "s.kd_suplier = {$supplierCodeExpression}", 'left', false);
+        $this->db->join('vw_tbpo_supplier_by_code s', "s.kd_suplier = {$supplierCodeExpression}", 'left', false);
         // Filter: LPB reguler ATAU konsinyasi settlement
         $this->db->group_start();
             $this->db->group_start();
@@ -1374,7 +1374,7 @@ class M_Keuangan extends CI_Model
         $this->db->join('tb_konsinyasi_settlement ks', 'ks.id_settlement = CAST(j.source_id AS UNSIGNED) AND j.source_module = \'PURCHASING\'', 'left', false);
         $this->db->join('tb_lpb h', "(h.id_lpb = CAST(j.source_id AS UNSIGNED) AND j.source_module = 'LOGISTIK') OR (j.source_module = 'PURCHASING' AND j.source_type = 'CONSIGNMENT_SETTLEMENT' AND (h.id_lpb = ks.id_lpb_asal OR (ks.id_lpb_asal IS NULL AND h.nomor_lpb = ks.nomor_lpb_asal)))", 'left', false);
         $this->db->join('tbpo_po p', 'p.kd_po = h.kd_po AND p.no_po = h.no_po', 'left');
-        $this->db->join('tbpo_suplier s', "s.kd_suplier = {$supplierCodeExpression}", 'left', false);
+        $this->db->join('vw_tbpo_supplier_by_code s', "s.kd_suplier = {$supplierCodeExpression}", 'left', false);
         $this->db->join('tb_karyawan k', 'k.id = j.created_by', 'left');
         $this->db->join('tb_users u', 'u.id = j.created_by', 'left');
         $this->db->where('j.id_jurnal', (int)$idJurnal);

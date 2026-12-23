@@ -118,7 +118,7 @@ class M_MasterBarang extends CI_Model
             {$this->get_barang_select_sql()}
         FROM tbpo_barang a
         {$joinSatuan}
-        LEFT JOIN tbpo_suplier c ON c.kd_suplier = a.kd_suplier";
+        LEFT JOIN vw_tbpo_supplier_by_code c ON c.kd_suplier = a.kd_suplier";
     }
 
     private function barang_komersil_filter_sql($search, &$binds)
@@ -492,7 +492,7 @@ class M_MasterBarang extends CI_Model
         } else {
             $this->db->join('tbpo_satuan b', 'b.nm_satuan = a.satuan', 'left');
         }
-        $this->db->join('tbpo_suplier c', 'c.kd_suplier = a.kd_suplier', 'left');
+        $this->db->join('vw_tbpo_supplier_by_code c', 'c.kd_suplier = a.kd_suplier', 'left');
 
         return $this->db->get();
     }
