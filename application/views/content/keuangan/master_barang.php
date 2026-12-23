@@ -730,7 +730,7 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                                             </div>
                                             <span>,</span>
                                             <div class="custom-control custom-checkbox">
-                                                <input type="checkbox" class="custom-control-input" id="is_active" name="is_active" value="F">
+                                                <input type="checkbox" class="custom-control-input" id="is_active" name="is_active" value="T">
                                                 <label class="custom-control-label" for="is_active">Tidak Aktif</label>
                                             </div>
                                         </div>

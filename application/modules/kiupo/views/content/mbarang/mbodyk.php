@@ -529,7 +529,7 @@ if (!function_exists('mbk_list_h')) {
 
                                 <div class="col-lg-2">
                                     <label class="mbk-check"><input type="checkbox" data-field="is_lot" data-checked-value="T"> Pakai Lot</label>
-                                    <label class="mbk-check mt-3"><input type="checkbox" data-field="is_active" data-checked-value="F"> Tidak Aktif</label>
+                                    <label class="mbk-check mt-3"><input type="checkbox" data-field="is_active" data-checked-value="T"> Tidak Aktif</label>
                                 </div>
                             </div>
 

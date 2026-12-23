@@ -105,7 +105,7 @@ class C_MasterBarang extends CI_Controller
             'kelompok_barang' => trim((string)$this->input->post('kelompok_barang', true)),
             'kategori_barang' => trim((string)$this->input->post('kategori_barang', true)),
             'produk_fokus' => trim((string)$this->input->post('produk_fokus', true)),
-            'is_active' => $this->input->post('is_active', true) === 'F' ? 'F' : 'T',
+            'is_active' => $this->input->post('is_active', true) === 'T' ? 'T' : 'F',
             'is_lot' => $this->input->post('is_lot', true) === 'T' ? 'T' : 'F'
         );
     }

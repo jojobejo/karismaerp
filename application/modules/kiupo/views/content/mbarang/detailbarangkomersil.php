@@ -14,7 +14,7 @@ if (!function_exists('mbk_num')) {
     }
 }
 
-$isActive = isset($barang->is_active) ? (string)$barang->is_active : 'T';
+$isActive = isset($barang->is_active) ? (string)$barang->is_active : 'F';
 $isLot = isset($barang->is_lot) ? (string)$barang->is_lot : 'F';
 $baseSatuan = $barang->nm_satuan ?: $barang->satuan;
 $baseSatuanQty = isset($barang->satuan_qty) ? (string)$barang->satuan_qty : '';
@@ -329,7 +329,7 @@ $supplierMatched = false;
                         <div class="col-lg-2">
                             <div class="mbk-checks">
                                 <label class="mbk-check"><input type="checkbox" data-field="is_lot" data-checked-value="T" <?= $isLot === 'T' ? 'checked' : '' ?>> Pakai Lot</label>
-                                <label class="mbk-check mt-3"><input type="checkbox" data-field="is_active" data-checked-value="F" <?= $isActive === 'F' ? 'checked' : '' ?>> Tidak Aktif</label>
+                                <label class="mbk-check mt-3"><input type="checkbox" data-field="is_active" data-checked-value="T" <?= $isActive === 'T' ? 'checked' : '' ?>> Tidak Aktif</label>
                             </div>
                         </div>
                     </div>

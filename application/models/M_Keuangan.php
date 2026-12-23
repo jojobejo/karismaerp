@@ -333,7 +333,7 @@ class M_Keuangan extends CI_Model
             COALESCE(a.isi, 0) AS isi,
             COALESCE(a.kemasan, 0) AS kemasan,
             COALESCE(a.is_lot, 'F') AS is_lot,
-            COALESCE(a.is_active, 'T') AS is_active,
+            COALESCE(a.is_active, 'F') AS is_active,
             " . $this->master_barang_tf_select('is_inventori', 'T') . ",
             " . $this->master_barang_tf_select('is_beli', 'T') . ",
             " . $this->master_barang_tf_select('is_jual', 'T') . ",

@@ -147,7 +147,7 @@ class C_Keuangan extends CI_Controller
             'berat'       => (float)$this->input->post('berat', true),
             'isi'         => (float)$this->input->post('isi', true),
             'kemasan'     => (float)$this->input->post('kemasan', true),
-            'is_active'   => $this->input->post('is_active', true) === 'F' ? 'F' : 'T',
+            'is_active'   => $this->input->post('is_active', true) === 'T' ? 'T' : 'F',
             'is_lot'      => $this->input->post('is_lot', true) === 'T' ? 'T' : 'F',
             'is_inventori' => $this->input->post('is_inventori', true) === 'F' ? 'F' : 'T',
             'is_beli'      => $this->input->post('is_beli', true) === 'F' ? 'F' : 'T',

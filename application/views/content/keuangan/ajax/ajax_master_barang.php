@@ -311,7 +311,7 @@
             $('#isi').val(row.isi || 0);
             $('#kemasan').val(row.kemasan || 0);
             $('#is_lot').prop('checked', (row.is_lot || 'F') === 'T');
-            setStatusBarang((row.is_active || 'T') !== 'F');
+            setStatusBarang((row.is_active || 'F') === 'F');
             setSifatCheckbox('#is_inventori', row.is_inventori || 'T');
             setSifatCheckbox('#is_beli', row.is_beli || 'T');
             setSifatCheckbox('#is_jual', row.is_jual || 'T');
@@ -343,7 +343,7 @@
             let html = '';
             items.forEach(function(item) {
                 const activeClass = parseInt(item.id, 10) === currentId ? ' active' : '';
-                const inactiveBadge = item.is_active === 'F' ? ' <span class="badge badge-secondary">Nonaktif</span>' : '';
+                const inactiveBadge = item.is_active === 'T' ? ' <span class="badge badge-secondary">Nonaktif</span>' : '';
                 const kelompokLabel = item.kelompok_dagang_label ? ' &bull; ' + formatText(item.kelompok_dagang_label) : '';
                 html += '' +
                     '<div class="master-list-item' + activeClass + '" data-id="' + item.id + '">' +
@@ -570,7 +570,7 @@
                     isi: $('#isi').val(),
                     kemasan: $('#kemasan').val(),
                     is_lot: $('#is_lot').is(':checked') ? 'T' : 'F',
-                    is_active: $('#status_active').is(':checked') ? 'T' : 'F',
+                    is_active: $('#status_active').is(':checked') ? 'F' : 'T',
                     is_inventori: $('#is_inventori').is(':checked') ? 'F' : 'T',
                     is_beli: $('#is_beli').is(':checked') ? 'F' : 'T',
                     is_jual: $('#is_jual').is(':checked') ? 'F' : 'T',

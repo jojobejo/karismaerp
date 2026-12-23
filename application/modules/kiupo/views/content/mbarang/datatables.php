@@ -269,13 +269,13 @@
                 setDetailField("berat", data.berat || 0);
                 setDetailField("isi", data.isi || 0);
                 setDetailField("kemasan", data.kemasan || 0);
-                setDetailField("is_active_label", data.is_active === "F" ? "Nonaktif" : "Aktif");
+                setDetailField("is_active_label", data.is_active === "T" ? "Nonaktif" : "Aktif");
                 setDetailField("kelompok_barang", data.kelompok_barang || "");
                 setDetailField("kategori_barang", data.kategori_barang || "");
                 setDetailField("produk_fokus", data.produk_fokus || "");
                 setDetailField("kd_suplier", data.kd_suplier || "");
                 setDetailField("is_lot", data.is_lot || "F");
-                setDetailField("is_active", data.is_active || "T");
+                setDetailField("is_active", data.is_active || "F");
                 $("#detail_satuan_options").val(data.nm_satuan || data.satuan || "");
                 updateProductImage(data);
             }
@@ -306,7 +306,7 @@
                     berat: getDetailValue("berat"),
                     isi: getDetailValue("isi"),
                     kemasan: getDetailValue("kemasan"),
-                    is_active: getDetailValue("is_active") ? "F" : "T",
+                    is_active: getDetailValue("is_active") ? "T" : "F",
                     is_lot: getDetailValue("is_lot") ? "T" : "F",
                     kelompok_barang: getDetailValue("kelompok_barang"),
                     kategori_barang: getDetailValue("kategori_barang"),
@@ -370,7 +370,7 @@
                     berat: 0,
                     isi: 0,
                     kemasan: 0,
-                    is_active: "T",
+                    is_active: "F",
                     is_lot: "F",
                     kelompok_barang: "",
                     kategori_barang: "",
