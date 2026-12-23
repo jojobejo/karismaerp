@@ -5,7 +5,7 @@
     </a>
 
     <?php 
-    $allowed_roles = ['DIREKTURCK', 'ADMLOG', 'MANAGERWH', 'SALESCK', 'MANAGERCK'];
+    $allowed_roles = ['DIREKTURCK', 'ADMLOG', 'MANAGERWH', 'SALESCK', 'MANAGERCK', 'MT MANAGER DISTRIBUSI'];
     $CI =& get_instance();
     $hasMasterUserManagementAccess = (strtolower((string) $CI->session->userdata('username')) === 'admin');
     $dynamicSidebarTree = [];
@@ -130,6 +130,33 @@
               <a href="<?php echo base_url('logout') ?>" class="nav-link">
                 <i class="nav-icon fas fa-sign-out-alt"></i>
                 <p>Log Out</p>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    <?php elseif (in_array(strtoupper((string)$CI->session->userdata('jobdesk')), $allowed_roles, true)) : ?>
+      <div class="sidebar">
+        <nav class="mt-2">
+          <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
+            <li class="nav-item">
+              <a href="<?= base_url('dashboard') ?>" class="nav-link">
+                <i class="nav-icon fas fa-home"></i><p>Dashboard</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="<?= base_url('logistik') ?>" class="nav-link">
+                <i class="nav-icon fas fa-truck"></i><p>Delivery Order</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="<?= base_url('checker') ?>" class="nav-link">
+                <i class="nav-icon fas fa-warehouse"></i><p>Activity Warehouse</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="<?= base_url('logout') ?>" class="nav-link">
+                <i class="nav-icon fas fa-sign-out-alt"></i><p>Log Out</p>
               </a>
             </li>
           </ul>
@@ -653,7 +680,7 @@
         </nav>
         <!-- /.sidebar-menu -->
       </div>
-      <?php elseif ($this->session->userdata('lv') == '1' && in_array($this->session->userdata('jobdesk'), $allowed_roles)) : ?>
+      <?php elseif (in_array(strtoupper((string)$this->session->userdata('jobdesk')), $allowed_roles, true)) : ?>
       <div class="sidebar">
         <!-- Sidebar Menu -->
         <nav class="mt-2">

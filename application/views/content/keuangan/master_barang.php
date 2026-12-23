@@ -755,6 +755,9 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                                         <li class="nav-item">
                                             <a class="nav-link" id="tab-gambar-link" data-toggle="tab" href="#tab-gambar" role="tab">Gambar</a>
                                         </li>
+                                        <li class="nav-item">
+                                            <a class="nav-link" id="tab-dokumen-link" data-toggle="tab" href="#tab-dokumen" role="tab">Dokumen</a>
+                                        </li>
                                     </ul>
 
                                     <div class="tab-content">
@@ -1035,6 +1038,19 @@ $dashboardUrl = base_url($isAdmkeu ? 'sales_order/pecah_faktur' : 'dashboard/');
                                         <div class="tab-pane fade" id="tab-gambar" role="tabpanel">
                                             <div class="gambar-preview">
                                                 <img src="<?= base_url('assets/images/Karisma.png') ?>" alt="Preview Barang">
+                                            </div>
+                                        </div>
+                                        <div class="tab-pane fade" id="tab-dokumen" role="tabpanel">
+                                            <div class="p-3">
+                                                <h5><i class="fas fa-file-contract mr-1"></i> Dokumen Izin / Legalisasi Barang</h5>
+                                                <p class="text-muted">Unggah dokumen legalisasi untuk barang yang sedang dipilih. Format PDF, JPG, JPEG, atau PNG, maksimal 10 MB.</p>
+                                                <div id="masterBarangLegalDocument" class="mb-3 text-muted">Pilih barang untuk melihat dokumen legalisasinya.</div>
+                                                <?php if (!empty($access['can_full_edit'])) : ?>
+                                                    <button type="button" class="btn btn-outline-primary" id="btnUploadMasterBarangLegal" disabled>
+                                                        <i class="fas fa-upload mr-1"></i> Unggah Dokumen Legalisasi
+                                                    </button>
+                                                    <input type="file" id="masterBarangLegalFile" accept=".pdf,.jpg,.jpeg,.png" hidden>
+                                                <?php endif; ?>
                                             </div>
                                         </div>
                                     </div>

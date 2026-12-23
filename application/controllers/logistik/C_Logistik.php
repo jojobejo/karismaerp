@@ -1178,13 +1178,19 @@ class C_Logistik extends CI_Controller
 
     private function _isOnlineRouteManager()
     {
-        return strtoupper(trim((string)$this->session->userdata('jobdesk'))) === 'MT MANAGER DISTRIBUSI';
+        $jobdesk = strtoupper(trim((string)$this->session->userdata('jobdesk')));
+        $level = (int)$this->session->userdata('lv');
+        $isAdmin = $level >= 99
+            || (bool)$this->session->userdata('is_admin_dashboard')
+            || in_array($jobdesk, ['ADMIN', 'SUPER ADMIN', 'SUPERADMIN'], true);
+
+        return $jobdesk === 'MT MANAGER DISTRIBUSI' || $isAdmin;
     }
 
     private function _requireOnlineRouteManager()
     {
         if ($this->_isOnlineRouteManager()) return true;
-        show_error('Fitur penentuan rute SO Sales Online hanya dapat digunakan oleh Manager Distribusi.', 403);
+        show_error('Fitur penentuan rute SO Sales Online hanya dapat digunakan oleh Manager Distribusi atau Administrator.', 403);
         return false;
     }
 

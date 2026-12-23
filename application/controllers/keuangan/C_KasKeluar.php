@@ -190,7 +190,9 @@ class C_KasKeluar extends CI_Controller
 
     public function ref_no_ajax()
     {
-        $ref = $this->M_KasKeluar->generate_ref_no();
+        $idAkunKas = (int)($this->input->get_post('id_akun_kas') ?? 0);
+        $transactionDate = (string)($this->input->get_post('tanggal') ?? '');
+        $ref = $this->M_KasKeluar->generate_ref_no($idAkunKas, $transactionDate);
         return $this->output
             ->set_content_type('application/json')
             ->set_output(json_encode(['success' => true, 'ref_no' => $ref]));

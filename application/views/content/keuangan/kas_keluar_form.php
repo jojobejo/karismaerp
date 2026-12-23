@@ -222,11 +222,11 @@
                         <h3><i class="fas fa-money-bill-wave"></i> Kas Keluar</h3>
                         <div class="d-flex" style="gap: 15px;">
                             <div class="custom-control custom-checkbox mt-1">
-                                <input class="custom-control-input" type="checkbox" name="is_inclusive_tax" id="inclusive-tax" value="1" <?= ($header && $header['is_inclusive_tax']) ? 'checked' : '' ?>>
+                                <input class="custom-control-input" type="checkbox" name="is_inclusive_tax" id="inclusive-tax" tabindex="-1" value="1" <?= ($header && $header['is_inclusive_tax']) ? 'checked' : '' ?>>
                                 <label class="custom-control-label" for="inclusive-tax" style="font-size: 13px;">Inclusive Tax</label>
                             </div>
                             <div class="custom-control custom-checkbox mt-1">
-                                <input class="custom-control-input" type="checkbox" name="is_giro" id="giro" value="1" <?= ($header && $header['is_giro']) ? 'checked' : '' ?>>
+                                <input class="custom-control-input" type="checkbox" name="is_giro" id="giro" tabindex="-1" value="1" <?= ($header && $header['is_giro']) ? 'checked' : '' ?>>
                                 <label class="custom-control-label" for="giro" style="font-size: 13px;">Giro</label>
                             </div>
                         </div>
@@ -239,31 +239,27 @@
                                 <div class="form-group row form-group-zahir">
                                     <label class="col-sm-3 col-form-label">Akun Kas : <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
-                                        <select class="form-control form-control-zahir" name="id_akun_kas" id="id_akun_kas" required>
-                                            <option value="">-- Pilih Akun Kas/Bank --</option>
+                                        <input type="hidden" name="id_akun_kas" id="id_akun_kas" value="<?= $header ? (int)$header['id_akun_kas'] : '' ?>">
+                                        <input type="text" class="form-control form-control-zahir" id="akun_kas_search" list="akun_kas_options" autocomplete="off" placeholder="Ketik kode atau nama akun kas/bank..." value="<?= $header ? htmlspecialchars(($header['kode_akun_kas'] ?? '') . ' - ' . ($header['nama_akun_kas'] ?? '')) : '' ?>" autofocus required>
+                                        <datalist id="akun_kas_options">
                                             <?php foreach ($cash_accounts as $acc): ?>
-                                                <option value="<?= $acc['id_akun'] ?>" <?= ($header && $header['id_akun_kas'] == $acc['id_akun']) ? 'selected' : '' ?>>
-                                                    <?= htmlspecialchars($acc['kode_akun'] . ' - ' . $acc['nama_akun']) ?>
-                                                </option>
+                                                <option data-id="<?= (int)$acc['id_akun'] ?>" value="<?= htmlspecialchars($acc['kode_akun'] . ' - ' . $acc['nama_akun'], ENT_QUOTES, 'UTF-8') ?>"></option>
                                             <?php endforeach; ?>
-                                        </select>
+                                        </datalist>
                                     </div>
                                 </div>
 
                                 <div class="form-group row form-group-zahir">
                                     <label class="col-sm-3 col-form-label">Penerima : <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
-                                        <div class="input-lookup-wrap">
-                                            <input type="text" class="form-control form-control-zahir w-100" name="penerima" id="penerima" value="<?= $header ? htmlspecialchars($header['penerima']) : '' ?>" placeholder="Ketik atau cari penerima..." required>
-                                            <button type="button" class="btn-lookup-trigger" id="btn-lookup-penerima"><i class="fas fa-search"></i></button>
-                                        </div>
+                                        <input type="text" class="form-control form-control-zahir w-100" name="penerima" id="penerima" value="<?= $header ? htmlspecialchars($header['penerima']) : '' ?>" placeholder="Ketik nama penerima..." required>
                                     </div>
                                 </div>
 
                                 <div class="form-group row form-group-zahir">
                                     <label class="col-sm-3 col-form-label">Sebesar :</label>
                                     <div class="col-sm-9">
-                                        <input type="text" class="form-control form-control-zahir" id="total_amount_display" value="Rp 0,00" readonly style="font-weight: bold; font-size: 15px; color: var(--zahir-blue); background-color: #f8fafc;">
+                                        <input type="text" class="form-control form-control-zahir" id="total_amount_display" value="Rp 0,00" readonly tabindex="-1" style="font-weight: bold; font-size: 15px; color: var(--zahir-blue); background-color: #f8fafc;">
                                         <div class="terbilang-text" id="terbilang-box">Nol Rupiah</div>
                                     </div>
                                 </div>
@@ -281,7 +277,15 @@
                                 <div class="form-group row form-group-zahir">
                                     <label class="col-sm-3 col-form-label">Tanggal : <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
-                                        <input type="date" class="form-control form-control-zahir w-100" name="tanggal" id="tanggal" value="<?= $header ? $header['tanggal'] : date('Y-m-d') ?>" required>
+                                        <?php $tanggalIso = $header ? $header['tanggal'] : date('Y-m-d'); ?>
+                                        <input type="hidden" name="tanggal" id="tanggal" value="<?= html_escape($tanggalIso) ?>">
+                                        <div class="d-flex align-items-center" style="gap:6px;">
+                                            <input type="text" class="form-control form-control-zahir text-center" id="tanggal_hari" value="<?= html_escape(date('d', strtotime($tanggalIso))) ?>" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="Hari" title="Hari" style="max-width:62px;" required>
+                                            <span>/</span>
+                                            <input type="text" class="form-control form-control-zahir text-center" id="tanggal_bulan" value="<?= html_escape(date('m', strtotime($tanggalIso))) ?>" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="Bulan" title="Bulan" style="max-width:62px;" required>
+                                            <span>/</span>
+                                            <input type="text" class="form-control form-control-zahir text-center" id="tanggal_tahun" value="<?= html_escape(date('Y', strtotime($tanggalIso))) ?>" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Tahun" title="Tahun" style="max-width:86px;" required>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -417,7 +421,10 @@ $(document).ready(function() {
         <?php endforeach; ?>
     <?php else: ?>
         addRow();
+        addRow();
+        addRow();
     <?php endif; ?>
+    while ($('#alokasi-dana-body tr').length < 3) addRow();
 
     // Check if posted
     <?php if ($header && $header['status'] === 'POSTED'): ?>
@@ -430,6 +437,7 @@ $(document).ready(function() {
     // Add Row Click
     $('#btn-tambah-baris').click(function() {
         addRow();
+        $('#alokasi-dana-body tr:last .detail-kode').trigger('focus');
     });
 
     // Delete Row Click
@@ -467,6 +475,147 @@ $(document).ready(function() {
         $('#search-lookup-akun').val('');
         loadAccountsLookup('');
         $('#modalLookupAkun').modal('show');
+    });
+
+    $(document).on('keydown', '.detail-kode, .detail-nama', function(event) {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            $(this).trigger('click');
+        }
+    });
+
+    $(document).on('keydown', '.detail-kode, .detail-nama, .detail-nilai', function(event) {
+        let columns = ['.detail-kode', '.detail-nama', '.detail-nilai'];
+        let currentColumn = columns.findIndex(function(selector) { return $(event.currentTarget).is(selector); });
+        let row = $(this).closest('tr');
+        let rowIndex = $('#alokasi-dana-body tr').index(row);
+        let nextColumn = currentColumn;
+        let nextRow = rowIndex;
+        if (event.key === 'ArrowLeft') nextColumn = Math.max(0, currentColumn - 1);
+        else if (event.key === 'ArrowRight') nextColumn = Math.min(columns.length - 1, currentColumn + 1);
+        else if (event.key === 'ArrowUp') nextRow = Math.max(0, rowIndex - 1);
+        else if (event.key === 'ArrowDown') {
+            if (rowIndex === $('#alokasi-dana-body tr').length - 1) addRow();
+            nextRow = Math.min($('#alokasi-dana-body tr').length - 1, rowIndex + 1);
+        } else return;
+        event.preventDefault();
+        let target = $('#alokasi-dana-body tr').eq(nextRow).find(columns[nextColumn]);
+        if (target.length) {
+            $('#alokasi-dana-body tr').css('background-color', '#fff');
+            target.closest('tr').css('background-color', '#bbdefb');
+            activeRow = target.closest('tr');
+            target.trigger('focus');
+            if (target.is('.detail-nilai')) target.trigger('select');
+        }
+    });
+
+    $(document).on('keydown', '.detail-nilai', function(event) {
+        if (event.key === ' ') {
+            event.preventDefault();
+            addRow();
+            $('#alokasi-dana-body tr:last .detail-kode').trigger('focus');
+        }
+    });
+
+    $('#akun_kas_search').on('input change', function() {
+        let typed = $.trim($(this).val());
+        let option = $('#akun_kas_options option').filter(function() { return this.value === typed; }).first();
+        let accountId = option.length ? option.data('id') : '';
+        $('#id_akun_kas').val(accountId);
+        if (accountId && !$('#id_kas_keluar').val()) refreshReferenceNumber(accountId);
+    });
+
+    let referenceRequest = 0;
+    function refreshReferenceNumber(accountId) {
+        let requestId = ++referenceRequest;
+        $.getJSON("<?= base_url('keuangan/kas_keluar/ref_no_ajax') ?>", {id_akun_kas: accountId, tanggal: $('#tanggal').val()}, function(response) {
+            if (requestId === referenceRequest && response.success && !$('#id_kas_keluar').val()) $('#no_referensi').val(response.ref_no || '');
+        });
+    }
+
+    function setTanggalKeyboard(date) {
+        let year = date.getFullYear();
+        let month = String(date.getMonth() + 1).padStart(2, '0');
+        let day = String(date.getDate()).padStart(2, '0');
+        $('#tanggal').val(year + '-' + month + '-' + day);
+        $('#tanggal_hari').val(day);
+        $('#tanggal_bulan').val(month);
+        $('#tanggal_tahun').val(year);
+    }
+
+    $('#tanggal_hari, #tanggal_bulan, #tanggal_tahun').on('input change blur', function() {
+        let day = Number($('#tanggal_hari').val());
+        let month = Number($('#tanggal_bulan').val());
+        let year = Number($('#tanggal_tahun').val());
+        if ($('#tanggal_hari').val().length < 1 || $('#tanggal_bulan').val().length < 1 || $('#tanggal_tahun').val().length !== 4) { $('#tanggal').val(''); return; }
+        let date = new Date(year, month - 1, day);
+        if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
+            $('#tanggal').val(year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0'));
+            let accountId = $('#id_akun_kas').val();
+            if (accountId && !$('#id_kas_keluar').val()) refreshReferenceNumber(accountId);
+        } else $('#tanggal').val('');
+    });
+
+    $('#tanggal_hari, #tanggal_bulan, #tanggal_tahun').on('keydown', function(event) {
+        if (event.key !== '+' && event.key !== '-' && event.key !== '=' && event.key !== '_') return;
+        event.preventDefault();
+        let current = $('#tanggal').val();
+        let date = current ? new Date(current + 'T12:00:00') : new Date();
+        if (Number.isNaN(date.getTime())) date = new Date();
+        date.setDate(date.getDate() + ((event.key === '+' || event.key === '=') ? 1 : -1));
+        setTanggalKeyboard(date);
+        let accountId = $('#id_akun_kas').val();
+        if (accountId && !$('#id_kas_keluar').val()) refreshReferenceNumber(accountId);
+    });
+
+    $('#form-kas-keluar').on('keydown', function(event) {
+        if (event.key !== 'Tab' || $('#modalLookupAkun').hasClass('show')) return;
+        let fields = $(this).find('input:visible:not([disabled]):not([type="hidden"]), select:visible:not([disabled]), textarea:visible:not([disabled]), button:visible:not([disabled]), a:visible').filter(function() {
+            return $(this).attr('tabindex') !== '-1' && !$(this).is('#total_amount_display');
+        });
+        if (!fields.length) return;
+        let currentIndex = fields.index(document.activeElement);
+        let nextIndex = event.shiftKey ? currentIndex - 1 : currentIndex + 1;
+        if (currentIndex < 0) nextIndex = event.shiftKey ? fields.length - 1 : 0;
+        if (nextIndex < 0) nextIndex = fields.length - 1;
+        if (nextIndex >= fields.length) nextIndex = 0;
+        event.preventDefault();
+        fields.eq(nextIndex).trigger('focus');
+    });
+
+    $('#modalLookupAkun').on('shown.bs.modal', function() { $('#search-lookup-akun').trigger('focus'); });
+    $('#modalLookupAkun').on('hidden.bs.modal', function() { if (activeRow) activeRow.find('.detail-nilai').trigger('focus'); });
+    $('#modalLookupAkun').on('keydown', function(event) {
+        if (event.key !== 'Tab') return;
+        let fields = $(this).find('input:visible:not([disabled]), tr[tabindex="0"]:visible, button:visible:not([disabled])');
+        if (!fields.length) return;
+        let first = fields[0], last = fields[fields.length - 1];
+        if (!event.shiftKey && document.activeElement.id === 'search-lookup-akun') {
+            event.preventDefault();
+            let firstResult = $('#lookup-akun-body tr[tabindex="0"]').first();
+            if (firstResult.length) firstResult.trigger('focus'); else $('#btn-lookup-new').trigger('focus');
+            return;
+        }
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
+
+    $('#search-lookup-akun').on('keydown', function(event) {
+        let rows = $('#lookup-akun-body tr[data-id]');
+        let selected = rows.index(rows.filter('.selected'));
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            selected = event.key === 'ArrowDown' ? Math.min(selected + 1, rows.length - 1) : Math.max(selected - 1, 0);
+            rows.removeClass('selected').eq(selected).addClass('selected');
+        } else if (event.key === 'Enter' && rows.length) { event.preventDefault(); confirmAccountSelection(rows.eq(Math.max(selected, 0))); }
+    });
+    $(document).on('keydown', '#lookup-akun-body tr[tabindex="0"]', function(event) {
+        let rows = $('#lookup-akun-body tr[tabindex="0"]'), current = rows.index(this);
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            let next = event.key === 'ArrowDown' ? Math.min(current + 1, rows.length - 1) : Math.max(current - 1, 0);
+            rows.removeClass('selected'); rows.eq(next).addClass('selected').trigger('focus');
+        } else if (event.key === 'Enter') { event.preventDefault(); confirmAccountSelection($(this)); }
     });
 
     // Lookup accounts list Ajax
@@ -513,7 +662,7 @@ $(document).ready(function() {
                     let html = '';
                     if (response.data.length > 0) {
                         response.data.forEach(function(row) {
-                            html += `<tr data-id="${row.id_akun}" data-code="${row.kode_akun}" data-name="${row.nama_akun}">
+                            html += `<tr tabindex="0" role="option" data-id="${row.id_akun}" data-code="${row.kode_akun}" data-name="${row.nama_akun}">
                                 <td style="width: 30%; font-weight: bold; color: var(--zahir-blue);">${row.kode_akun}</td>
                                 <td>${row.nama_akun}</td>
                             </tr>`;
@@ -521,7 +670,7 @@ $(document).ready(function() {
                     } else {
                         html = '<tr><td colspan="2" class="text-center text-muted">Akun tidak ditemukan.</td></tr>';
                     }
-                    $('#lookup-akun-body').html(html);
+                    $('#lookup-akun-body').html(html).find('tr[data-id]').first().addClass('selected');
                 }
             }
         });
@@ -599,6 +748,7 @@ $(document).ready(function() {
         $.ajax({
             url: "<?= base_url('keuangan/kas_keluar/ref_no_ajax') ?>",
             type: "GET",
+            data: {id_akun_kas: $('#id_akun_kas').val(), tanggal: $('#tanggal').val()},
             dataType: "json",
             success: function(res) {
                 if (res.success && res.ref_no) {
@@ -632,8 +782,8 @@ $(document).ready(function() {
         let penerima = $.trim($('#penerima').val());
         let noRef = $.trim($('#no_referensi').val());
 
-        if (!idAkunKas || !penerima || !noRef) {
-            alert('Mohon lengkapi semua kolom bertanda bintang (*).');
+        if (!idAkunKas || !penerima || !noRef || !$('#tanggal').val()) {
+            alert('Mohon lengkapi kolom wajib dan isi tanggal dengan format DD/MM/YYYY yang valid.');
             return false;
         }
 
@@ -677,10 +827,6 @@ $(document).ready(function() {
         });
     });
 
-    // Lookup Penerima trigger
-    $('#btn-lookup-penerima').click(function() {
-        alert('Ketik nama penerima langsung pada kolom input Penerima.');
-    });
 });
 </script>
 </body>

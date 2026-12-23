@@ -13,9 +13,9 @@
             <?php $this->load->view('content/logistik/modal/modal_do_upload') ?>
 
             <?php 
-            $userJobdesk = strtoupper((string)$this->session->userdata('jobdesk'));
-            $userName = strtolower(trim((string)$this->session->userdata('username')));
-            $isAllowedLogistik = ($userJobdesk === 'LOGISTIK' || $userJobdesk === 'ADMINKEU' || $userName === 'admkeu' || $userName === 'admin' || $this->session->userdata('lv') == '1');
+            $userJobdesk = strtoupper(trim((string)$this->session->userdata('jobdesk')));
+            $jobdeskLog = $userJobdesk;
+            $isAllowedLogistik = (bool)$this->session->userdata('logged_in');
             ?>
             <?php if ($isAllowedLogistik) : ?>
 
@@ -38,11 +38,6 @@
 
                         <!-- ✅ ACTION BUTTONS -->
                         <div class="row">
-                            <div class="col-auto">
-                                <a href="<?= base_url('create_do') ?>" class="btn btn-success mb-2">
-                                    <i class="fas fa-plus mr-1"></i>Add Delivery Order
-                                </a>
-                            </div>
                             <div class="col-auto">
                                 <a href="<?= base_url('checker') ?>" class="btn btn-warning mb-2">
                                     <i class="fas fa-warehouse mr-1"></i>Activity Warehouse

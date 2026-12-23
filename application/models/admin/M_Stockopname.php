@@ -2794,20 +2794,59 @@ class M_Stockopname extends CI_Model
 
     public function get_master_barang_catalog_list($limit = 100, $kodeBarang = '')
     {
+        $this->ensure_master_barang_document_table();
         if (!$this->db->table_exists($this->masterBarangAllTable)) {
             return [];
         }
 
         $this->db
-            ->select('id, kd_barang, kode_barang_system, nama_barang, kotak, pcs, dus, (COALESCE(kotak, 0) * COALESCE(pcs, 0) * COALESCE(dus, 0)) AS dimensi, kubikasi', false)
-            ->from($this->masterBarangAllTable);
+            ->select('b.id, b.kd_barang, b.kode_barang_system, b.nama_barang, b.kotak, b.pcs, b.dus, (COALESCE(b.kotak, 0) * COALESCE(b.pcs, 0) * COALESCE(b.dus, 0)) AS dimensi, b.kubikasi, d.id AS document_id, d.original_name AS document_name', false)
+            ->from($this->masterBarangAllTable . ' b', false);
+        $this->db->join('tb_master_barang_legal_documents d', 'd.master_barang_id = b.id', 'left');
         if (trim((string)$kodeBarang) !== '') {
-            $this->db->like('kd_barang', trim((string)$kodeBarang));
+            $this->db->like('b.kd_barang', trim((string)$kodeBarang));
         }
 
-        return $this->db->order_by('id', 'DESC')
+        return $this->db->order_by('b.id', 'DESC')
             ->limit(max(1, min(500, (int)$limit)))
             ->get()->result_array();
+    }
+
+    public function ensure_master_barang_document_table()
+    {
+        $this->db->query("CREATE TABLE IF NOT EXISTS `tb_master_barang_legal_documents` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `master_barang_id` INT NOT NULL,
+            `original_name` VARCHAR(255) NOT NULL,
+            `stored_name` VARCHAR(100) NOT NULL,
+            `uploaded_by` VARCHAR(100) DEFAULT NULL,
+            `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uniq_master_barang_id` (`master_barang_id`),
+            KEY `idx_master_barang_document_id` (`master_barang_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    }
+
+    public function save_master_barang_document($masterBarangId, $originalName, $storedName, $uploadedBy)
+    {
+        $this->ensure_master_barang_document_table();
+        $primaryKey = $this->db->field_exists('id_barang', $this->masterBarangAllTable) ? 'id_barang' : 'id';
+        $exists = $this->db->where($primaryKey, (int)$masterBarangId)->count_all_results($this->masterBarangAllTable) > 0;
+        if (!$exists) {
+            return false;
+        }
+        return $this->db->replace('tb_master_barang_legal_documents', [
+            'master_barang_id' => (int)$masterBarangId,
+            'original_name' => $originalName,
+            'stored_name' => $storedName,
+            'uploaded_by' => $uploadedBy,
+        ]);
+    }
+
+    public function get_master_barang_document($documentId)
+    {
+        $this->ensure_master_barang_document_table();
+        return $this->db->where('id', (int)$documentId)->limit(1)->get('tb_master_barang_legal_documents')->row_array();
     }
 
     public function create_master_barang_catalog(array $input)

@@ -1,10 +1,11 @@
--- Sumber: Konversi Net Berat-Packaging.xlsx, Master!A3:L7973
+﻿-- Sumber: Konversi Net Berat-Packaging.xlsx, Master!A3:L7973
 
 -- SHA256 sumber: b53f91413840d6363dff7f32cc354c50786230b9dbfb0d22fba0a313c94d087f
 
 -- Hanya empat field net diperbarui berdasarkan kode; barang baru tidak dibuat.
 
-CREATE TEMPORARY TABLE `tmp_master_barang_net_import` (`kode_barang` VARCHAR(100) PRIMARY KEY, `net_gr_ml` DECIMAL(15,6) NOT NULL, `net_pack_btl_kg` DECIMAL(15,6) NOT NULL, `net_box` DECIMAL(15,6) NOT NULL, `net_box_kg` DECIMAL(15,6) NOT NULL);
+DROP TEMPORARY TABLE IF EXISTS `tmp_master_barang_net_import`;
+CREATE TEMPORARY TABLE `tmp_master_barang_net_import` (`kode_barang` VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci PRIMARY KEY, `net_gr_ml` DECIMAL(15,6) NOT NULL, `net_pack_btl_kg` DECIMAL(15,6) NOT NULL, `net_box` DECIMAL(15,6) NOT NULL, `net_box_kg` DECIMAL(15,6) NOT NULL);
 
 INSERT INTO `tmp_master_barang_net_import` (`kode_barang`, `net_gr_ml`, `net_pack_btl_kg`, `net_box`, `net_box_kg`) VALUES
 (CONVERT(0x41414241433031 USING utf8mb4), 1000.000000, 1.000000, 10000.000000, 10.000000),
@@ -8014,16 +8015,16 @@ INSERT INTO `tmp_master_barang_net_import` (`kode_barang`, `net_gr_ml`, `net_pac
 (CONVERT(0x5a5a595550493031 USING utf8mb4), 1.000000, 0.001000, 1.000000, 0.001000),
 (CONVERT(0x5a5a5a454e543031 USING utf8mb4), 1.000000, 0.001000, 1.000000, 0.001000);
 
-SELECT COUNT(*) AS kode_sumber_unik, SUM(EXISTS(SELECT 1 FROM tbpo_barang b WHERE b.kode_barang = s.kode_barang)) AS kode_cocok FROM tmp_master_barang_net_import s;
+SELECT COUNT(*) AS kode_sumber_unik, SUM(EXISTS(SELECT 1 FROM tbpo_barang b WHERE b.kode_barang COLLATE utf8mb4_unicode_ci = s.kode_barang COLLATE utf8mb4_unicode_ci)) AS kode_cocok FROM tmp_master_barang_net_import s;
 
 START TRANSACTION;
 
-UPDATE tbpo_barang b INNER JOIN tmp_master_barang_net_import s ON s.kode_barang = b.kode_barang SET b.net_gr_ml=s.net_gr_ml, b.net_pack_btl_kg=s.net_pack_btl_kg, b.net_box=s.net_box, b.net_box_kg=s.net_box_kg;
+UPDATE tbpo_barang b INNER JOIN tmp_master_barang_net_import s ON s.kode_barang COLLATE utf8mb4_unicode_ci = b.kode_barang COLLATE utf8mb4_unicode_ci SET b.net_gr_ml=s.net_gr_ml, b.net_pack_btl_kg=s.net_pack_btl_kg, b.net_box=s.net_box, b.net_box_kg=s.net_box_kg;
 
 COMMIT;
 
-SELECT s.kode_barang AS kode_tidak_ditemukan FROM tmp_master_barang_net_import s LEFT JOIN tbpo_barang b ON b.kode_barang=s.kode_barang WHERE b.id_barang IS NULL ORDER BY s.kode_barang;
+SELECT s.kode_barang AS kode_tidak_ditemukan FROM tmp_master_barang_net_import s LEFT JOIN tbpo_barang b ON b.kode_barang COLLATE utf8mb4_unicode_ci=s.kode_barang COLLATE utf8mb4_unicode_ci WHERE b.id_barang IS NULL ORDER BY s.kode_barang;
 
-SELECT COUNT(*) AS baris_cocok, SUM(b.net_gr_ml<>s.net_gr_ml OR b.net_pack_btl_kg<>s.net_pack_btl_kg OR b.net_box<>s.net_box OR b.net_box_kg<>s.net_box_kg) AS selisih_net FROM tbpo_barang b INNER JOIN tmp_master_barang_net_import s ON s.kode_barang=b.kode_barang;
+SELECT COUNT(*) AS baris_cocok, SUM(b.net_gr_ml<>s.net_gr_ml OR b.net_pack_btl_kg<>s.net_pack_btl_kg OR b.net_box<>s.net_box OR b.net_box_kg<>s.net_box_kg) AS selisih_net FROM tbpo_barang b INNER JOIN tmp_master_barang_net_import s ON s.kode_barang COLLATE utf8mb4_unicode_ci=b.kode_barang COLLATE utf8mb4_unicode_ci;
 
 DROP TEMPORARY TABLE tmp_master_barang_net_import;

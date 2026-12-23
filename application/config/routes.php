@@ -51,7 +51,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 */
 
 // Sistem Routes
-$route['default_controller'] = 'Auth';
+$route['default_controller'] = 'Auth/index';
 $route['404_override'] = '';
 $route['translate_uri_dashes'] = FALSE;
 
@@ -139,6 +139,8 @@ $route['admin/stockopname/master_barang']          = 'admin/C_Stockopname/master
 $route['admin/stockopname/master_barang/list']     = 'admin/C_Stockopname/ajax_master_barang_catalog_list';
 $route['admin/stockopname/master_barang/create']   = 'admin/C_Stockopname/ajax_create_master_barang_catalog';
 $route['admin/stockopname/master_barang/update']   = 'admin/C_Stockopname/ajax_update_master_barang_catalog';
+$route['admin/stockopname/master_barang/document/upload'] = 'admin/C_Stockopname/ajax_upload_master_barang_document';
+$route['admin/stockopname/master_barang/document/view/(:num)'] = 'admin/C_Stockopname/view_master_barang_document/$1';
 $route['admin/stockopname/barang-pending']         = 'admin/C_Stockopname/barang_pending';
 $route['admin/stockopname/barang-pending/list']    = 'admin/C_Stockopname/ajax_barang_pending_list';
 $route['admin/stockopname/barang-pending/detail']  = 'admin/C_Stockopname/ajax_barang_pending_detail';
@@ -563,6 +565,8 @@ $route['stock/batches']                             = 'stock/C_Stock/batches';
 $route['stock/ledger']                              = 'stock/C_Stock/ledger';
 $route['stock/reconciliation']                      = 'stock/C_Stock/reconciliation';
 $route['stock/sync']                                = 'stock/C_Stock/sync';
+$route['stock/import/template']                     = 'stock/C_Stock/import_template';
+$route['stock/import']                              = 'stock/C_Stock/import';
 $route['stock/buffer']                              = 'stock/C_Stock/buffer';
 $route['stock/buffer/summary']                      = 'stock/C_Stock/buffer_summary';
 $route['stock/buffer/items']                        = 'stock/C_Stock/buffer_items';
@@ -575,6 +579,8 @@ $route['stock/buffer/update-note']                  = 'stock/C_Stock/buffer_upda
 $route['master_barang']                             = 'keuangan/C_Keuangan/master_barang';
 $route['master_barang/list']                        = 'keuangan/C_Keuangan/master_barang_list';
 $route['master_barang/detail']                      = 'keuangan/C_Keuangan/master_barang_detail';
+$route['master_barang/document/upload']             = 'keuangan/C_Keuangan/master_barang_document_upload';
+$route['master_barang/document/view/(:num)']        = 'keuangan/C_Keuangan/master_barang_document_view/$1';
 $route['master_barang/store']                       = 'keuangan/C_Keuangan/master_barang_store';
 $route['master_barang/update']                      = 'keuangan/C_Keuangan/master_barang_update';
 $route['master_barang/delete']                      = 'keuangan/C_Keuangan/master_barang_delete';

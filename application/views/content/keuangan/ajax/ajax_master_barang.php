@@ -267,6 +267,13 @@
         function populateForm(row) {
             currentId = parseInt(row.id_barang || row.id || 0, 10);
             $('#btnRiwayatItemMasterBarang').toggle(currentId > 0);
+            $('#btnUploadMasterBarangLegal').prop('disabled', currentId <= 0);
+            var legalDocument = row.legal_document || null;
+            if (legalDocument && legalDocument.id) {
+                $('#masterBarangLegalDocument').html('<a class="btn btn-outline-success btn-sm" target="_blank" rel="noopener" href="<?= base_url('master_barang/document/view/') ?>' + encodeURIComponent(legalDocument.id) + '"><i class="fas fa-file-alt mr-1"></i>' + formatText(legalDocument.original_name || 'Lihat dokumen legalisasi') + '</a>');
+            } else {
+                $('#masterBarangLegalDocument').text(currentId > 0 ? 'Belum ada dokumen legalisasi untuk barang ini.' : 'Pilih barang untuk melihat dokumen legalisasinya.');
+            }
             $('#master_id').val(currentId);
             $('#kode_barang').val(row.kode_barang || '');
             $('#nama_barang').val(row.nama_barang || '');
@@ -379,6 +386,29 @@
                 }
             });
         }
+
+        $('#btnUploadMasterBarangLegal').on('click', function () {
+            if (currentId <= 0) { notify('warning', 'Pilih barang', 'Pilih barang terlebih dahulu.'); return; }
+            $('#masterBarangLegalFile').trigger('click');
+        });
+        $('#masterBarangLegalFile').on('change', function () {
+            if (!this.files || !this.files.length || currentId <= 0) return;
+            const file = this.files[0];
+            if (file.size > 10 * 1024 * 1024) { notify('warning', 'Ukuran terlalu besar', 'Ukuran dokumen maksimal 10 MB.'); this.value = ''; return; }
+            const formData = new FormData();
+            formData.append('master_barang_id', currentId);
+            formData.append('document', file);
+            const $button = $('#btnUploadMasterBarangLegal');
+            $button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i>Mengunggah');
+            $.ajax({url: '<?= base_url('master_barang/document/upload') ?>', type: 'POST', data: formData, dataType: 'json', processData: false, contentType: false})
+                .done(function (response) {
+                    if (!response.status) { notify('error', 'Gagal', response.message || 'Dokumen gagal diunggah.'); return; }
+                    notify('success', 'Berhasil', response.message || 'Dokumen legalisasi berhasil diunggah.');
+                    loadDetail(currentId);
+                })
+                .fail(function (xhr) { notify('error', 'Gagal', (xhr.responseJSON && xhr.responseJSON.message) || 'Dokumen gagal diunggah.'); })
+                .always(function () { $button.prop('disabled', currentId <= 0).html('<i class="fas fa-upload mr-1"></i> Unggah Dokumen Legalisasi'); $('#masterBarangLegalFile').val(''); });
+        });
 
         function loadList(searchValue, kelompokBarangValue) {
             $.ajax({

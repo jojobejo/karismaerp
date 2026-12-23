@@ -109,6 +109,13 @@ tr.row-pending { background:#fafafa !important; }
                         </a>
                     </div>
                     <?php endif; ?>
+                    <?php if (strtolower(trim((string) $this->session->userdata('username'))) === 'amar' && !in_array($role, ['MANAGERWH', 'MANAGERCK', 'SALESCK', 'DIREKTURCK', 'ADMLOG'], true)) : ?>
+                    <div class="col-auto">
+                        <a href="<?= base_url('checker/arsip') ?>" class="btn btn-secondary">
+                            <i class="fas fa-archive mr-1"></i> Lihat Arsip
+                        </a>
+                    </div>
+                    <?php endif; ?>
                     <?php if ($role === 'ADMLOG') : ?>
                     <!-- <div class="col-auto">
                         <button class="btn btn-info" data-toggle="modal" data-target="#modalTambahKK">

@@ -263,6 +263,11 @@ class Accounting_service
         return $this->create_journal($payload, $userId, false);
     }
 
+    public function create_source_journal($payload, $userId = null, $postNow = false)
+    {
+        return $this->create_journal($payload, $userId, (bool)$postNow);
+    }
+
     public function input_manual_journal($payload, $userId = null)
     {
         return $this->create_manual_journal($payload, $userId);
@@ -1278,7 +1283,7 @@ class Accounting_service
 
         $keterangan_journal = str_replace('[NOMOR_JURNAL]', $nomor, $normalized['keterangan']);
 
-        $this->CI->db->insert('tbkeu_jurnal', [
+        $inserted = $this->CI->db->insert('tbkeu_jurnal', [
             'nomor_jurnal' => $nomor,
             'id_jenis_jurnal' => (int)$journalType->id_jenis_jurnal,
             'tanggal_transaksi' => $normalized['tanggal_transaksi'],
@@ -1302,7 +1307,19 @@ class Accounting_service
             'posted_at' => $postNow ? $now : null,
         ]);
 
+        if (!$inserted) {
+            $dbError = $this->CI->db->error();
+            $message = 'Jurnal gagal disimpan.';
+            if ((int)($dbError['code'] ?? 0) === 1062) {
+                $message = 'Nomor jurnal sudah digunakan. Muat ulang formulir untuk mendapatkan nomor baru.';
+            }
+            return $this->fail($message, ['JOURNAL_INSERT_FAILED']);
+        }
+
         $idJurnal = (int)$this->CI->db->insert_id();
+        if ($idJurnal < 1) {
+            return $this->fail('Jurnal gagal disimpan karena ID jurnal tidak terbentuk.', ['JOURNAL_INSERT_FAILED']);
+        }
         foreach ($normalized['lines'] as $index => $line) {
             $this->CI->db->insert('tbkeu_jurnal_detail', [
                 'id_jurnal' => $idJurnal,

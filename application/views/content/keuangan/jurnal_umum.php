@@ -451,13 +451,13 @@ $has_id = !empty($this->input->get('id'));
             </div>
             <div class="modal-footer bg-light d-flex justify-content-between" style="padding: 12px 20px;">
                 <div>
-                    <button type="button" class="btn btn-zahir btn-zahir-danger" style="padding: 5px 15px;">Hapus</button>
+                    <button type="button" class="btn btn-zahir btn-zahir-danger" id="btn-modal-hapus-akun" style="padding: 5px 15px;">Hapus</button>
                 </div>
                 <div style="gap: 8px; display: flex;">
-                    <button type="button" class="btn btn-zahir btn-zahir-secondary" style="padding: 5px 15px;">Baru</button>
-                    <button type="button" class="btn btn-zahir btn-zahir-secondary" style="padding: 5px 15px;">Edit</button>
-                    <button type="button" class="btn btn-zahir btn-zahir-secondary" style="padding: 5px 15px;">Update</button>
-                    <button type="button" class="btn btn-zahir btn-zahir-secondary" style="padding: 5px 15px;" data-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-zahir btn-zahir-secondary" id="btn-modal-baru-akun" style="padding: 5px 15px;">Baru</button>
+                    <button type="button" class="btn btn-zahir btn-zahir-secondary" id="btn-modal-edit-akun" style="padding: 5px 15px;">Edit</button>
+                    <button type="button" class="btn btn-zahir btn-zahir-secondary" id="btn-modal-update-akun" style="padding: 5px 15px;">Update</button>
+                    <button type="button" class="btn btn-zahir btn-zahir-secondary" id="btn-modal-batal-akun" data-dismiss="modal" style="padding: 5px 15px;">Batal</button>
                     <button type="button" class="btn btn-zahir btn-zahir-primary" id="btn-modal-ok-akun" style="padding: 5px 15px;">OK</button>
                 </div>
             </div>
@@ -583,6 +583,7 @@ $has_id = !empty($this->input->get('id'));
         let accountsData = <?= json_encode($accounts) ?>;
         let activeFormRowId = null;
         let selectedModalAccount = null;
+        let referenceRequestId = 0;
         
         let currentFilter = {
             date_from: '',
@@ -790,8 +791,8 @@ $has_id = !empty($this->input->get('id'));
                             
                             details.forEach(function(line) {
                                 let rowId = rowCounter++;
-                                let debitVal = (parseFloat(line.debit) > 0) ? parseFloat(line.debit).toFixed(2) : '';
-                                let kreditVal = (parseFloat(line.kredit) > 0) ? parseFloat(line.kredit).toFixed(2) : '';
+                                let debitVal = (parseFloat(line.debit) > 0) ? parseFloat(line.debit).toLocaleString('id-ID', {minimumFractionDigits: 0, maximumFractionDigits: 2}) : '';
+                                let kreditVal = (parseFloat(line.kredit) > 0) ? parseFloat(line.kredit).toLocaleString('id-ID', {minimumFractionDigits: 0, maximumFractionDigits: 2}) : '';
                                 let rowHtml = `<tr id="form-row-${rowId}" class="form-row-line">
                                     <td>
                                         <input type="text" class="form-control input-pilih-akun" readonly placeholder="- Pilih Akun -" style="cursor: pointer; background: #fff;" value="${line.kode_akun || ''}">
@@ -801,10 +802,10 @@ $has_id = !empty($this->input->get('id'));
                                         <input type="text" class="form-control text-nama-akun" readonly placeholder="-" style="cursor: pointer; background: #fff;" value="${line.nama_akun || ''}">
                                     </td>
                                     <td>
-                                        <input type="number" step="0.01" min="0" name="lines[${rowId}][debit]" class="form-control text-right input-debit" value="${debitVal}" placeholder="0.00">
+                                        <input type="text" inputmode="decimal" name="lines[${rowId}][debit]" class="form-control text-right input-debit" value="${debitVal}" placeholder="0,00" autocomplete="off">
                                     </td>
                                     <td>
-                                        <input type="number" step="0.01" min="0" name="lines[${rowId}][kredit]" class="form-control text-right input-kredit" value="${kreditVal}" placeholder="0.00">
+                                        <input type="text" inputmode="decimal" name="lines[${rowId}][kredit]" class="form-control text-right input-kredit" value="${kreditVal}" placeholder="0,00" autocomplete="off">
                                     </td>
                                     <td class="text-center">
                                         <button type="button" class="btn btn-sm btn-link text-danger btn-remove-line" data-id="${rowId}">
@@ -939,10 +940,10 @@ $has_id = !empty($this->input->get('id'));
                     <input type="text" class="form-control text-nama-akun" readonly placeholder="-" style="cursor: pointer; background: #fff;">
                 </td>
                 <td>
-                    <input type="number" step="0.01" min="0" name="lines[${rowId}][debit]" class="form-control text-right input-debit" placeholder="0.00">
+                    <input type="text" inputmode="decimal" name="lines[${rowId}][debit]" class="form-control text-right input-debit" placeholder="0,00" autocomplete="off">
                 </td>
                 <td>
-                    <input type="number" step="0.01" min="0" name="lines[${rowId}][kredit]" class="form-control text-right input-kredit" placeholder="0.00">
+                    <input type="text" inputmode="decimal" name="lines[${rowId}][kredit]" class="form-control text-right input-kredit" placeholder="0,00" autocomplete="off">
                 </td>
                 <td class="text-center">
                     <button type="button" class="btn btn-sm btn-link text-danger btn-remove-line" data-id="${rowId}">
@@ -954,6 +955,42 @@ $has_id = !empty($this->input->get('id'));
             $('#form-lines-body').append(rowHtml);
         }
 
+        // Navigasi tab mengikuti urutan tampilan pada form jurnal umum.
+        $('#form-jurnal-umum').on('keydown', function(event) {
+            if (event.key !== 'Tab' || $('#modal-pilih-akun').hasClass('show')) return;
+            let fields = $(this).find('input:visible:not([disabled]):not([type="hidden"]), button:visible:not([disabled])')
+                .filter(function() { return $(this).attr('tabindex') !== '-1'; });
+            let currentIndex = fields.index(document.activeElement);
+            let nextIndex = currentIndex + (event.shiftKey ? -1 : 1);
+            if (currentIndex < 0) nextIndex = 0;
+            if (nextIndex < 0 || nextIndex >= fields.length) return;
+            event.preventDefault();
+            fields.eq(nextIndex).trigger('focus');
+        });
+
+        // Panah kiri/kanan pindah kolom, panah atas/bawah pindah baris pada grid jurnal.
+        $(document).on('keydown', '#form-lines-body .input-pilih-akun, #form-lines-body .text-nama-akun, #form-lines-body .input-debit, #form-lines-body .input-kredit', function(event) {
+            const columns = ['.input-pilih-akun', '.text-nama-akun', '.input-debit', '.input-kredit'];
+            const currentColumn = columns.findIndex(selector => $(this).is(selector));
+            const $rows = $('#form-lines-body tr.form-row-line');
+            const currentRow = $rows.index($(this).closest('tr'));
+            let targetColumn = currentColumn;
+            let targetRow = currentRow;
+
+            if (event.key === 'ArrowLeft') targetColumn = Math.max(0, currentColumn - 1);
+            else if (event.key === 'ArrowRight') targetColumn = Math.min(columns.length - 1, currentColumn + 1);
+            else if (event.key === 'ArrowUp') targetRow = Math.max(0, currentRow - 1);
+            else if (event.key === 'ArrowDown') {
+                if (currentRow === $rows.length - 1) addNewLine();
+                targetRow = Math.min($('#form-lines-body tr.form-row-line').length - 1, currentRow + 1);
+            } else return;
+
+            event.preventDefault();
+            const $target = $('#form-lines-body tr.form-row-line').eq(targetRow).find(columns[targetColumn]);
+            $target.trigger('focus');
+            if ($target.is('input[type="number"]')) $target.trigger('select');
+        });
+
         $('#btn-add-line').click(function() {
             addNewLine();
         });
@@ -964,12 +1001,19 @@ $has_id = !empty($this->input->get('id'));
             calculateFormTotals();
         });
 
-        // Open Choose Account Modal
-        $(document).on('click focus', '.input-pilih-akun, .text-nama-akun', function() {
+        // Buka modal akun hanya saat kolom akun diklik.
+        $(document).on('click', '.input-pilih-akun, .text-nama-akun', function() {
             activeFormRowId = $(this).closest('tr').attr('id');
             $('#account-search-modal').val('');
             renderModalAccounts('');
             $('#modal-pilih-akun').modal('show');
+        });
+
+        // Enter pada kolom akun membuka daftar pilihan seperti klik mouse.
+        $(document).on('keydown', '.input-pilih-akun, .text-nama-akun', function(event) {
+            if (event.key !== 'Enter' || $('#modal-pilih-akun').hasClass('show')) return;
+            event.preventDefault();
+            $(this).trigger('click');
         });
 
         // Render accounts list in modal
@@ -984,7 +1028,7 @@ $has_id = !empty($this->input->get('id'));
                 html = '<tr><td colspan="2" class="text-center text-muted py-3">Tidak ada akun perkiraan.</td></tr>';
             } else {
                 filtered.forEach(function(acc) {
-                    html += `<tr data-id="${acc.id_akun}" data-kode="${acc.kode_akun}" data-nama="${acc.nama_akun}">
+                    html += `<tr tabindex="0" data-id="${acc.id_akun}" data-kode="${acc.kode_akun}" data-nama="${acc.nama_akun}">
                         <td>${acc.kode_akun}</td>
                         <td>${acc.nama_akun}</td>
                     </tr>`;
@@ -999,17 +1043,115 @@ $has_id = !empty($this->input->get('id'));
             renderModalAccounts($(this).val());
         });
 
+        // Tangani Tab langsung dari kolom pencarian agar fokus selalu masuk ke hasil akun.
+        $('#account-search-modal').on('keydown', function(event) {
+            if (event.key !== 'Tab' || event.shiftKey) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const $firstRow = $('#pilih-akun-body tr[data-id]').first();
+            if ($firstRow.length) {
+                $firstRow.attr('tabindex', '0').focus();
+                $firstRow.addClass('selected');
+            } else {
+                $('#btn-modal-hapus-akun').focus();
+            }
+        });
+
+        // Tab menelusuri input pencarian, setiap hasil akun, lalu tombol modal.
+        $('#modal-pilih-akun').on('keydown', function(event) {
+            if (event.key !== 'Tab') return;
+            const $modal = $(this);
+            const $search = $('#account-search-modal');
+            const $rows = $modal.find('#pilih-akun-body tr[tabindex="0"]');
+            const $buttons = $modal.find('#btn-modal-hapus-akun, #btn-modal-baru-akun, #btn-modal-edit-akun, #btn-modal-update-akun, #btn-modal-batal-akun, #btn-modal-ok-akun');
+            const $first = $search;
+            const $last = $buttons.last();
+            const activeElement = document.activeElement;
+            const isRow = $(activeElement).is('#pilih-akun-body tr[tabindex="0"]');
+            const rowIndex = isRow ? $rows.index(activeElement) : -1;
+
+            if (!event.shiftKey && activeElement === $search[0]) {
+                event.preventDefault();
+                ($rows.length ? $rows.first() : $buttons.first()).trigger('focus');
+            } else if (event.shiftKey && activeElement === $search[0]) {
+                event.preventDefault();
+                $last.trigger('focus');
+            } else if (isRow && event.shiftKey && rowIndex === 0) {
+                event.preventDefault();
+                $search.trigger('focus');
+            } else if (isRow && !event.shiftKey && rowIndex === $rows.length - 1) {
+                event.preventDefault();
+                event.stopPropagation();
+                $buttons.first().trigger('focus');
+            } else if (!event.shiftKey && activeElement === $last[0]) {
+                event.preventDefault();
+                $first.trigger('focus');
+            } else if (event.shiftKey && activeElement === $buttons.first()[0]) {
+                event.preventDefault();
+                ($rows.length ? $rows.last() : $search).trigger('focus');
+            }
+        });
+
+        $('#modal-pilih-akun').on('shown.bs.modal', function() {
+            window.setTimeout(function() {
+                const $search = $('#account-search-modal');
+                $search[0].focus();
+                $search[0].select();
+            }, 50);
+        });
+        $('#modal-pilih-akun').on('hidden.bs.modal', function() {
+            if (activeFormRowId) $(`#${activeFormRowId} .input-debit`).trigger('focus');
+        });
+
+        $('#account-search-modal').on('keydown', function(event) {
+            const $rows = $('#pilih-akun-body tr[data-id]');
+            let index = $rows.index($rows.filter('.selected'));
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                index = event.key === 'ArrowDown' ? Math.min(index + 1, $rows.length - 1) : Math.max(index - 1, 0);
+                if ($rows.length) $rows.removeClass('selected').eq(index).addClass('selected').trigger('focus');
+            } else if (event.key === 'Enter' && $rows.length) {
+                event.preventDefault();
+                selectModalAccount($rows.eq(Math.max(index, 0)));
+            }
+        });
+
+        $(document).on('keydown', '#pilih-akun-body tr[tabindex="0"]', function(event) {
+            const $rows = $('#pilih-akun-body tr[tabindex="0"]');
+            const index = $rows.index(this);
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const nextIndex = event.key === 'ArrowDown' ? Math.min(index + 1, $rows.length - 1) : Math.max(index - 1, 0);
+                $rows.removeClass('selected').eq(nextIndex).addClass('selected').trigger('focus');
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                selectModalAccount($(this));
+            } else if (event.key === 'Tab' && !event.shiftKey && index === $rows.length - 1) {
+                event.preventDefault();
+                event.stopPropagation();
+                $('#btn-modal-hapus-akun').focus();
+            } else if (event.key === 'Tab' && event.shiftKey && index === 0) {
+                event.preventDefault();
+                event.stopPropagation();
+                $('#account-search-modal').focus();
+            }
+        });
+
         // Select account row in modal (single click to apply)
         $(document).on('click', '#pilih-akun-body tr', function() {
-            let id = $(this).data('id');
-            if(!id) return;
+            selectModalAccount($(this));
+        });
+
+        function selectModalAccount($row) {
+            let id = $row.data('id');
+            if (!id) return;
             selectedModalAccount = {
                 id: id,
-                kode: $(this).data('kode'),
-                nama: $(this).data('nama')
+                kode: $row.data('kode'),
+                nama: $row.data('nama')
             };
             applySelectedAccount();
-        });
+        }
 
         // Apply selected account to active row
         function applySelectedAccount() {
@@ -1027,6 +1169,29 @@ $has_id = !empty($this->input->get('id'));
             applySelectedAccount();
         });
 
+        function parseMoneyInput(value) {
+            let normalized = String(value || '').replace(/\s/g, '');
+            if (normalized.indexOf(',') !== -1) {
+                normalized = normalized.replace(/\./g, '').replace(',', '.');
+            } else {
+                normalized = normalized.replace(/\./g, '');
+            }
+            normalized = normalized.replace(/[^0-9.-]/g, '');
+            return parseFloat(normalized) || 0;
+        }
+
+        // Format debit/kredit dengan titik ribuan dan koma desimal.
+        $(document).on('input', '.input-debit, .input-kredit', function() {
+            let raw = String($(this).val()).replace(/[^0-9,]/g, '');
+            let commaIndex = raw.lastIndexOf(',');
+            let integerPart = commaIndex >= 0 ? raw.slice(0, commaIndex) : raw;
+            let decimalPart = commaIndex >= 0 ? raw.slice(commaIndex + 1).replace(/,/g, '').slice(0, 2) : '';
+            let formattedInteger = integerPart ? Number(integerPart).toLocaleString('id-ID') : '';
+            let formattedValue = formattedInteger + (commaIndex >= 0 ? ',' + decimalPart : '');
+            $(this).val(formattedValue);
+            calculateFormTotals();
+        });
+
         // Recalculate totals on input change
         $(document).on('input change', '.input-debit, .input-kredit', function() {
             calculateFormTotals();
@@ -1037,11 +1202,11 @@ $has_id = !empty($this->input->get('id'));
             let totalKredit = 0;
 
             $('.input-debit').each(function() {
-                totalDebit += parseFloat($(this).val()) || 0;
+                totalDebit += parseMoneyInput($(this).val());
             });
 
             $('.input-kredit').each(function() {
-                totalKredit += parseFloat($(this).val()) || 0;
+                totalKredit += parseMoneyInput($(this).val());
             });
 
             let balans = totalDebit - totalKredit;
@@ -1059,25 +1224,25 @@ $has_id = !empty($this->input->get('id'));
 
         function fetchNextRef(customDate) {
             let tgl = customDate || $('#form-tanggal').val() || '<?= date("Y-m-d") ?>';
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(tgl)) return;
+            let requestId = ++referenceRequestId;
             $.ajax({
                 url: '<?= base_url("buku_besar/jurnal_umum_next_ref") ?>',
                 type: 'GET',
                 data: { tanggal: tgl },
                 dataType: 'json',
+                cache: false,
                 success: function(res) {
-                    if (res.success && res.next_ref) {
+                    if (requestId === referenceRequestId && tgl === $('#form-tanggal').val() && res.success && res.next_ref) {
                         $('#form-ref').val(res.next_ref);
                     }
                 }
             });
         }
 
-        // Ketika tanggal transaksi diubah, auto-generate no referensi baru mengikuti tanggal tersebut
-        $('#form-tanggal').on('change input', function() {
-            let selectedDate = $(this).val();
-            if (selectedDate) {
-                fetchNextRef(selectedDate);
-            }
+        // Perbarui nomor referensi ketika tanggal baru selesai dipilih.
+        $('#form-tanggal').on('change', function() {
+            fetchNextRef(this.value);
         });
 
         function clearForm() {
@@ -1098,6 +1263,11 @@ $has_id = !empty($this->input->get('id'));
         // Submit form (draft or posted)
         function submitForm(postNow) {
             let formData = $('#form-jurnal-umum').serializeArray();
+            formData.forEach(function(field) {
+                if (/^lines\[\d+\]\[(debit|kredit)\]$/.test(field.name)) {
+                    field.value = parseMoneyInput(field.value).toFixed(2);
+                }
+            });
             formData.push({ name: 'post_now', value: postNow ? 1 : 0 });
 
             Swal.fire({

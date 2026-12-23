@@ -585,7 +585,7 @@ class C_SalesOrder extends CI_Controller
 
     private function _isOwnSalesOrderRestrictedUser()
     {
-        return $this->_isRestrictedSalesUser() || $this->_isSalesOnlineUser();
+        return !$this->_isAtasanSc();
     }
 
     private function _isCustomerRestrictedSalesUser()
@@ -651,8 +651,8 @@ class C_SalesOrder extends CI_Controller
 
     private function _isAtasanSc()
     {
-        $jobdesk = strtoupper((string)$this->session->userdata('jobdesk'));
-        $role    = strtoupper((string)$this->session->userdata('role'));
+        $jobdesk = strtoupper(trim((string)$this->session->userdata('jobdesk')));
+        $role    = strtoupper(trim((string)$this->session->userdata('role')));
         $lv      = (int)$this->session->userdata('lv');
         return $this->_isAdminUser() || in_array($jobdesk, [
             'MNGSC', 'MANAGER SC', 'MANAGERSC', 'MANAGER SALES COUNTER',
