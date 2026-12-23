@@ -327,7 +327,14 @@
             .then(function(data) {
                 if (data.status !== 'ok') throw new Error(data.message || 'Impor gagal.');
                 if (data.apply) {
-                    result.innerHTML = '<div class="alert alert-success mb-0">' + esc(data.message) + ' Referensi: <strong>' + esc(data.reference) + '</strong>. Baris diproses: ' + num(data.total_updated) + '.</div>';
+                    var applyHtml = '<div class="alert alert-success">' + esc(data.message) + ' Referensi: <strong>' + esc(data.reference) + '</strong>. Baris diproses: ' + num(data.total_updated) + '.';
+                    if (data.total_skipped) applyHtml += ' Baris dilewati: ' + num(data.total_skipped) + '.';
+                    applyHtml += '</div>';
+                    if (data.errors && data.errors.length) {
+                        applyHtml += '<div class="table-responsive"><table class="table table-sm table-bordered"><thead><tr><th>Baris dilewati</th><th>Masalah</th></tr></thead><tbody>'
+                            + data.errors.map(function(row) { return '<tr><td>' + esc(row.baris) + '</td><td>' + esc(row.pesan) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+                    }
+                    result.innerHTML = applyHtml;
                     input.value = '';
                     reloadFirstPage();
                     return;
@@ -343,7 +350,7 @@
                     if (data.total_valid > data.rows.length) html += '<div class="small text-muted">Menampilkan 100 baris pertama dari ' + num(data.total_valid) + '.</div>';
                 }
                 result.innerHTML = html;
-                applyButton.disabled = Boolean(data.errors && data.errors.length) || !data.total_valid;
+                applyButton.disabled = !data.total_valid;
             })
             .catch(function(error) {
                 result.innerHTML = '<div class="alert alert-danger mb-0">' + esc(error.message || error) + '</div>';

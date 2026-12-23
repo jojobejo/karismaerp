@@ -301,7 +301,7 @@ class C_Stock extends CI_Controller
         fclose($handle);
 
         $apply = $this->input->post('apply', true) === '1';
-        if (!$apply || $errors) {
+        if (!$apply) {
             return $this->_json([
                 'status' => 'ok',
                 'preview' => true,
@@ -309,7 +309,9 @@ class C_Stock extends CI_Controller
                 'total_valid' => count($rows),
                 'errors' => $errors,
                 'rows' => array_slice($rows, 0, 100),
-                'message' => $errors ? 'Pratinjau menemukan baris yang perlu diperbaiki.' : 'Validasi lolos. Periksa pratinjau sebelum menerapkan.',
+                'message' => $errors
+                    ? 'Baris bermasalah akan dilewati. Periksa baris valid sebelum menerapkan.'
+                    : 'Validasi lolos. Periksa pratinjau sebelum menerapkan.',
             ]);
         }
         if (!$rows) return $this->_json(['status' => 'error', 'message' => 'Tidak ada baris valid untuk diimpor.'], 422);
@@ -368,7 +370,9 @@ class C_Stock extends CI_Controller
         return $this->_json([
             'status' => 'ok', 'preview' => false, 'apply' => true,
             'reference' => $reference, 'total_updated' => count($rows),
-            'message' => 'Data stok berhasil diterapkan ke batch dan ledger.',
+            'total_skipped' => count($errors),
+            'errors' => $errors,
+            'message' => 'Data stok valid berhasil diterapkan ke batch dan ledger; baris bermasalah dilewati.',
         ]);
     }
 
