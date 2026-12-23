@@ -804,6 +804,13 @@ $(document).ready(function() {
             let fakturNo = sno || sid;
             return base + 'keuangan/pembayaran/bayar/' + encodeURIComponent(fakturNo);
         }
+        // --- KAS KELUAR / KAS MASUK ---
+        if (mod === 'KEUANGAN' && type === 'KAS_KELUAR' && sid) {
+            return base + 'keuangan/kas_keluar/form/' + encodeURIComponent(sid);
+        }
+        if (mod === 'KEUANGAN' && type === 'KAS_MASUK' && sid) {
+            return base + 'keuangan/kas_masuk/form/' + encodeURIComponent(sid);
+        }
         // --- PEMBELIAN (LPB) ---
         if (mod === 'LOGISTIK' && (type === 'LPB_FINAL' || type === 'LPB' || type === 'PEMBELIAN')) {
             return base + 'ics/detail_record_lpb?id=' + encodeURIComponent(sid);

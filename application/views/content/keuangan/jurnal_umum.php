@@ -405,8 +405,8 @@ $has_id = !empty($this->input->get('id'));
                             <button type="button" class="btn btn-zahir btn-zahir-secondary" id="btn-save-draft">
                                 Rekam Draft
                             </button>
-                            <button type="submit" class="btn btn-zahir btn-zahir-primary" id="btn-save-posted">
-                                Rekam
+                            <button type="submit" class="btn btn-zahir btn-zahir-primary" id="btn-save-posted" title="Rekam (Alt+R)">
+                                <u>R</u>ekam
                             </button>
                         </div>
                     </div>
@@ -1287,7 +1287,9 @@ $has_id = !empty($this->input->get('id'));
                     Swal.close();
                     if (res.success) {
                         Swal.fire('Berhasil!', res.message, 'success').then(function() {
-                            $('#btn-batal-form').click();
+                            clearForm();
+                            addNewLine();
+                            addNewLine();
                         });
                     } else {
                         Swal.fire('Gagal!', res.message, 'error');
@@ -1308,6 +1310,16 @@ $has_id = !empty($this->input->get('id'));
         $('#form-jurnal-umum').submit(function(e) {
             e.preventDefault();
             submitForm(true);
+        });
+
+        $(document).on('keydown', function(event) {
+            if (!event.altKey || event.ctrlKey || event.shiftKey || String(event.key).toLowerCase() !== 'r') return;
+            if ($('#modal-pilih-akun').hasClass('show')) return;
+            const button = $('#btn-save-posted');
+            if (button.is(':visible') && !button.prop('disabled')) {
+                event.preventDefault();
+                button.trigger('click');
+            }
         });
     });
 </script>

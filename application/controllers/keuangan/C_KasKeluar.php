@@ -149,7 +149,13 @@ class C_KasKeluar extends CI_Controller
         }
 
         // Save Header & Details
-        $saved_id = $this->M_KasKeluar->save($header_data, $details);
+        $saved_id = $this->M_KasKeluar->save($header_data, $details, $userId ?: null);
+
+        if (is_array($saved_id)) {
+            return $this->output
+                ->set_content_type('application/json')
+                ->set_output(json_encode(['success' => false, 'message' => $saved_id['message'] ?? 'Jurnal transaksi gagal direvisi.']));
+        }
 
         if ($saved_id) {
             if ($postNow) {

@@ -1463,7 +1463,7 @@ class M_SalesOrder extends CI_Model
                 COALESCE(d.verifikasi_loading_notes, '') AS verifikasi_loading_notes
             FROM tbso_sales_order so
             LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
-            LEFT JOIN tb_rutecs r ON r.kd_rute = so.kd_rute
+            LEFT JOIN tb_rutecs r ON r.kd_rute COLLATE utf8mb4_general_ci = so.kd_rute COLLATE utf8mb4_general_ci
             LEFT JOIN (
                 SELECT
                     id_so,
@@ -1538,7 +1538,7 @@ class M_SalesOrder extends CI_Model
                 COALESCE(d.verifikasi_loading_notes, '') AS verifikasi_loading_notes
             FROM tbso_sales_order so
             LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
-            LEFT JOIN tb_rutecs r ON r.kd_rute = so.kd_rute
+            LEFT JOIN tb_rutecs r ON r.kd_rute COLLATE utf8mb4_general_ci = so.kd_rute COLLATE utf8mb4_general_ci
             LEFT JOIN (
                 SELECT
                     id_so,

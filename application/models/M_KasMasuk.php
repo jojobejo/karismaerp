@@ -216,14 +216,38 @@ class M_KasMasuk extends CI_Model
 
         $this->db->trans_start();
 
-        // If it was posted, reverse/delete the journal
-        if ($data['status'] === 'POSTED' && !empty($data['id_jurnal'])) {
-            $this->load->library('Accounting_service');
-            $this->db->where('id_jurnal', $data['id_jurnal'])->delete('tbkeu_jurnal_log');
-            $this->db->where('id_jurnal', $data['id_jurnal'])->delete('tbkeu_jurnal_detail');
-            $this->db->where('id_jurnal', $data['id_jurnal'])->delete('tbkeu_jurnal');
+        $sourceJournals = $this->db
+            ->select('id_jurnal')
+            ->where('source_module', 'KEUANGAN')
+            ->where('source_type', 'KAS_MASUK')
+            ->where('source_id', (string)$id)
+            ->get('tbkeu_jurnal')
+            ->result_array();
+        $journalIds = array_values(array_unique(array_map('intval', array_column($sourceJournals, 'id_jurnal'))));
+        $reversalIds = [];
+
+        if (!empty($journalIds) && $this->db->field_exists('reversal_of_journal_id', 'tbkeu_jurnal')) {
+            $reversals = $this->db
+                ->select('id_jurnal')
+                ->where_in('reversal_of_journal_id', $journalIds)
+                ->get('tbkeu_jurnal')
+                ->result_array();
+            $reversalIds = array_values(array_unique(array_map('intval', array_column($reversals, 'id_jurnal'))));
         }
 
+        $allJournalIds = array_values(array_unique(array_merge($journalIds, $reversalIds)));
+        if (!empty($allJournalIds)) {
+            $this->db->where_in('id_jurnal', $allJournalIds)->delete('tbkeu_jurnal_log');
+            $this->db->where_in('id_jurnal', $allJournalIds)->delete('tbkeu_jurnal_detail');
+            if (!empty($reversalIds)) {
+                $this->db->where_in('id_jurnal', $reversalIds)->delete('tbkeu_jurnal');
+            }
+            if (!empty($journalIds)) {
+                $this->db->where_in('id_jurnal', $journalIds)->delete('tbkeu_jurnal');
+            }
+        }
+
+        $this->db->where('id_kas_masuk', $id)->delete('tbkeu_kas_masuk_detail');
         $this->db->where('id_kas_masuk', $id)->delete('tbkeu_kas_masuk');
 
         $this->db->trans_complete();

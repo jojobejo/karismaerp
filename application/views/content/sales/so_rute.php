@@ -758,16 +758,16 @@ $(document).ready(function () {
         if (!rute) return;
 
         var btn = this;
-        var selectedSoIds = $('.check-so-route:checked').map(function () { return $(this).val(); }).get();
+        var selectedSoIds = $('.check-so-route').map(function () { return $(this).val(); }).get();
         if (selectedSoIds.length === 0) {
-            salesToast('warning', 'Pilih SO yang akan dikonfirmasi untuk loading.');
+            salesToast('warning', 'Tidak ada SO Open/Partial yang siap dikonfirmasi pada rute ini.');
             return;
         }
         var askNote;
         if (window.Swal) {
             askNote = Swal.fire({
                 title: 'Siap Loading Rute ' + rute + '?',
-                text: selectedSoIds.length + ' SO terpilih pada rute ini akan berubah menjadi Verifikasi.',
+                text: selectedSoIds.length + ' SO Open/Partial pada rute ini akan berubah menjadi Verifikasi.',
                 input: 'textarea',
                 inputLabel: 'Catatan Sales',
                 inputPlaceholder: 'Catatan untuk verifikasi (opsional)',

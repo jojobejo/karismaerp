@@ -72,18 +72,6 @@
         outline: none;
     }
 
-    .terbilang-text {
-        font-size: 12px;
-        font-style: italic;
-        color: var(--zahir-blue);
-        font-weight: 600;
-        margin-top: 5px;
-        background: #f0f9ff;
-        padding: 6px 12px;
-        border-radius: 4px;
-        border-left: 3px solid var(--zahir-blue);
-    }
-
     /* Table grid */
     .table-grid {
         width: 100%;
@@ -223,11 +211,11 @@
                         <div class="d-flex" style="gap: 15px;">
                             <div class="custom-control custom-checkbox mt-1">
                                 <input class="custom-control-input" type="checkbox" name="is_inclusive_tax" id="inclusive-tax" tabindex="-1" value="1" <?= ($header && $header['is_inclusive_tax']) ? 'checked' : '' ?>>
-                                <label class="custom-control-label" for="inclusive-tax" style="font-size: 13px;">Inclusive Tax</label>
+                                <label class="custom-control-label" for="inclusive-tax" style="font-size: 13px;"><u>I</u>nclusive Tax</label>
                             </div>
                             <div class="custom-control custom-checkbox mt-1">
                                 <input class="custom-control-input" type="checkbox" name="is_giro" id="giro" tabindex="-1" value="1" <?= ($header && $header['is_giro']) ? 'checked' : '' ?>>
-                                <label class="custom-control-label" for="giro" style="font-size: 13px;">Giro</label>
+                                <label class="custom-control-label" for="giro" style="font-size: 13px;"><u>G</u>iro</label>
                             </div>
                         </div>
                     </div>
@@ -260,7 +248,6 @@
                                     <label class="col-sm-3 col-form-label">Sebesar :</label>
                                     <div class="col-sm-9">
                                         <input type="text" class="form-control form-control-zahir" id="total_amount_display" value="Rp 0,00" readonly tabindex="-1" style="font-weight: bold; font-size: 15px; color: var(--zahir-blue); background-color: #f8fafc;">
-                                        <div class="terbilang-text" id="terbilang-box">Nol Rupiah</div>
                                     </div>
                                 </div>
                             </div>
@@ -351,8 +338,8 @@
                             <button type="button" class="btn btn-zahir btn-zahir-secondary" id="btn-rekam-draft">
                                 Rekam Draft
                             </button>
-                            <button type="submit" class="btn btn-zahir btn-zahir-primary" id="btn-rekam">
-                                Rekam
+                            <button type="submit" class="btn btn-zahir btn-zahir-primary" id="btn-rekam" title="Rekam (Alt+R)">
+                                <u>R</u>ekam
                             </button>
                         </div>
                     </div>
@@ -706,18 +693,6 @@ $(document).ready(function() {
         // Display Rupiah Format
         $('#total_amount_display').val('Rp ' + total.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
-        // Spelled Out Text via AJAX
-        $.ajax({
-            url: "<?= base_url('keuangan/kas_keluar/terbilang_ajax') ?>",
-            type: "POST",
-            data: { amount: total },
-            dataType: "json",
-            success: function(res) {
-                if (res.success) {
-                    $('#terbilang-box').text(res.spelled);
-                }
-            }
-        });
     }
 
     function disableForm() {
@@ -769,6 +744,28 @@ $(document).ready(function() {
         $('#form-kas-keluar').submit();
     });
 
+    $(document).on('keydown', function(event) {
+        if ($('#modalLookupAkun').hasClass('show')) return;
+
+        const key = String(event.key).toLowerCase();
+        if (event.altKey && key === 'r') {
+            const button = $('#btn-rekam');
+            if (button.is(':visible') && !button.prop('disabled')) {
+                event.preventDefault();
+                button.trigger('click');
+            }
+            return;
+        }
+
+        if (event.ctrlKey && !event.altKey && !event.shiftKey && (key === 'i' || key === 'g')) {
+            const checkbox = key === 'i' ? $('#inclusive-tax') : $('#giro');
+            if (checkbox.length && !checkbox.prop('disabled')) {
+                event.preventDefault();
+                checkbox.prop('checked', !checkbox.prop('checked')).trigger('change');
+            }
+        }
+    });
+
     $('#btn-rekam-draft').click(function(e) {
         e.preventDefault();
         $('input[name="post_now"]').remove();
@@ -815,7 +812,7 @@ $(document).ready(function() {
                 btnRekam.prop('disabled', false);
                 if (res.success) {
                     alert(res.message);
-                    window.location.href = "<?= base_url('keuangan/kas_keluar') ?>";
+                    window.location.href = "<?= base_url('keuangan/kas_keluar/form') ?>";
                 } else {
                     alert(res.message || 'Gagal menyimpan transaksi.');
                 }

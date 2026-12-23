@@ -97,13 +97,39 @@ class M_KasKeluar extends CI_Model
         return $header;
     }
 
-    public function save($data, $details)
+    public function save($data, $details, $userId = null)
     {
-        $this->db->trans_start();
+        $this->db->trans_begin();
 
         $id = isset($data['id_kas_keluar']) ? (int)$data['id_kas_keluar'] : 0;
 
         if ($id > 0) {
+            $existing = $this->db->query(
+                'SELECT status, id_jurnal, no_referensi FROM tbkeu_kas_keluar WHERE id_kas_keluar = ? FOR UPDATE',
+                [$id]
+            )->row_array();
+            if (!$existing) {
+                $this->db->trans_rollback();
+                return false;
+            }
+
+            if (($existing['status'] ?? '') === 'POSTED' && !empty($existing['id_jurnal'])) {
+                $this->load->library('Accounting_service');
+                $reversal = $this->accounting_service->reverse_journal(
+                    (int)$existing['id_jurnal'],
+                    'Revisi transaksi kas keluar ' . ($existing['no_referensi'] ?? ''),
+                    $userId
+                );
+                if (empty($reversal['success'])) {
+                    $this->db->trans_rollback();
+                    return [
+                        'success' => false,
+                        'message' => $reversal['message'] ?? 'Jurnal kas keluar lama gagal direversal.'
+                    ];
+                }
+                $data['id_jurnal'] = null;
+            }
+
             $this->db->where('id_kas_keluar', $id)->update('tbkeu_kas_keluar', $data);
             $this->db->where('id_kas_keluar', $id)->delete('tbkeu_kas_keluar_detail');
         } else {
@@ -121,8 +147,13 @@ class M_KasKeluar extends CI_Model
             ]);
         }
 
-        $this->db->trans_complete();
-        return $this->db->trans_status() ? $id : false;
+        if ($this->db->trans_status() === false) {
+            $this->db->trans_rollback();
+            return false;
+        }
+
+        $this->db->trans_commit();
+        return $id;
     }
 
     public function post_to_journal($id_kas_keluar, $userId = null)
@@ -135,6 +166,19 @@ class M_KasKeluar extends CI_Model
         }
 
         $this->db->trans_start();
+
+        $journalCount = (int)$this->db
+            ->where('source_module', 'KEUANGAN')
+            ->where('source_type', 'KAS_KELUAR')
+            ->where('source_id', (string)$id_kas_keluar)
+            ->count_all_results('tbkeu_jurnal');
+        $revision = $journalCount + 1;
+        $postingEvent = $revision === 1
+            ? 'KAS_KELUAR_POSTING'
+            : 'KAS_KELUAR_POSTING_R' . $revision;
+        $journalNumber = $revision === 1
+            ? $data['no_referensi']
+            : $data['no_referensi'] . '-R' . $revision;
 
         // 1. Prepare Jurnal Lines
         $lines = [];
@@ -161,7 +205,7 @@ class M_KasKeluar extends CI_Model
 
         // 2. Insert Journal using Accounting_service
         $payload = [
-            'nomor_jurnal' => $data['no_referensi'],
+            'nomor_jurnal' => $journalNumber,
             'tanggal_transaksi' => $data['tanggal'],
             'keterangan' => $data['memo'] ?: ('Kas Keluar ke ' . $data['penerima']),
             'journal_type' => 'CD',
@@ -169,7 +213,7 @@ class M_KasKeluar extends CI_Model
             'source_type' => 'KAS_KELUAR',
             'source_id' => $id_kas_keluar,
             'source_no' => $data['no_referensi'],
-            'posting_event' => 'KAS_KELUAR_POSTING',
+            'posting_event' => $postingEvent,
             'lines' => $lines
         ];
 
@@ -204,14 +248,38 @@ class M_KasKeluar extends CI_Model
 
         $this->db->trans_start();
 
-        // If it was posted, reverse/delete the journal
-        if ($data['status'] === 'POSTED' && !empty($data['id_jurnal'])) {
-            $this->load->library('Accounting_service');
-            $this->db->where('id_jurnal', $data['id_jurnal'])->delete('tbkeu_jurnal_log');
-            $this->db->where('id_jurnal', $data['id_jurnal'])->delete('tbkeu_jurnal_detail');
-            $this->db->where('id_jurnal', $data['id_jurnal'])->delete('tbkeu_jurnal');
+        $sourceJournals = $this->db
+            ->select('id_jurnal')
+            ->where('source_module', 'KEUANGAN')
+            ->where('source_type', 'KAS_KELUAR')
+            ->where('source_id', (string)$id)
+            ->get('tbkeu_jurnal')
+            ->result_array();
+        $journalIds = array_values(array_unique(array_map('intval', array_column($sourceJournals, 'id_jurnal'))));
+        $reversalIds = [];
+
+        if (!empty($journalIds) && $this->db->field_exists('reversal_of_journal_id', 'tbkeu_jurnal')) {
+            $reversals = $this->db
+                ->select('id_jurnal')
+                ->where_in('reversal_of_journal_id', $journalIds)
+                ->get('tbkeu_jurnal')
+                ->result_array();
+            $reversalIds = array_values(array_unique(array_map('intval', array_column($reversals, 'id_jurnal'))));
         }
 
+        $allJournalIds = array_values(array_unique(array_merge($journalIds, $reversalIds)));
+        if (!empty($allJournalIds)) {
+            $this->db->where_in('id_jurnal', $allJournalIds)->delete('tbkeu_jurnal_log');
+            $this->db->where_in('id_jurnal', $allJournalIds)->delete('tbkeu_jurnal_detail');
+            if (!empty($reversalIds)) {
+                $this->db->where_in('id_jurnal', $reversalIds)->delete('tbkeu_jurnal');
+            }
+            if (!empty($journalIds)) {
+                $this->db->where_in('id_jurnal', $journalIds)->delete('tbkeu_jurnal');
+            }
+        }
+
+        $this->db->where('id_kas_keluar', $id)->delete('tbkeu_kas_keluar_detail');
         $this->db->where('id_kas_keluar', $id)->delete('tbkeu_kas_keluar');
 
         $this->db->trans_complete();

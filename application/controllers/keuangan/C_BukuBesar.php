@@ -96,13 +96,13 @@ class C_BukuBesar extends CI_Controller
 
     /**
      * Generate nomor referensi jurnal umum berikutnya berdasarkan tanggal
-     * Format: GJ-dmyXXXXX (5 digit urut, misal: GJ-11092600051)
+     * Format: GJdmy-XX, mengikuti pola nomor referensi transaksi kas.
      */
     private function _generate_next_ref($tanggal = null)
     {
         $time = !empty($tanggal) ? strtotime($tanggal) : false;
         $dateStr = $time ? date('dmy', $time) : date('dmy');
-        $prefix = 'GJ-' . $dateStr;
+        $prefix = 'GJ' . $dateStr . '-';
 
         $query = $this->db->select('nomor_jurnal')
             ->like('nomor_jurnal', $prefix, 'after')
@@ -123,7 +123,7 @@ class C_BukuBesar extends CI_Controller
         }
 
         $next_num = $max_seq + 1;
-        return $prefix . sprintf('%05d', $next_num);
+        return $prefix . sprintf('%02d', $next_num);
     }
 
     public function jurnal_umum_store()
@@ -512,7 +512,7 @@ class C_BukuBesar extends CI_Controller
             $this->db->select("
                 j.tanggal_transaksi as tanggal,
                 COALESCE(jj.kode_jenis_jurnal, '') as tp,
-                j.nomor_jurnal as no_referensi,
+                COALESCE(NULLIF(j.source_no, ''), j.nomor_jurnal) as no_referensi,
                 COALESCE(NULLIF(jd.keterangan, ''), j.keterangan, '') as catatan,
                 COALESCE(d.nama_departemen, '') as departemen,
                 COALESCE(jd.debit, 0) as debit,
@@ -623,6 +623,19 @@ class C_BukuBesar extends CI_Controller
                 $dateA = strtotime($a['tanggal']);
                 $dateB = strtotime($b['tanggal']);
                 if ($dateA === $dateB) {
+                    $referenceCompare = strnatcasecmp(
+                        (string)($a['no_referensi'] ?? ''),
+                        (string)($b['no_referensi'] ?? '')
+                    );
+                    if ($referenceCompare !== 0) {
+                        return $referenceCompare;
+                    }
+
+                    $journalCompare = (int)($a['id_jurnal'] ?? 0) - (int)($b['id_jurnal'] ?? 0);
+                    if ($journalCompare !== 0) {
+                        return $journalCompare;
+                    }
+
                     return (int)$a['id_jurnal_detail'] - (int)$b['id_jurnal_detail'];
                 }
                 return $dateA - $dateB;
