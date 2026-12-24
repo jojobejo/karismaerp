@@ -175,7 +175,7 @@ $monthStart = date('Y-m-01');
                         className: 'btn btn-sm btn-success font-weight-bold',
                         title: 'Mutasi Jurnal',
                         filename: 'mutasi-jurnal',
-                        exportOptions: { columns: ':visible' }
+                        exportOptions: { columns: ':visible', orthogonal: 'export' }
                     }
                 ],
                 ajax: {
@@ -194,8 +194,22 @@ $monthStart = date('Y-m-01');
                     { data: 'nomor_jurnal' },
                     { data: 'kd_akun' },
                     { data: 'nama_akun' },
-                    { data: 'debit', className: 'text-right', render: $.fn.dataTable.render.number('.', ',', 2) },
-                    { data: 'kredit', className: 'text-right', render: $.fn.dataTable.render.number('.', ',', 2) },
+                    {
+                        data: 'debit',
+                        className: 'text-right',
+                        render: function(data, type) {
+                            if (type === 'export') return Number(data) || 0;
+                            return $.fn.dataTable.render.number('.', ',', 2).display(data);
+                        }
+                    },
+                    {
+                        data: 'kredit',
+                        className: 'text-right',
+                        render: function(data, type) {
+                            if (type === 'export') return Number(data) || 0;
+                            return $.fn.dataTable.render.number('.', ',', 2).display(data);
+                        }
+                    },
                     { data: 'keterangan' }
                 ],
                 order: [[0, 'asc'], [1, 'asc']],

@@ -1033,7 +1033,10 @@ class M_Dashboard extends CI_Model
                 // Jika belum ada override, ikuti aturan jobdesk bawaan
                 $legacyAllowed = true;
                 if ($route === 'sales_order/admin_sc') {
-                    $legacyAllowed = $has_admin_sc;
+                    $departemen = strtoupper(trim((string)($context['departemen'] ?? '')));
+                    $menuDitempatkanDiLogistik = $key === 'logistik'
+                        && in_array($departemen, array('LOGISTIK', 'LOGISTIC'), true);
+                    $legacyAllowed = $has_admin_sc || $menuDitempatkanDiLogistik;
                 } elseif ($route === 'sales_order' && $is_admin_sc_only) {
                     $legacyAllowed = false;
                 } elseif ($route === 'ics/retur' || strpos($route, 'ics/retur/pembelian/monitoring') === 0) {

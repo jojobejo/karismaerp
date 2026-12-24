@@ -134,8 +134,16 @@
                 <button type="button" class="close text-white" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
             </div>
             <div class="modal-body">
-                <p class="mb-2">Impor menetapkan saldo akhir per kombinasi barang, gudang, lot, dan expired. Sistem mencatat selisih sebagai <strong>ADJIN</strong> atau <strong>ADJOUT</strong> pada ledger dan menyelaraskan batch.</p>
+                <p class="mb-2">Pilih apakah baris CSV akan membuat kombinasi stok baru atau memperbarui kombinasi yang sudah ada. Update menetapkan saldo akhir dan mencatat selisih sebagai <strong>ADJIN</strong> atau <strong>ADJOUT</strong> pada ledger.</p>
                 <a class="btn btn-outline-primary btn-sm mb-3" href="<?= base_url('stock/import/template') ?>"><i class="fas fa-download mr-1"></i>Unduh Template CSV</a>
+                <div class="form-group">
+                    <label for="stock-import-mode">Mode impor</label>
+                    <select class="form-control" id="stock-import-mode">
+                        <option value="add">Tambah data baru (hanya kombinasi stok yang belum ada)</option>
+                        <option value="update">Update stok yang sudah ada (hanya kombinasi stok yang sudah terdaftar)</option>
+                    </select>
+                    <small class="form-text text-muted">Kombinasi ditentukan dari kode barang, gudang, nomor lot, dan tanggal expired.</small>
+                </div>
                 <div class="form-group">
                     <label for="stock-import-file">File CSV (maksimal 10 MB dan 5.000 baris)</label>
                     <input type="file" class="form-control-file" id="stock-import-file" accept=".csv,text/csv">
@@ -319,6 +327,7 @@
         var formData = new FormData();
         formData.append('file', input.files[0]);
         formData.append('apply', apply ? '1' : '0');
+        formData.append('mode', document.getElementById('stock-import-mode').value);
         result.innerHTML = '<div class="text-info"><i class="fas fa-spinner fa-spin mr-1"></i>' + (apply ? 'Menerapkan data...' : 'Memvalidasi file...') + '</div>';
         applyButton.disabled = true;
 
@@ -398,6 +407,10 @@
         document.getElementById('btn-preview-stock-import').addEventListener('click', function() { submitStockImport(false); });
         document.getElementById('btn-apply-stock-import').addEventListener('click', function() { submitStockImport(true); });
         document.getElementById('stock-import-file').addEventListener('change', function() {
+            document.getElementById('stock-import-result').innerHTML = '';
+            document.getElementById('btn-apply-stock-import').disabled = true;
+        });
+        document.getElementById('stock-import-mode').addEventListener('change', function() {
             document.getElementById('stock-import-result').innerHTML = '';
             document.getElementById('btn-apply-stock-import').disabled = true;
         });

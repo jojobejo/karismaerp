@@ -601,7 +601,15 @@ class C_SalesOrder extends CI_Controller
 
     private function _canAccessAdminSc()
     {
-        return in_array(strtoupper((string)$this->session->userdata('jobdesk')), [
+        $departemen = strtoupper(trim((string)(
+            $this->session->userdata('departemen')
+            ?: $this->session->userdata('departement')
+        )));
+        if (in_array($departemen, ['LOGISTIK', 'LOGISTIC'], true)) {
+            return true;
+        }
+
+        return in_array(strtoupper(trim((string)$this->session->userdata('jobdesk'))), [
             'ADMINSC', 'ADMSC', 'ADMIN SALES COUNTER', 'MT ADMIN SALES COUNTER',
             'SC', 'SALESCOUNTER', 'SALES COUNTER', 'MT SALES COUNTER',
             'SUPER SALES', 'SUPERSALES',

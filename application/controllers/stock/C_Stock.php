@@ -218,6 +218,11 @@ class C_Stock extends CI_Controller
             return $this->_json(['status' => 'error', 'message' => 'Ukuran file maksimal 10 MB.'], 422);
         }
 
+        $mode = trim((string)$this->input->post('mode', true));
+        if (!in_array($mode, ['add', 'update'], true)) {
+            return $this->_json(['status' => 'error', 'message' => 'Pilih mode tambah data baru atau update stok yang sudah ada.'], 422);
+        }
+
         $handle = fopen($_FILES['file']['tmp_name'], 'r');
         if (!$handle) return $this->_json(['status' => 'error', 'message' => 'File CSV tidak dapat dibaca.'], 422);
         $firstLine = fgets($handle);
@@ -290,6 +295,17 @@ class C_Stock extends CI_Controller
                 $errors[] = ['baris' => $line, 'pesan' => 'Gudang tidak ditemukan.'];
                 continue;
             }
+
+            $exists = $this->_stock_import_combination_exists($row);
+            if ($mode === 'add' && $exists) {
+                $errors[] = ['baris' => $line, 'pesan' => 'Kombinasi barang, gudang, lot, dan expired sudah ada. Gunakan mode update stok.'];
+                continue;
+            }
+            if ($mode === 'update' && !$exists) {
+                $errors[] = ['baris' => $line, 'pesan' => 'Kombinasi stok belum ada. Gunakan mode tambah data baru.'];
+                continue;
+            }
+
             $row['qty_on_hand'] = round((float)$qty, 3);
             $row['line'] = $line;
             $rows[] = $row;
@@ -306,6 +322,7 @@ class C_Stock extends CI_Controller
                 'status' => 'ok',
                 'preview' => true,
                 'apply' => false,
+                'mode' => $mode,
                 'total_valid' => count($rows),
                 'errors' => $errors,
                 'rows' => array_slice($rows, 0, 100),
@@ -320,6 +337,15 @@ class C_Stock extends CI_Controller
         $now = date('Y-m-d H:i:s');
         $this->db->trans_begin();
         foreach ($rows as $row) {
+            $existsNow = $this->_stock_import_combination_exists($row);
+            if (($mode === 'add' && $existsNow) || ($mode === 'update' && !$existsNow)) {
+                $this->db->trans_rollback();
+                return $this->_json([
+                    'status' => 'error',
+                    'message' => 'Kondisi stok berubah setelah pratinjau. Validasi ulang file sebelum menerapkan.',
+                ], 409);
+            }
+
             $this->db->from('tberp_stock_ledger');
             $this->db->where('kd_barang', $row['kd_barang']);
             $this->db->where('gudang_id', $row['gudang_id']);
@@ -369,11 +395,31 @@ class C_Stock extends CI_Controller
         $this->db->trans_commit();
         return $this->_json([
             'status' => 'ok', 'preview' => false, 'apply' => true,
+            'mode' => $mode,
             'reference' => $reference, 'total_updated' => count($rows),
             'total_skipped' => count($errors),
             'errors' => $errors,
             'message' => 'Data stok valid berhasil diterapkan ke batch dan ledger; baris bermasalah dilewati.',
         ]);
+    }
+
+    private function _stock_import_combination_exists(array $row)
+    {
+        $this->db->from('tberp_stock_batch');
+        $this->db->where('kd_barang', $row['kd_barang']);
+        $this->db->where('gudang_id', $row['gudang_id']);
+        $this->db->where('no_lot', $row['no_lot']);
+        $this->db->where('expired_date', $row['expired_date']);
+        if ($this->db->limit(1)->count_all_results() > 0) {
+            return true;
+        }
+
+        $this->db->from('tberp_stock_ledger');
+        $this->db->where('kd_barang', $row['kd_barang']);
+        $this->db->where('gudang_id', $row['gudang_id']);
+        $this->db->where('no_lot', $row['no_lot']);
+        $this->db->where('expired_date', $row['expired_date']);
+        return $this->db->limit(1)->count_all_results() > 0;
     }
 
     /**
