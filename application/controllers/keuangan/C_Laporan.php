@@ -1000,15 +1000,45 @@ class C_Laporan extends CI_Controller
     {
         $start_date = $this->input->post('start_date', true);
         $end_date   = $this->input->post('end_date', true);
-        $this->db->select('j.tanggal_transaksi as tanggal, j.nomor_jurnal, a.kode_akun as kd_akun, a.nama_akun, d.debit, d.kredit, j.keterangan');
+        $categories = $this->input->post('categories');
+        $allowedCategories = [
+            'kas_masuk', 'kas_keluar', 'jurnal_umum', 'penjualan', 'pembelian',
+            'retur_penjualan', 'retur_pembelian', 'pembayaran_customers', 'pembayaran_supplier',
+        ];
+        if (!is_array($categories)) {
+            $categories = $allowedCategories;
+        } else {
+            $categories = array_values(array_intersect($allowedCategories, array_map('strval', $categories)));
+        }
+
+        $categoryExpression = "CASE
+            WHEN UPPER(COALESCE(j.source_type, '')) = 'RETUR_PENJUALAN' OR UPPER(COALESCE(j.posting_event, '')) = 'SALES_RETURN' THEN 'retur_penjualan'
+            WHEN UPPER(COALESCE(j.source_type, '')) = 'RETUR_PEMBELIAN' OR UPPER(COALESCE(j.posting_event, '')) = 'PURCHASE_RETURN' THEN 'retur_pembelian'
+            WHEN UPPER(COALESCE(j.source_type, '')) IN ('SUPPLIER_PAYMENT', 'SUPPLIER_RETURN_DEDUCTION') THEN 'pembayaran_supplier'
+            WHEN UPPER(COALESCE(j.source_type, '')) IN ('PEMBAYARAN_FAKTUR', 'PEMBAYARAN_FAKTUR_PECAH') THEN 'pembayaran_customers'
+            WHEN UPPER(COALESCE(j.source_module, '')) = 'SALES' OR UPPER(COALESCE(j.source_type, '')) LIKE 'FAKTUR_PENJUALAN%' OR jj.kode_jenis_jurnal = 'SJ' THEN 'penjualan'
+            WHEN UPPER(COALESCE(j.source_module, '')) = 'LOGISTIK' OR jj.kode_jenis_jurnal IN ('PJ', 'PD', 'PO') THEN 'pembelian'
+            WHEN UPPER(COALESCE(j.source_module, '')) = 'KAS_MASUK' OR jj.kode_jenis_jurnal IN ('CR', 'KM') THEN 'kas_masuk'
+            WHEN UPPER(COALESCE(j.source_module, '')) = 'KAS_KELUAR' OR jj.kode_jenis_jurnal IN ('CD', 'KK') THEN 'kas_keluar'
+            ELSE 'jurnal_umum'
+        END";
+
+        $this->db->select("j.tanggal_transaksi as tanggal, j.nomor_jurnal, a.kode_akun as kd_akun, a.nama_akun, d.debit, d.kredit, j.keterangan, {$categoryExpression} AS kategori", false);
         $this->db->from('tbkeu_jurnal j');
         $this->db->join('tbkeu_jurnal_detail d', 'j.id_jurnal = d.id_jurnal', 'left');
         $this->db->join('tbkeu_akun a', 'd.id_akun = a.id_akun', 'left');
+        $this->db->join('tbkeu_jenis_jurnal jj', 'j.id_jenis_jurnal = jj.id_jenis_jurnal', 'left');
         if ($start_date) {
             $this->db->where('j.tanggal_transaksi >=', $start_date);
         }
         if ($end_date) {
             $this->db->where('j.tanggal_transaksi <=', $end_date);
+        }
+        if (empty($categories)) {
+            $this->db->where('1 = 0', null, false);
+        } elseif (count($categories) !== count($allowedCategories)) {
+            $escapedCategories = array_map([$this->db, 'escape'], $categories);
+            $this->db->where($categoryExpression . ' IN (' . implode(',', $escapedCategories) . ')', null, false);
         }
         $this->db->order_by('j.tanggal_transaksi', 'ASC');
         $data = $this->db->get()->result_array();

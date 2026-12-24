@@ -317,7 +317,9 @@
                                 <input type="date" class="form-control form-control-sm" name="date_from" id="filter-date-from" value="<?= date('Y-m-01') ?>">
                             </div>
                             <div class="col-sm-1 text-center mt-1">
-                                <i class="fas fa-chevron-right text-muted"></i>
+                                <button type="button" class="btn btn-link btn-sm p-0 text-muted" id="btn-samakan-tanggal-filter" title="Samakan tanggal akhir dengan tanggal mulai" aria-label="Samakan tanggal akhir dengan tanggal mulai">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
                             </div>
                             <div class="col-sm-4">
                                 <input type="date" class="form-control form-control-sm" name="date_to" id="filter-date-to" value="<?= date('Y-m-d') ?>">
@@ -482,6 +484,11 @@ $(document).ready(function() {
     });
 
     // Submit filter
+    $('#btn-samakan-tanggal-filter').on('click', function() {
+        var tanggalMulai = $('#filter-date-from').val();
+        if (tanggalMulai) $('#filter-date-to').val(tanggalMulai).trigger('change');
+    });
+
     $('#formFilterKasKeluar').submit(function(e) {
         e.preventDefault();
         loadData();

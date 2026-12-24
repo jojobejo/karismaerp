@@ -9,6 +9,7 @@
     $batas_ton = isset($batas_tonase)   ? $batas_tonase   : 7;
     $batas_kub = isset($batas_kubikasi) ? $batas_kubikasi : 9;
     $gid_aktif = $is_edit ? ($so['gudang_id'] ?? '') : ($gudang_id ?? '');
+    $so_form_error = $this->session->flashdata('error');
 
     function escAttr($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
     function escJs($v)   {
@@ -61,9 +62,9 @@ input[type=number] {
         <section class="content">
             <div class="container-fluid">
 
-                <?php if ($this->session->flashdata('error')): ?>
+                <?php if ($so_form_error): ?>
                     <div class="alert alert-danger alert-dismissible fade show">
-                        <?= $this->session->flashdata('error') ?>
+                        <?= $so_form_error ?>
                         <button type="button" class="close" data-dismiss="alert"><span>&times;</span></button>
                     </div>
                 <?php endif; ?>
@@ -193,9 +194,6 @@ input[type=number] {
                                             <input type="hidden" name="customer_plafon" id="customer_plafon"
                                                 value="<?= escAttr($plafon_awal) ?>">
                                             <div class="d-flex align-items-center flex-wrap mt-2" style="gap: 12px;">
-                                                <button type="button" id="btn-refresh-plafon" class="btn btn-outline-info btn-sm">
-                                                    <i class="fas fa-sync-alt mr-1"></i> Update Data Customer
-                                                </button>
                                                 <div id="customer_info_simple" class="d-flex align-items-center flex-wrap" style="display:none; gap: 10px; font-size: 13px;">
                                                     <span id="customer_plafon_display" class="font-weight-bold text-dark">
                                                         Plafon : <span class="text-muted">-</span>
@@ -527,6 +525,8 @@ input[type=number] {
 </div>
 
 <script>
+var HAS_SO_FORM_ERROR = <?= $so_form_error ? 'true' : 'false' ?>;
+var SO_DRAFT_STORAGE_KEY = 'karisma_so_create_draft_<?= (int)($this->session->userdata('id') ?? 0) ?>';
 var BASE_URL       = '<?= base_url() ?>';
 var BATAS_TONASE   = <?= (float)$batas_ton ?>;
 var BATAS_KUBIKASI = <?= (float)$batas_kub ?>;
@@ -1691,7 +1691,6 @@ document.getElementById('btn-add-row').addEventListener('click', function() {
 
 /* Customer */
 var elCustDisp = document.getElementById('customer_display');
-var btnRefreshPlafon = document.getElementById('btn-refresh-plafon');
 var elSalesmanSelect = document.getElementById('salesman_select');
 if (elSalesmanSelect) {
     elSalesmanSelect.addEventListener('change', function() {
@@ -1713,47 +1712,6 @@ function bukaMdlCustomer() {
 }
 elCustDisp.addEventListener('focus', bukaMdlCustomer);
 elCustDisp.addEventListener('click', bukaMdlCustomer);
-
-if (btnRefreshPlafon) {
-    btnRefreshPlafon.addEventListener('click', function() {
-        salesConfirm({
-            title: 'Update Data Customer?',
-            text: 'Sistem akan mengambil data plafon terbaru dari aplikasi plafon. Proses ini bisa memakan waktu beberapa saat.',
-            icon: 'question',
-            confirmText: 'Update'
-        }).then(function(ok) {
-            if (!ok) return;
-
-            var oldHtml = btnRefreshPlafon.innerHTML;
-            btnRefreshPlafon.disabled = true;
-            btnRefreshPlafon.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Mengambil data...';
-
-            $.ajax({
-                url: BASE_URL + 'sales_order/refresh_plafon_customers',
-                method: 'POST',
-                dataType: 'json',
-                timeout: 180000
-            }).done(function(res) {
-                if (res && res.status === 'ok') {
-                    salesToast('success', (res.message || 'Data customer berhasil diperbarui.') + ' Total: ' + (res.count || 0));
-                    setTimeout(function(){ window.location.reload(); }, 900);
-                    return;
-                }
-
-                salesToast('error', (res && res.message) ? res.message : 'Gagal update data customer.');
-            }).fail(function(xhr) {
-                var message = 'Gagal update data customer.';
-                if (xhr.responseJSON && xhr.responseJSON.message) {
-                    message = xhr.responseJSON.message;
-                }
-                salesToast('error', message);
-            }).always(function() {
-                btnRefreshPlafon.disabled = false;
-                btnRefreshPlafon.innerHTML = oldHtml;
-            });
-        });
-    });
-}
 
 function focusCustomerSearch() {
     [0, 80, 180, 350].forEach(function(delay) {
@@ -1870,6 +1828,74 @@ document.getElementById('gudang_id_input').addEventListener('change', function()
 
 /* Submit */
 var soSubmitConfirmed = false;
+function simpanDraftSoCreate() {
+    var form = document.getElementById('form-so');
+    var fields = {};
+    ['no_so', 'tanggal', 'salesman', 'customer_id', 'customer_name', 'customer_plafon', 'gudang_id', 'cara_pembayaran', 'catatan'].forEach(function(name) {
+        var field = form.elements.namedItem(name);
+        if (field && !Array.isArray(field)) fields[name] = field.value;
+    });
+    fields.is_test_market = document.getElementById('is_test_market') && document.getElementById('is_test_market').checked ? 1 : 0;
+    fields.is_faktur_z = document.getElementById('is_faktur_z') && document.getElementById('is_faktur_z').checked ? 1 : 0;
+
+    var items = [];
+    document.querySelectorAll('#item-body tr').forEach(function(row) {
+        var idx = row.dataset.idx;
+        function val(prefix) {
+            var field = document.getElementById(prefix + idx);
+            return field ? field.value : '';
+        }
+        items.push({
+            kd_barang: val('kd_'), nama_barang: val('nm_'), satuan: val('sat_'),
+            hrg_pokok: val('pk_'), kode_akun: row.querySelector('[name="kode_akun[]"]')?.value || '',
+            berat_gram: val('bg_'), kubikasi_m3: val('km_'), isi_per_box: val('isi_'),
+            expired_date: val('exp_'), no_lot: val('lot_'),
+            qty_box: val('qtybox_'), qty_satuan: val('qtyecer_'), hrg_satuan: val('hrg_'),
+            disc: val('disc_'), tempo_hari: val('tempo_hari_'),
+            harga_approval_by: val('hargaapproval_'), available_stock: val('avail-ecer_')
+                ? (document.getElementById('avail-ecer_' + idx).dataset.availTotal || 0) : 0
+        });
+    });
+    try {
+        localStorage.setItem(SO_DRAFT_STORAGE_KEY, JSON.stringify({fields: fields, items: items, saved_at: Date.now()}));
+    } catch (error) {
+        // Draft di browser tidak wajib untuk melanjutkan penyimpanan SO.
+    }
+}
+
+function pulihkanDraftSoCreate() {
+    if (!HAS_SO_FORM_ERROR) {
+        try { localStorage.removeItem(SO_DRAFT_STORAGE_KEY); } catch (error) {}
+        return;
+    }
+    var saved;
+    try { saved = JSON.parse(localStorage.getItem(SO_DRAFT_STORAGE_KEY) || 'null'); } catch (error) { saved = null; }
+    if (!saved || !saved.fields) return;
+
+    var form = document.getElementById('form-so');
+    Object.keys(saved.fields).forEach(function(name) {
+        var field = form.elements.namedItem(name);
+        if (field && !Array.isArray(field)) field.value = saved.fields[name];
+    });
+    document.getElementById('is_test_market').checked = String(saved.fields.is_test_market || 0) === '1';
+    document.getElementById('is_faktur_z').checked = String(saved.fields.is_faktur_z || 0) === '1';
+    document.getElementById('customer_display').value = saved.fields.customer_name || '';
+
+    document.getElementById('item-body').innerHTML = '';
+    rowIdx = 0;
+    (saved.items || []).forEach(function(item) { tambahBaris(item); });
+    if (!(saved.items || []).length) tambahBaris({});
+    document.querySelectorAll('#item-body tr').forEach(function(row) {
+        var idx = row.dataset.idx;
+        var expiration = document.getElementById('exp_' + idx);
+        if (expiration && expiration.value) expiration.dispatchEvent(new Event('change', {bubbles: true}));
+        hitungBaris(idx);
+    });
+    hitungGrand();
+    hitungTK();
+    updateSelectedCustomerPlafon(saved.fields.customer_id || '', saved.fields.customer_plafon || '');
+}
+
 document.getElementById('form-so').addEventListener('submit', function(e){
     terapkanTempoTestMarket();
     if (CAN_SELECT_SALESMAN && elSalesmanSelect && !String(elSalesmanSelect.value || '').trim()) {
@@ -1983,6 +2009,7 @@ document.getElementById('form-so').addEventListener('submit', function(e){
         }).then(function(ok) {
             if (!ok) return;
             soSubmitConfirmed = true;
+            simpanDraftSoCreate();
             salesLoading(true, 'Menyimpan Sales Order...');
             form.submit();
         });
@@ -2015,6 +2042,8 @@ document.getElementById('form-so').addEventListener('submit', function(e){
         tambahBaris({});
         hitungGrand(); hitungTK();
     }
+
+    pulihkanDraftSoCreate();
 
     // Inisialisasi status customer dan piutang jika sudah terpilih (misal Edit SO)
     var initialKdCustomer = document.getElementById('customer_id') ? document.getElementById('customer_id').value : '';

@@ -36,3 +36,4 @@ application/config/plafon_api_local.php
 /application/config/po_sync_local.php
 /backups/po_sync_*
 /backups/ics_daily_control_*
+/u676129830_kiuaccdev.sql

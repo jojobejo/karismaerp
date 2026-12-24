@@ -982,7 +982,7 @@
             </div>
             <form id="formCustomerImport" enctype="multipart/form-data">
                 <div class="modal-body">
-                    <div class="alert alert-info small"><strong>Petunjuk:</strong> Gunakan kd_customer untuk mencocokkan data. Mode tambah melewati kode yang sudah ada; mode update hanya mengubah customer yang ditemukan. Kolom harus memakai nama dari template.</div>
+                    <div class="alert alert-info small"><strong>Petunjuk:</strong> Impor mencocokkan customer berdasarkan <code>kode</code>. Kolom CSV: <code>kode</code> → Kode Customer, <code>perusahaan</code> → Nama Kios/Usaha, <code>kontak</code> → Kontak Person, <code>alamat1</code> → Alamat, <code>kota</code> → Kota, <code>kategori</code> → Kategori, <code>bataskredit</code> → Plafon. Gunakan mode Update agar plafon customer yang sudah ada diperbarui.</div>
                     <div class="form-group">
                         <label for="customerImportMode">Jenis Import</label>
                         <select class="form-control" name="mode" id="customerImportMode"><option value="update">Update customer yang sudah ada</option><option value="add">Tambah customer baru</option></select>
