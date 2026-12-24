@@ -44,7 +44,7 @@ $content = $content -replace '\?>\s*$', ''
 $content += @'
 
 // Konfigurasi pemasangan ERP hosting.
-$config['po_source_url'] = 'https://kiupodev.karismaerp.com/api/v1/purchase-orders';
+$config['po_source_url'] = 'https://kiupodev.karismaerp.com/get_data_pre_po_erp';
 $config['po_auto_sync'] = true;
 '@
 [System.IO.File]::WriteAllText($hostingConfig, $content, (New-Object System.Text.UTF8Encoding($false)))

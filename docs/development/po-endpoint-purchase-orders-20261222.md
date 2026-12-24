@@ -1,5 +1,7 @@
 # Integrasi PO melalui endpoint purchase-orders
 
+> Pembaruan 24 Desember 2026: pemasangan ini beralih ke endpoint seluruh status dengan key production. Lihat [konfigurasi dan hasil terbaru](po-production-key-20261224.md). Catatan di bawah merekam pemasangan 22 Desember.
+
 ## Tujuan dan perubahan
 
 Integrasi `po_integration` mengambil PO komersil dari `https://kiupodev.karismaerp.com/api/v1/purchase-orders` memakai key klien yang diberikan administrator. Konfigurasi ini menggantikan pemilihan sumber otomatis berdasarkan OS/host dan alamat lokal sebelumnya.

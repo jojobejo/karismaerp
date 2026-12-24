@@ -2,7 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 // Sumber PO resmi; environment atau konfigurasi lokal dapat mengganti alamat ini.
-$config['po_source_url'] = 'https://kiupodev.karismaerp.com/api/v1/purchase-orders';
+$config['po_source_url'] = 'https://kiupodev.karismaerp.com/get_data_pre_po_erp';
 $config['po_source_system'] = 'kiupobaru_dev';
 $config['po_sync_interval'] = 300;
 $config['po_page_size'] = 100;
