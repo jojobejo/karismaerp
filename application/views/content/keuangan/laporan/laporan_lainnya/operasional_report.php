@@ -200,6 +200,9 @@
                         <label for="opDateFrom">Tanggal Mulai</label>
                         <input type="date" id="opDateFrom" class="form-control form-control-sm" value="<?= htmlspecialchars($date_from) ?>" required>
                     </div>
+                    <div class="form-group d-flex align-items-end" style="min-width: auto;">
+                        <button type="button" class="btn btn-link btn-sm p-0 mb-1 js-date-range-copy" data-date-source="#opDateFrom" data-date-target="#opDateTo" title="Samakan tanggal akhir dengan tanggal mulai" aria-label="Samakan tanggal akhir dengan tanggal mulai"><i class="fas fa-chevron-right"></i></button>
+                    </div>
                     <div class="form-group">
                         <label for="opDateTo">Tanggal Sampai</label>
                         <input type="date" id="opDateTo" class="form-control form-control-sm" value="<?= htmlspecialchars($date_to) ?>" required>

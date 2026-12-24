@@ -106,6 +106,7 @@
 
 
 
+<script src="<?= base_url('assets/js/date-range-filter.js') ?>"></script>
 </body>
 
 </html>

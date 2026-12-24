@@ -45,6 +45,8 @@
                                     <tr>
                                         <th style="text-align: center;">No Plat</th>
                                         <th style="text-align: center;">Kode Truk</th>
+                                        <th style="text-align: center;">D/E</th>
+                                        <th style="text-align: center;">Tahun</th>
                                         <th style="width: 15%; text-align: center;">#</th>
                                     </tr>
                                 </thead>
@@ -53,6 +55,8 @@
                                         <tr>
                                             <th style="text-align: center;"><?= $d->noplat ?></th>
                                             <th style="text-align: center;"><?= $d->nm_truk ?></th>
+                                            <th style="text-align: center;"><?= html_escape($d->tipe_kendaraan ?? '-') ?></th>
+                                            <th style="text-align: center;"><?= html_escape($d->tahun ?? '-') ?></th>
                                             <th style="text-align: center;">
                                                 <a href="#" class="btn btn-warning btn-sm " data-toggle="modal" data-target="#meditplat<?= $d->id ?>">
                                                     <i class="fa fa-solid fa-pencil-alt"></i>

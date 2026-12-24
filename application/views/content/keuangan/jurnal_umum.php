@@ -538,7 +538,7 @@ $has_id = !empty($this->input->get('id'));
                                     <input type="date" id="filter-date-from" class="form-control form-zahir-control" style="height: 32px; font-size: 12px; padding: 3px 6px;">
                                 </div>
                                 <div>
-                                    <button type="button" id="btn-copy-date" class="btn btn-sm btn-light" title="Terapkan tanggal yang sama pada kolom Hingga" style="height: 28px; width: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: 4px; color: #475569; cursor: pointer; background: #f8fafc; font-weight: bold; transition: all 0.15s;">
+                                    <button type="button" id="btn-copy-date" class="btn btn-sm btn-light js-date-range-copy" data-date-source="#filter-date-from" data-date-target="#filter-date-to" title="Terapkan tanggal yang sama pada kolom Hingga" style="height: 28px; width: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: 4px; color: #475569; cursor: pointer; background: #f8fafc; font-weight: bold; transition: all 0.15s;">
                                         <i class="fas fa-chevron-right" style="font-size: 11px;"></i>
                                     </button>
                                 </div>
@@ -630,14 +630,6 @@ $has_id = !empty($this->input->get('id'));
 
         $('#search-input').on('keyup input', function() {
             loadJurnalList();
-        });
-
-        // Copy tanggal Dari ke Hingga saat tombol > diklik
-        $('#btn-copy-date').click(function() {
-            let dateFrom = $('#filter-date-from').val();
-            if (dateFrom) {
-                $('#filter-date-to').val(dateFrom);
-            }
         });
 
         $('#btn-filter').click(function() {

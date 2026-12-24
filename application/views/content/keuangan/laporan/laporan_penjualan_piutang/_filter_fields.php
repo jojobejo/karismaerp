@@ -40,7 +40,7 @@ $renderSelect = static function ($key, $label, array $options) use ($selected) {
                     <label class="small mb-1" for="filterStartDate">Dari</label>
                     <input type="date" class="form-control form-control-sm" id="filterStartDate" name="start_date" required value="<?= html_escape($selected['start_date'] ?? date('Y-m-01')) ?>">
                 </div>
-                <div class="col-auto pb-2" aria-hidden="true"><i class="fas fa-chevron-right"></i></div>
+                <div class="col-auto pb-2"><button type="button" class="btn btn-link btn-sm p-0 js-date-range-copy" data-date-source="#filterStartDate" data-date-target="#filterEndDate" title="Samakan tanggal akhir dengan tanggal mulai" aria-label="Samakan tanggal akhir dengan tanggal mulai"><i class="fas fa-chevron-right"></i></button></div>
                 <div class="col mb-1">
                     <label class="small mb-1" for="filterEndDate">Hingga</label>
                     <input type="date" class="form-control form-control-sm" id="filterEndDate" name="end_date" required value="<?= html_escape($selected['end_date'] ?? date('Y-m-t')) ?>">

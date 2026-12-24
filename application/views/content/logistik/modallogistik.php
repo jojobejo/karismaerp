@@ -21,6 +21,24 @@
                         <div class="col-sm-8"><input class="form-control" type="text" id="kd_plat_isi" name="kd_plat_isi" value="" /></div>
                     </div>
                 </div>
+                <div class="form-group">
+                    <div class="row">
+                        <label class="col-sm-3 control-label text-right">D/E</label>
+                        <div class="col-sm-8">
+                            <select class="form-control" name="tipe_kendaraan">
+                                <option value="DOUBLE">DOUBLE</option>
+                                <option value="ENGKLE">ENGKLE</option>
+                                <option value="KECIL">KECIL</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <div class="row">
+                        <label class="col-sm-3 control-label text-right">Tahun</label>
+                        <div class="col-sm-8"><input class="form-control" type="number" name="tahun" min="1900" max="2100" value="<?= date('Y') ?>" /></div>
+                    </div>
+                </div>
             </div>
             <div class="modal-footer justify-content-between">
                 <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
@@ -57,6 +75,24 @@
                         <div class="row">
                             <label class="col-sm-3 control-label text-right" for="id_bar">Kode Plat<span class="required">*</span></label>
                             <div class="col-sm-8"><input class="form-control" type="text" id="kd_plat_isi" name="kd_plat_isi" value="<?= $d->nm_truk ?>" /></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <div class="row">
+                            <label class="col-sm-3 control-label text-right">D/E</label>
+                            <div class="col-sm-8">
+                                <select class="form-control" name="tipe_kendaraan">
+                                    <?php foreach (['DOUBLE', 'ENGKLE', 'KECIL'] as $tipe): ?>
+                                        <option value="<?= $tipe ?>" <?= strtoupper((string)($d->tipe_kendaraan ?? '')) === $tipe ? 'selected' : '' ?>><?= $tipe ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <div class="row">
+                            <label class="col-sm-3 control-label text-right">Tahun</label>
+                            <div class="col-sm-8"><input class="form-control" type="number" name="tahun" min="1900" max="2100" value="<?= (int)($d->tahun ?? date('Y')) ?>" /></div>
                         </div>
                     </div>
                 </div>

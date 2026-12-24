@@ -493,7 +493,7 @@
                                     <input type="date" id="filterDateFrom" class="form-control form-zahir-control" style="height: 32px; font-size: 12px; padding: 3px 6px;">
                                 </div>
                                 <div>
-                                    <button type="button" id="btn-copy-date-pb" class="btn btn-sm btn-light" title="Terapkan tanggal yang sama pada kolom Hingga" style="height: 28px; width: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: 4px; color: #475569; cursor: pointer; background: #f8fafc; font-weight: bold; transition: all 0.15s;">
+                                    <button type="button" id="btn-copy-date-pb" class="btn btn-sm btn-light js-date-range-copy" data-date-source="#filterDateFrom" data-date-target="#filterDateTo" title="Terapkan tanggal yang sama pada kolom Hingga" style="height: 28px; width: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: 4px; color: #475569; cursor: pointer; background: #f8fafc; font-weight: bold; transition: all 0.15s;">
                                         <i class="fas fa-chevron-right" style="font-size: 11px;"></i>
                                     </button>
                                 </div>
@@ -583,14 +583,6 @@ $(document).ready(function() {
     $('#ctx-print').click(function() {
         if (!contextMenuId) return;
         window.open(BASE + 'persediaan/penyesuaian_barang/print_receipt/' + contextMenuId, '_blank');
-    });
-
-    // Copy tanggal Dari ke Hingga saat tombol > diklik
-    $(document).on('click', '#btn-copy-date-pb', function() {
-        var dateFrom = $('#filterDateFrom').val();
-        if (dateFrom) {
-            $('#filterDateTo').val(dateFrom);
-        }
     });
 
     // Terapkan filter saat klik OK di modal

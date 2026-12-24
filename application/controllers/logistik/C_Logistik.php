@@ -187,8 +187,38 @@ class C_Logistik extends CI_Controller
         }
     }
 
+    private function _ensureOpPlatMetadataColumns()
+    {
+        if ($this->db->field_exists('tipe_kendaraan', 'tb_op_plat') && $this->db->field_exists('tahun', 'tb_op_plat')) {
+            return;
+        }
+
+        $this->load->dbforge();
+        if (!$this->db->field_exists('tipe_kendaraan', 'tb_op_plat')) {
+            $this->dbforge->add_column('tb_op_plat', [
+                'tipe_kendaraan' => [
+                    'type' => 'VARCHAR',
+                    'constraint' => 20,
+                    'null' => true,
+                    'after' => 'nm_truk',
+                ],
+            ]);
+        }
+        if (!$this->db->field_exists('tahun', 'tb_op_plat')) {
+            $this->dbforge->add_column('tb_op_plat', [
+                'tahun' => [
+                    'type' => 'SMALLINT',
+                    'unsigned' => true,
+                    'null' => true,
+                    'after' => 'tipe_kendaraan',
+                ],
+            ]);
+        }
+    }
+
     public function index()
     {
+        $this->_ensureOpPlatMetadataColumns();
         $data['page_title'] = 'KARISMA - LOGISTIK';
         $data['dataplat']   = $this->M_Logistik->getallplat();
         $data['driver']    = $this->M_Logistik->getAllDriver();
@@ -212,7 +242,9 @@ class C_Logistik extends CI_Controller
 
         $dataplat = array(
             'noplat'    => $noplat,
-            'nm_truk'   => $kdplat
+            'nm_truk'   => $kdplat,
+            'tipe_kendaraan' => strtoupper(trim((string)$this->input->post('tipe_kendaraan', true))),
+            'tahun' => (int)$this->input->post('tahun', true),
         );
         $this->M_Logistik->addnoplatbaru($dataplat);
         redirect('truckoprational');
@@ -225,7 +257,9 @@ class C_Logistik extends CI_Controller
 
         $dataplat = array(
             'noplat'    => $noplat,
-            'nm_truk'   => $kdplat
+            'nm_truk'   => $kdplat,
+            'tipe_kendaraan' => strtoupper(trim((string)$this->input->post('tipe_kendaraan', true))),
+            'tahun' => (int)$this->input->post('tahun', true),
         );
         $this->M_Logistik->editnoplat($id, $dataplat);
         redirect('truckoprational');
