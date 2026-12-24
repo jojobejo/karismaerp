@@ -35,3 +35,4 @@ application/config/plafon_api_local.php
 
 /application/config/po_sync_local.php
 /backups/po_sync_*
+/backups/ics_daily_control_*

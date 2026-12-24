@@ -25,6 +25,23 @@ class M_IcsDailyControl extends CI_Model
     }
 
     /**
+     * Menyediakan nama dan satuan barang untuk skema lama maupun master tbpo_barang.
+     * Agregasi memastikan satu kode tidak menggandakan jumlah stok atau transaksi.
+     */
+    private function get_master_barang_source()
+    {
+        if ($this->db->table_exists('tb_master_barang')) {
+            return '(SELECT kode_barang, MIN(nm_barang) AS nm_barang, MIN(satuan) AS satuan'
+                . ' FROM tb_master_barang GROUP BY kode_barang)';
+        }
+        if ($this->db->table_exists('tbpo_barang')) {
+            return '(SELECT kode_barang, MIN(nama_barang) AS nm_barang, MIN(satuan) AS satuan'
+                . ' FROM tbpo_barang GROUP BY kode_barang)';
+        }
+        return '(SELECT NULL AS kode_barang, NULL AS nm_barang, NULL AS satuan WHERE 1 = 0)';
+    }
+
+    /**
      * Menormalkan nilai kategori_logistik dari Master Barang.
      */
     public function normalize_kategori_logistik($value)
@@ -441,6 +458,10 @@ class M_IcsDailyControl extends CI_Model
             ->row_array();
 
         if ($existing) {
+            if ((int) $existing['id'] <= 0) {
+                log_message('error', 'ICS Daily Control: ID sesi tidak valid; pulihkan PRIMARY KEY dan AUTO_INCREMENT.');
+                return null;
+            }
             if (empty($existing['source_tanggal'])) {
                 $this->db->where('id', (int) $existing['id'])->update('tb_ics_daily_session', [
                     'source_tanggal' => $sourceTanggal,
@@ -473,8 +494,15 @@ class M_IcsDailyControl extends CI_Model
             'created_at' => date('Y-m-d H:i:s'),
         ];
 
-        $this->db->insert('tb_ics_daily_session', $insert);
+        if (!$this->db->insert('tb_ics_daily_session', $insert)) {
+            log_message('error', 'ICS Daily Control: gagal menyimpan sesi harian.');
+            return null;
+        }
         $session_id = (int) $this->db->insert_id();
+        if ($session_id <= 0) {
+            log_message('error', 'ICS Daily Control: insert sesi tidak menghasilkan ID positif.');
+            return null;
+        }
 
         $modeText = $mode === self::MODE_H_MINUS_1 ? 'H-1' : 'Hari Ini';
         $this->add_log(
@@ -567,6 +595,7 @@ class M_IcsDailyControl extends CI_Model
             : $this->resolve_source_date($tanggal, $compareMode);
 
         $candidates = [];
+        $masterSource = $this->get_master_barang_source();
 
         // 1. Barang Masuk (LPB) berdasarkan sourceTanggal
         if ($this->db->table_exists('tb_lpb') && $this->db->table_exists('tb_lpb_detail')) {
@@ -584,7 +613,7 @@ class M_IcsDailyControl extends CI_Model
                     d.qty_diterima AS qty_sistem
                 FROM tb_lpb l
                 INNER JOIN tb_lpb_detail d ON d.id_lpb = l.id_lpb
-                LEFT JOIN tb_master_barang mb ON mb.kode_barang = d.kd_barang
+                LEFT JOIN {$masterSource} mb ON mb.kode_barang = d.kd_barang
                 WHERE l.status_lpb = 1
                   {$whereGudangLpb}
                   AND (l.tgl_sj = ? OR DATE(l.input_at) = ?)
@@ -623,7 +652,7 @@ class M_IcsDailyControl extends CI_Model
                     d.qty AS qty_sistem
                 FROM tb_do h
                 INNER JOIN tb_detail_do d ON d.kd_do = h.kd_do
-                LEFT JOIN tb_master_barang mb ON mb.kode_barang = d.kd_barang
+                LEFT JOIN {$masterSource} mb ON mb.kode_barang = d.kd_barang
                 WHERE h.tgl_pengiriman = ?
             ";
             $rows = $this->db->query($sqlDo, [$sourceTanggal])->result_array();
@@ -660,7 +689,7 @@ class M_IcsDailyControl extends CI_Model
                     d.qty_retur AS qty_sistem
                 FROM tb_retur_pembelian h
                 INNER JOIN tb_retur_pembelian_detail d ON d.id_retur_pembelian = h.id_retur_pembelian
-                LEFT JOIN tb_master_barang mb ON mb.kode_barang = d.kd_barang
+                LEFT JOIN {$masterSource} mb ON mb.kode_barang = d.kd_barang
                 WHERE h.tanggal_retur = ?
                   {$whereGudangRb}
                   AND h.status != 'DRAFT'
@@ -700,7 +729,7 @@ class M_IcsDailyControl extends CI_Model
                     d.qty_retur AS qty_sistem
                 FROM tbrp_retur_penjualan_header h
                 INNER JOIN tbrp_retur_penjualan_detail d ON d.id_retur = h.id_retur
-                LEFT JOIN tb_master_barang mb ON mb.kode_barang = d.kd_barang
+                LEFT JOIN {$masterSource} mb ON mb.kode_barang = d.kd_barang
                 WHERE h.tanggal_retur = ?
                   {$whereGudangRj}
                   AND h.status_retur != 'ditolak'
@@ -818,6 +847,7 @@ class M_IcsDailyControl extends CI_Model
 
         // 1. Tarik keseluruhan Stock Qty gudang dari tberp_stock_batch (atau semua gudang bila gudang_id = 0)
         if ($this->db->table_exists('tberp_stock_batch')) {
+            $masterSource = $this->get_master_barang_source();
             $whereGudangBatch = $gudang_id > 0 ? "WHERE CAST(b.gudang_id AS UNSIGNED) = ?" : "";
             $hasTbpoBarang = $this->db->table_exists('tbpo_barang');
             $joinTbpo = $hasTbpoBarang
@@ -838,7 +868,7 @@ class M_IcsDailyControl extends CI_Model
                     b.expired_date,
                     SUM(COALESCE(b.qty_on_hand, 0)) AS qty_stock
                 FROM tberp_stock_batch b
-                LEFT JOIN tb_master_barang mb ON mb.kode_barang = b.kd_barang
+                LEFT JOIN {$masterSource} mb ON mb.kode_barang = b.kd_barang
                 {$joinTbpo}
                 {$whereGudangBatch}
                 GROUP BY b.kd_barang, b.no_lot, b.expired_date
@@ -1532,23 +1562,16 @@ class M_IcsDailyControl extends CI_Model
      */
     public function search_master_barang($keyword, $limit = 20)
     {
-        if (!$this->db->table_exists('tb_master_barang')) {
-            return [];
-        }
-
         $keyword = trim((string) $keyword);
-        $this->db->select('kode_barang, nm_barang, satuan');
-        $this->db->from('tb_master_barang');
+        $sql = 'SELECT kode_barang, nm_barang, satuan FROM ' . $this->get_master_barang_source() . ' mb';
+        $parameters = [];
         if ($keyword !== '') {
-            $this->db->group_start();
-            $this->db->like('kode_barang', $keyword);
-            $this->db->or_like('nm_barang', $keyword);
-            $this->db->group_end();
+            $sql .= " WHERE (kode_barang LIKE ? ESCAPE '!' OR nm_barang LIKE ? ESCAPE '!')";
+            $pattern = '%' . $this->db->escape_like_str($keyword) . '%';
+            $parameters = [$pattern, $pattern];
         }
-        $this->db->order_by('nm_barang', 'ASC');
-        $this->db->limit((int) $limit);
-
-        return $this->db->get()->result_array();
+        $sql .= ' ORDER BY nm_barang ASC LIMIT ' . max(1, (int) $limit);
+        return $this->db->query($sql, $parameters)->result_array();
     }
 
     /**
@@ -1821,7 +1844,7 @@ class M_IcsDailyControl extends CI_Model
             $this->db
                 ->select('b.kd_barang AS kode_barang, COALESCE(NULLIF(mb.nm_barang, ""), b.kd_barang) AS nm_barang, mb.satuan, b.no_lot, b.expired_date, b.qty_on_hand, CAST(b.gudang_id AS UNSIGNED) AS batch_gudang_id')
                 ->from('tberp_stock_batch b')
-                ->join('tb_master_barang mb', 'mb.kode_barang = b.kd_barang', 'left')
+                ->join($this->get_master_barang_source() . ' mb', 'mb.kode_barang = b.kd_barang', 'left')
                 ->where('b.qty_on_hand >', 0);
             if ($gudang_id > 0) {
                 $this->db->where('CAST(b.gudang_id AS UNSIGNED) =', $gudang_id);

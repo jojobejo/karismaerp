@@ -60,6 +60,13 @@ class C_IcsDailyControl extends CI_Controller
 
         $actor = $this->get_actor_name();
         $session = $this->M_IcsDailyControl->get_or_create_session($tanggal, $gudang_id, $actor, $compareMode);
+        if (!$session || (int) $session['id'] <= 0) {
+            $this->json_response([
+                'status' => false,
+                'message' => 'Sesi ICS tidak valid atau gagal dibuat. Periksa struktur ID tabel ICS (PRIMARY KEY dan AUTO_INCREMENT).',
+            ]);
+            return;
+        }
 
         // Jika auto_sync aktif dan sesi masih OPEN, tarik otomatis transaksi ERP sesuai mode compare
         $autoSync = $this->input->get_post('auto_sync', true);
