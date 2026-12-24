@@ -256,6 +256,10 @@ class M_KasKeluar extends CI_Model
             ->get('tbkeu_jurnal')
             ->result_array();
         $journalIds = array_values(array_unique(array_map('intval', array_column($sourceJournals, 'id_jurnal'))));
+        if (!empty($data['id_jurnal'])) {
+            $journalIds[] = (int)$data['id_jurnal'];
+            $journalIds = array_values(array_unique(array_filter($journalIds)));
+        }
         $reversalIds = [];
 
         if (!empty($journalIds) && $this->db->field_exists('reversal_of_journal_id', 'tbkeu_jurnal')) {

@@ -139,6 +139,7 @@
                 <div class="form-group">
                     <label for="stock-import-mode">Mode impor</label>
                     <select class="form-control" id="stock-import-mode">
+                        <option value="sync" selected>Sinkronkan (update yang sudah ada dan tambah yang belum ada)</option>
                         <option value="add">Tambah data baru (hanya kombinasi stok yang belum ada)</option>
                         <option value="update">Update stok yang sudah ada (hanya kombinasi stok yang sudah terdaftar)</option>
                     </select>
@@ -147,7 +148,7 @@
                 <div class="form-group">
                     <label for="stock-import-file">File CSV (maksimal 10 MB dan 5.000 baris)</label>
                     <input type="file" class="form-control-file" id="stock-import-file" accept=".csv,text/csv">
-                    <small class="form-text text-muted">Kolom wajib berurutan: kd_barang, gudang_id, no_lot, expired_date, qty_on_hand. Tanggal boleh YYYY-MM-DD atau DD/MM/YYYY.</small>
+                    <small class="form-text text-muted">Format batch: id, kd_barang, gudang_id, no_lot, expired_date, qty_on_hand, qty_reserved, created_at, update_at. Pencocokan memakai kode barang, gudang, lot, dan expired agar tetap bisa diimpor antar database; kolom id hanya informasi. Tanggal boleh YYYY-MM-DD atau DD/MM/YYYY.</small>
                 </div>
                 <div id="stock-import-result" class="mt-3"></div>
             </div>
@@ -340,8 +341,8 @@
                     if (data.total_skipped) applyHtml += ' Baris dilewati: ' + num(data.total_skipped) + '.';
                     applyHtml += '</div>';
                     if (data.errors && data.errors.length) {
-                        applyHtml += '<div class="table-responsive"><table class="table table-sm table-bordered"><thead><tr><th>Baris dilewati</th><th>Masalah</th></tr></thead><tbody>'
-                            + data.errors.map(function(row) { return '<tr><td>' + esc(row.baris) + '</td><td>' + esc(row.pesan) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+                        applyHtml += '<div class="table-responsive"><table class="table table-sm table-bordered"><thead><tr><th>Baris dilewati</th><th>Kode Barang</th><th>Masalah</th></tr></thead><tbody>'
+                            + data.errors.map(function(row) { return '<tr><td>' + esc(row.baris) + '</td><td>' + esc(row.kd_barang || '-') + '</td><td>' + esc(row.pesan) + '</td></tr>'; }).join('') + '</tbody></table></div>';
                     }
                     result.innerHTML = applyHtml;
                     input.value = '';
@@ -350,8 +351,8 @@
                 }
                 var html = '<div class="alert ' + (data.errors && data.errors.length ? 'alert-danger' : 'alert-success') + '">' + esc(data.message) + ' Baris valid: <strong>' + num(data.total_valid) + '</strong>.</div>';
                 if (data.errors && data.errors.length) {
-                    html += '<div class="table-responsive"><table class="table table-sm table-bordered"><thead><tr><th>Baris</th><th>Masalah</th></tr></thead><tbody>'
-                        + data.errors.map(function(row) { return '<tr><td>' + esc(row.baris) + '</td><td>' + esc(row.pesan) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+                    html += '<div class="table-responsive"><table class="table table-sm table-bordered"><thead><tr><th>Baris</th><th>Kode Barang</th><th>Masalah</th></tr></thead><tbody>'
+                        + data.errors.map(function(row) { return '<tr><td>' + esc(row.baris) + '</td><td>' + esc(row.kd_barang || '-') + '</td><td>' + esc(row.pesan) + '</td></tr>'; }).join('') + '</tbody></table></div>';
                 }
                 if (data.rows && data.rows.length) {
                     html += '<div class="table-responsive"><table class="table table-sm table-striped"><thead><tr><th>Baris</th><th>Kode</th><th>Gudang</th><th>Lot</th><th>Expired</th><th class="text-right">Qty akhir</th></tr></thead><tbody>'

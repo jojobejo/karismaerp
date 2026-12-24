@@ -206,7 +206,7 @@ class Closing_service
             $this->CI->db->trans_rollback();
             return $this->fail('Approver Direktur harus berbeda dari approver Manager.', ['DUPLICATE_APPROVER']);
         }
-        $until = date('Y-m-d H:i:s', strtotime('+24 hours'));
+        $until = null;
         $this->CI->db->where('id_reopen', (int)$idReopen)->update('tbkeu_reopen_request', [
             'status' => 'APPROVED', 'director_approved_by' => (int)$userId,
             'director_approved_at' => date('Y-m-d H:i:s'), 'reopen_until' => $until,
@@ -221,7 +221,7 @@ class Closing_service
             return $this->fail('Gagal membuka periode.', ['DATABASE_ERROR']);
         }
         $this->CI->db->trans_commit();
-        return $this->ok('Periode dibuka selama 24 jam untuk koreksi yang disetujui.', ['id_reopen' => (int)$idReopen, 'reopen_until' => $until]);
+        return $this->ok('Periode dibuka kembali dan dapat menerima transaksi sampai ditutup melalui proses tutup periode.', ['id_reopen' => (int)$idReopen, 'reopen_until' => $until]);
     }
 
     private function execute_closing($idClosing, $userId)
