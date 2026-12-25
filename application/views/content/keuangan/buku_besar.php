@@ -515,7 +515,7 @@
                                 <div class="input-group-prepend"><span class="input-group-text">Dari :</span></div>
                                 <input type="date" class="form-control" name="date_from" id="filter-date-from" value="<?= date('Y-m-01') ?>">
                             </div>
-                            <i class="fas fa-chevron-right text-muted px-2"></i>
+                            <button type="button" class="btn btn-link btn-sm p-0 text-muted px-2 js-date-range-copy" data-date-source="#filter-date-from" data-date-target="#filter-date-to" title="Samakan tanggal akhir dengan tanggal mulai" aria-label="Samakan tanggal akhir dengan tanggal mulai"><i class="fas fa-chevron-right"></i></button>
                             <div class="input-group input-group-sm">
                                 <div class="input-group-prepend"><span class="input-group-text">Hingga :</span></div>
                                 <input type="date" class="form-control" name="date_to" id="filter-date-to" value="<?= date('Y-m-d') ?>">

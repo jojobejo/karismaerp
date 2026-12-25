@@ -24,6 +24,9 @@ try {
     $orders = 0;
     $details = 0;
     $seen = [];
+    $eligibleOrders = 0;
+    $statuses = [];
+    $publicList = rtrim((string) parse_url($config['po_source_url'], PHP_URL_PATH), '/') === '/api/v1/purchase-orders';
     do {
         $query = ['format' => 'sync', 'cursor' => $cursor, 'limit' => (int) $config['po_page_size']];
         if ($upper !== null) {
@@ -66,9 +69,15 @@ try {
                 || !is_array($document['details']) || !is_array($document['products']) || !is_array($document['discounts'])) {
                 throw new RuntimeException('Identitas atau struktur dokumen PO tidak sesuai.');
             }
-            if (($header['status'] ?? '') !== 'DONE' || empty($header['acc_with'])) {
+            $status = strtoupper(trim((string) ($header['status'] ?? '')));
+            if ($status === '' || ($status === 'DONE' && empty($header['acc_with']))) {
+                throw new RuntimeException('Status PO kosong atau DONE tanpa ACC pada respons sinkronisasi.');
+            }
+            if ($publicList && $status !== 'DONE') {
                 throw new RuntimeException('API purchase-orders mengirim PO yang belum DONE/ACC.');
             }
+            $eligibleOrders += $status === 'DONE' ? 1 : 0;
+            $statuses[$status] = ($statuses[$status] ?? 0) + 1;
             $detailIds = [];
             foreach ($document['details'] as $detail) {
                 $detailId = (string) ($detail['id_det_po'] ?? '');
@@ -88,7 +97,8 @@ try {
     } while ($page['has_more']);
 
     echo 'LULUS: API HTTP 200, kontrak versi 2 dan namespace sumber sesuai.' . PHP_EOL;
-    echo 'LULUS: ' . $pages . ' halaman, ' . $orders . ' PO DONE/ACC, ' . $details . ' detail; tanpa identitas ganda.' . PHP_EOL;
+    echo 'LULUS: ' . $pages . ' halaman, ' . $orders . ' PO, ' . $eligibleOrders . ' PO DONE/ACC, ' . $details . ' detail; tanpa identitas ganda.' . PHP_EOL;
+    echo 'Status sumber: ' . json_encode($statuses, JSON_UNESCAPED_UNICODE) . PHP_EOL;
     echo 'Database ERP tidak diubah oleh pemeriksaan ini.' . PHP_EOL;
 } catch (Throwable $error) {
     fwrite(STDERR, 'GAGAL: ' . $error->getMessage() . PHP_EOL);

@@ -1384,11 +1384,6 @@ class Accounting_service
             $this->record_exception((array)$journal, $result['message'], $result['errors']);
             return $result;
         }
-        if ($this->period_reopen_expired((int)$period->id_periode)) {
-            $this->CI->db->trans_rollback();
-            return $this->fail('Batas waktu buka buku telah berakhir. Periode wajib ditutup ulang.', ['REOPEN_EXPIRED']);
-        }
-
         $detailRows = $this->CI->db
             ->where('id_jurnal', (int)$journal->id_jurnal)
             ->order_by('nomor_baris', 'ASC')
@@ -1788,15 +1783,7 @@ class Accounting_service
             ->where('is_active', 1)
             ->get('tbkeu_periode_fiskal')
             ->row();
-        return $period && !$this->period_reopen_expired((int)$period->id_periode) ? $period : null;
-    }
-
-    private function period_reopen_expired($idPeriode)
-    {
-        if (!$this->CI->db->table_exists('tbkeu_reopen_request')) return false;
-        $row = $this->CI->db->where('id_periode', (int)$idPeriode)->where('status', 'APPROVED')
-            ->order_by('id_reopen', 'DESC')->get('tbkeu_reopen_request')->row();
-        return $row && !empty($row->reopen_until) && strtotime($row->reopen_until) < time();
+        return $period;
     }
 
     private function journal_type($kode)

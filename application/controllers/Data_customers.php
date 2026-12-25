@@ -226,7 +226,7 @@ class Data_customers extends CI_Controller
     /** Unduh template CSV berdasarkan kolom customer yang tersedia. */
     public function template_csv()
     {
-        $columns = $this->_customer_import_columns();
+        $columns = $this->_customer_import_template_columns();
         $this->output->set_content_type('text/csv', 'UTF-8');
         $this->output->set_header('Content-Disposition: attachment; filename="template_data_customers.csv"');
         $out = fopen('php://output', 'w');
@@ -259,12 +259,22 @@ class Data_customers extends CI_Controller
         rewind($handle);
         $headers = fgetcsv($handle, 0, $delimiter);
         if (!is_array($headers)) { fclose($handle); return $this->_json_response(['status' => 'error', 'message' => 'Header CSV tidak valid.']); }
+        $headerMap = [
+            'kode' => 'kd_customer',
+            'perusahaan' => 'nama_kios',
+            'kontak' => 'nama_customer',
+            'alamat1' => 'alamat',
+            'kota' => 'kota',
+            'kategori' => 'kategori',
+            'bataskredit' => 'plafon_aktif',
+        ];
         foreach ($headers as $i => $header) {
             $header = trim((string)$header);
             if ($i === 0) $header = preg_replace('/^\xEF\xBB\xBF/', '', $header);
-            $headers[$i] = strtolower($header);
+            $header = strtolower($header);
+            $headers[$i] = $headerMap[$header] ?? $header;
         }
-        if (!in_array('kd_customer', $headers, true)) { fclose($handle); return $this->_json_response(['status' => 'error', 'message' => 'Kolom wajib kd_customer tidak ditemukan.']); }
+        if (!in_array('kd_customer', $headers, true)) { fclose($handle); return $this->_json_response(['status' => 'error', 'message' => 'Kolom wajib kode (atau kd_customer) tidak ditemukan.']); }
         // Daftar template dapat memuat nik_paspor untuk kompatibilitas, tetapi
         // hanya kolom fisik tb_customer yang boleh dikirim ke query.
         $allowed = [];
@@ -280,7 +290,22 @@ class Data_customers extends CI_Controller
             $lineNumber++;
             if (count($row) === 1 && trim((string)$row[0]) === '') continue;
             $record = [];
-            foreach ($headers as $i => $field) if (isset($allowed[$field]) && array_key_exists($i, $row)) $record[$field] = trim((string)$row[$i]);
+            foreach ($headers as $i => $field) {
+                if (!isset($allowed[$field]) || !array_key_exists($i, $row)) continue;
+                $value = trim((string)$row[$i]);
+                if ($field === 'plafon_aktif' && $value !== '') {
+                    $value = str_replace([' ', "\xC2\xA0", 'Rp'], '', $value);
+                    if (strpos($value, ',') !== false) $value = str_replace(',', '.', str_replace('.', '', $value));
+                    else $value = str_replace('.', '', $value);
+                    if (!is_numeric($value)) {
+                        $counts['errors']++;
+                        $errorRows[] = ['line' => $lineNumber, 'message' => 'bataskredit harus berupa angka'];
+                        continue 2;
+                    }
+                    $value = (float)$value;
+                }
+                $record[$field] = $value;
+            }
             $code = trim((string)($record['kd_customer'] ?? ''));
             if ($code === '') { $counts['errors']++; $errorRows[] = ['line' => $lineNumber, 'message' => 'kd_customer kosong']; continue; }
             $existing = $this->db->get_where('tb_customer', ['kd_customer' => $code])->row_array();
@@ -315,6 +340,12 @@ class Data_customers extends CI_Controller
             // Kolom NIK selalu ditampilkan pada template agar pengguna dapat menyiapkannya.
             return in_array($field, ['kd_customer', 'nik_paspor'], true) || $this->db->field_exists($field, 'tb_customer');
         }));
+    }
+
+    /** Header CSV ringkas untuk pembaruan customer dan plafon. */
+    private function _customer_import_template_columns()
+    {
+        return ['kode', 'perusahaan', 'kontak', 'alamat1', 'kota', 'kategori', 'bataskredit'];
     }
 
     public function delete()

@@ -630,12 +630,6 @@ class M_LpbRevisionRequest extends CI_Model
             ->where('tanggal_selesai >=', $header['tgl_sj'])
             ->where('is_active', 1)->limit(1)->get('tbkeu_periode_fiskal')->row_array();
         $open = $period && $period['status'] === 'OPEN';
-        if ($open && $this->db->table_exists('tbkeu_reopen_request')) {
-            $reopen = $this->db->where('id_periode', (int)$period['id_periode'])
-                ->where('status', 'APPROVED')->order_by('id_reopen', 'DESC')
-                ->limit(1)->get('tbkeu_reopen_request')->row_array();
-            if ($reopen && !empty($reopen['reopen_until']) && strtotime($reopen['reopen_until']) < time()) $open = false;
-        }
         return [
             'open' => $open,
             'closed' => $period && $period['status'] === 'CLOSED',

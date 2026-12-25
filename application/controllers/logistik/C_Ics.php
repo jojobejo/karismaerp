@@ -695,6 +695,9 @@ class C_Ics extends CI_Controller
         $data['is_admlpb_user']          = $this->is_admlpb_user();
         $data['is_admin_po']             = $this->is_admin_po_jobdesk();
         $data['can_view_lpb_nominal']    = $this->can_view_lpb_nominal();
+        if (!$data['can_view_lpb_nominal']) {
+            $data['detail'] = $this->hide_po_nominal_fields($data['detail']);
+        }
         $data['show_checker_input']      = $data['is_admlpb_user'] || $data['is_admin_po'];
         if ($data['is_detail_po_purchasing']) {
             $lpbPoRecords = $this->M_Logistik->get_lpb_purchasing_view(null, null, $nopo, $data['kd_po'], FALSE);
@@ -725,9 +728,14 @@ class C_Ics extends CI_Controller
             return;
         }
 
+        $rows = $this->M_Logistik->detail_po_received(urldecode($no_po), urldecode($kd_suplier));
+        if (!$this->can_view_lpb_nominal()) {
+            $rows = $this->hide_po_nominal_fields($rows);
+        }
+
         echo json_encode([
             'status' => 'success',
-            'rows'   => $this->M_Logistik->detail_po_received(urldecode($no_po), urldecode($kd_suplier))
+            'rows'   => $rows
         ]);
     }
 
@@ -1797,8 +1805,40 @@ class C_Ics extends CI_Controller
 
     private function can_view_lpb_nominal()
     {
+        $departemen = strtoupper(trim((string) (
+            $this->session->userdata('departemen')
+            ?: $this->session->userdata('departement')
+        )));
+        if (strpos($departemen, 'LOGISTI') !== FALSE || strpos($departemen, 'LOGISTIC') !== FALSE) {
+            return FALSE;
+        }
+
         $default = !$this->is_admlpb_nominal_restricted();
         return $this->permission->facility('lpb.view_nominal', $default);
+    }
+
+    private function hide_po_nominal_fields(array $rows)
+    {
+        $nominalFields = [
+            'hrg_satuan',
+            'hrg_total',
+            'harga_satuan',
+            'harga_satuan_include',
+            'harga_satuan_exclude',
+            'harga_satuan_kecil',
+            'harga_satuan_kecil_exclude',
+            'harga_total',
+            'keterangan_harga_ppn',
+        ];
+
+        foreach ($rows as &$row) {
+            foreach ($nominalFields as $field) {
+                unset($row[$field]);
+            }
+        }
+        unset($row);
+
+        return $rows;
     }
 
     private function can_access_lpb_revision()

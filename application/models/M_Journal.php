@@ -23,12 +23,6 @@ class M_Journal extends CI_Model
             ->where('is_active', 1)
             ->get('tbkeu_periode_fiskal')->row();
         if (!$periode) return false;
-        if ($this->db->table_exists('tbkeu_reopen_request')) {
-            $reopen = $this->db->where('id_periode', (int)$periode->id_periode)
-                ->where('status', 'APPROVED')->order_by('id_reopen', 'DESC')
-                ->get('tbkeu_reopen_request')->row();
-            if ($reopen && !empty($reopen->reopen_until) && strtotime($reopen->reopen_until) < time()) return false;
-        }
         return $periode;
     }
 

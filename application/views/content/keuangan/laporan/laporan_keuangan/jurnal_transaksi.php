@@ -20,6 +20,9 @@ $monthStart = date('Y-m-01');
         box-shadow: 0 2px 10px rgba(0, 0, 0, .05);
     }
     .mutasi-jurnal-toolbar .form-group { min-width: 170px; margin: 0; }
+    .mutasi-jurnal-filter-dropdown { position: relative; min-width: 190px; }
+    .mutasi-jurnal-filter-dropdown .dropdown-menu { min-width: 250px; padding: 10px 14px; }
+    .mutasi-jurnal-filter-list { display: grid; grid-template-columns: 1fr; gap: 7px; max-height: 330px; overflow-y: auto; }
     .mutasi-jurnal-toolbar label {
         display: block;
         margin-bottom: 4px;
@@ -103,9 +106,39 @@ $monthStart = date('Y-m-01');
                             <label for="end_date">Tanggal Akhir</label>
                             <input type="date" class="form-control form-control-sm" id="end_date" name="end_date" value="<?= html_escape($today) ?>">
                         </div>
+                        <div class="form-group mutasi-jurnal-filter-dropdown">
+                            <label>Jenis Mutasi</label>
+                            <div class="dropdown">
+                                <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle w-100 text-left" id="btnFilterJenis" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Tampilkan Semua</button>
+                                <div class="dropdown-menu" aria-labelledby="btnFilterJenis">
+                                    <div class="mutasi-jurnal-filter-list">
+                                <div class="custom-control custom-checkbox">
+                                    <input type="checkbox" class="custom-control-input" id="filter-all" checked>
+                                    <label class="custom-control-label font-weight-bold" for="filter-all">Pilih Semua</label>
+                                </div>
+                                <?php
+                                $jenisMutasi = [
+                                    'kas_masuk' => 'Kas Masuk', 'kas_keluar' => 'Kas Keluar',
+                                    'jurnal_umum' => 'Jurnal Umum', 'penjualan' => 'Penjualan',
+                                    'pembelian' => 'Pembelian', 'retur_penjualan' => 'Retur Penjualan',
+                                    'retur_pembelian' => 'Retur Pembelian',
+                                    'pembayaran_customers' => 'Pembayaran Customers',
+                                    'pembayaran_supplier' => 'Pembayaran Supplier',
+                                ];
+                                foreach ($jenisMutasi as $kodeJenis => $labelJenis):
+                                ?>
+                                <div class="custom-control custom-checkbox">
+                                    <input type="checkbox" class="custom-control-input filter-jenis-mutasi" id="filter-<?= html_escape($kodeJenis) ?>" value="<?= html_escape($kodeJenis) ?>" checked>
+                                    <label class="custom-control-label" for="filter-<?= html_escape($kodeJenis) ?>"><?= html_escape($labelJenis) ?></label>
+                                </div>
+                                <?php endforeach; ?>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                         <div class="mutasi-jurnal-actions">
                             <button type="button" class="btn btn-sm btn-primary font-weight-bold" id="btnSearch">
-                                <i class="fas fa-filter mr-1"></i> Tampilkan
+                                <i class="fas fa-filter mr-1"></i> Terapkan
                             </button>
                             <div id="mutasiJurnalExportButtons"></div>
                             <button type="button" class="btn btn-sm btn-secondary font-weight-bold" id="btnPrint">
@@ -159,8 +192,8 @@ $monthStart = date('Y-m-01');
                 scrollX: true,
                 autoWidth: false,
                 pageLength: 25,
-                lengthMenu: [25, 50, 100],
-                dom: 'Bfrtip',
+                lengthMenu: [[25, 50, 100, -1], [25, 50, 100, 'Semua']],
+                dom: 'Blfrtip',
                 buttons: [
                     {
                         extend: 'copyHtml5',
@@ -184,13 +217,22 @@ $monthStart = date('Y-m-01');
                     data: function(data) {
                         data.start_date = $('#start_date').val();
                         data.end_date = $('#end_date').val();
+                        data.categories = $('.filter-jenis-mutasi:checked').map(function() { return this.value; }).get();
                     },
                     dataSrc: function(json) {
                         return json && json.success ? json.data : [];
                     }
                 },
                 columns: [
-                    { data: 'tanggal' },
+                    {
+                        data: 'tanggal',
+                        render: function(data, type) {
+                            if (!data || type === 'sort' || type === 'type') return data || '';
+                            var parts = String(data).slice(0, 10).split('-');
+                            if (parts.length !== 3) return data;
+                            return parts[2] + '-' + parts[1] + '-' + parts[0];
+                        }
+                    },
                     { data: 'nomor_jurnal' },
                     { data: 'kd_akun' },
                     { data: 'nama_akun' },
@@ -235,7 +277,22 @@ $monthStart = date('Y-m-01');
             }
 
             $('#btnSearch').on('click', reloadJurnal);
-            $('#start_date, #end_date').on('change', reloadJurnal);
+            $('.mutasi-jurnal-filter-dropdown .dropdown-menu').on('click', function(event) { event.stopPropagation(); });
+            $('.filter-jenis-mutasi').on('change', function() {
+                var total = $('.filter-jenis-mutasi').length;
+                var checked = $('.filter-jenis-mutasi:checked').length;
+                $('#filter-all').prop('checked', total === checked);
+                updateFilterLabel();
+            });
+            $('#filter-all').on('change', function() {
+                $('.filter-jenis-mutasi').prop('checked', this.checked);
+                updateFilterLabel();
+            });
+            function updateFilterLabel() {
+                var total = $('.filter-jenis-mutasi').length;
+                var checked = $('.filter-jenis-mutasi:checked').length;
+                $('#btnFilterJenis').text(checked === total ? 'Tampilkan Semua' : (checked ? checked + ' jenis dipilih' : 'Tidak ada jenis dipilih'));
+            }
             $('#btnPrint').on('click', function() { window.print(); });
         });
     </script>
