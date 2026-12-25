@@ -164,9 +164,33 @@ class M_ApiClient extends CI_Model
         return false;
     }
 
+    /**
+     * Cegah insert tanpa ID otomatis pada tabel hasil impor yang belum lengkap.
+     */
+    public function is_key_schema_ready()
+    {
+        $this->ensure_schema();
+        $columns = $this->db->query("SHOW COLUMNS FROM `{$this->table}` WHERE Field = 'id'")->row_array();
+        $indexes = $this->db->query("SHOW INDEX FROM `{$this->table}`")->result_array();
+        $uniqueColumns = [];
+        foreach ($indexes as $index) {
+            if ((int)$index['Non_unique'] === 0) {
+                $uniqueColumns[$index['Key_name']][] = $index['Column_name'];
+            }
+        }
+        return $columns && strpos($columns['Extra'], 'auto_increment') !== false
+            && isset($uniqueColumns['PRIMARY']) && $uniqueColumns['PRIMARY'] === ['id']
+            && in_array(['client_code'], $uniqueColumns, true)
+            && in_array(['api_key'], $uniqueColumns, true);
+    }
+
     public function create_client(array $input)
     {
         $this->ensure_schema();
+
+        if (!$this->is_key_schema_ready()) {
+            return 0;
+        }
 
         $data = [
             'client_name' => trim((string)$input['client_name']),

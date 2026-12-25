@@ -563,6 +563,9 @@
 
         $('#formNewApiClient').on('submit', function(e) {
             e.preventDefault();
+            const $submit = $(this).find('[type="submit"]');
+            if ($submit.prop('disabled')) return;
+            $submit.prop('disabled', true);
             $.post(docsBaseUrl + '/clients/store', $(this).serialize(), function(resp) {
                 if (!resp || !resp.status) {
                     notify('error', 'Gagal', (resp && resp.message) || 'Gagal membuat API Key.');
@@ -577,6 +580,8 @@
                 }
             }, 'json').fail(function(xhr) {
                 notify('error', 'Gagal', (xhr.responseJSON && xhr.responseJSON.message) || 'Terjadi kesalahan.');
+            }).always(function() {
+                $submit.prop('disabled', false);
             });
         });
 

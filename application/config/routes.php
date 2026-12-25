@@ -626,6 +626,7 @@ $route['api_docs/postman']                          = 'api/C_ApiDocs/download_po
 $route['api_docs/environment']                      = 'api/C_ApiDocs/ajax_set_environment';
 
 // REST API v1 (MASTER BARANG, MASTER SUPPLIER & AUDIT LOG)
+$route['api/v1']                                    = 'api/C_ApiMasterBarang/health';
 $route['api/v1/health']                             = 'api/C_ApiMasterBarang/health';
 $route['api/v1/change-logs']                        = 'api/C_ApiMasterSupplier/all_change_logs';
 $route['api/v1/master-barang']                      = 'api/C_ApiMasterBarang/index';

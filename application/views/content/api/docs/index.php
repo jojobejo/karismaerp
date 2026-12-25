@@ -183,7 +183,7 @@ $actorDefault = isset($actor_default_name) ? (string)$actor_default_name : 'Deve
                                         <button type="button" class="env-switch-btn <?= $activeEnv === 'local' ? 'active' : '' ?>" data-env="local" title="Gunakan endpoint Lokal (Development)">
                                             <span class="env-dot"></span> Lokal
                                         </button>
-                                        <button type="button" class="env-switch-btn <?= $activeEnv === 'production' ? 'active' : '' ?>" data-env="production" title="Gunakan endpoint Production (kiuaccounting.karismaerp.com)">
+                                        <button type="button" class="env-switch-btn <?= $activeEnv === 'production' ? 'active' : '' ?>" data-env="production" title="Gunakan endpoint Production (kiuaccdev.karismaerp.com)">
                                             <span class="env-dot"></span> Production
                                         </button>
                                     </div>
@@ -219,7 +219,7 @@ $actorDefault = isset($actor_default_name) ? (string)$actor_default_name : 'Deve
                             <small class="mb-0">
                                 <i class="fas fa-exclamation-triangle mr-1"></i>
                                 <strong>Mode Production Aktif:</strong> Seluruh contoh kode, Postman Collection, dan Live API Tester saat ini mengarah ke server live
-                                (<code>https://kiuaccounting.karismaerp.com/api/v1</code>). Berhati-hatilah saat menjalankan metode <code>POST</code>, <code>PATCH</code>, atau <code>DELETE</code>.
+                                (<code>https://kiuaccdev.karismaerp.com/api/v1</code>). Berhati-hatilah saat menjalankan metode <code>POST</code>, <code>PATCH</code>, atau <code>DELETE</code>.
                             </small>
                             <button type="button" class="btn btn-xs btn-outline-light text-white border-white env-switch-btn-inline" data-env="local">
                                 Kembali ke Lokal
@@ -692,11 +692,11 @@ $actorDefault = isset($actor_default_name) ? (string)$actor_default_name : 'Deve
                         <div class="modal-body">
                             <div class="form-group">
                                 <label for="new_client_name">Nama Client / Aplikasi <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="new_client_name" name="client_name" placeholder="Contoh: Aplikasi Warehouse Mobile" required>
+                                <input type="text" class="form-control" id="new_client_name" name="client_name" maxlength="120" placeholder="Contoh: Aplikasi Warehouse Mobile" required>
                             </div>
                             <div class="form-group">
                                 <label for="new_client_code">Kode Client (Unik) <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="new_client_code" name="client_code" placeholder="Contoh: warehouse_mobile" required>
+                                <input type="text" class="form-control" id="new_client_code" name="client_code" maxlength="60" placeholder="Contoh: warehouse_mobile" required>
                             </div>
                             <div class="form-group">
                                 <label>Izin Scope</label>

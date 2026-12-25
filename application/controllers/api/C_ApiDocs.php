@@ -121,7 +121,7 @@ class C_ApiDocs extends CI_Controller
     private function get_environment_profiles()
     {
         $localBaseUrl = rtrim(base_url('api/v1'), '/');
-        $prodBaseUrl  = 'https://kiuaccounting.karismaerp.com/api/v1';
+        $prodBaseUrl  = 'https://kiuaccdev.karismaerp.com/api/v1';
 
         return [
             'local' => [
@@ -134,11 +134,11 @@ class C_ApiDocs extends CI_Controller
             ],
             'production' => [
                 'key'         => 'production',
-                'label'       => 'Production (kiuaccounting.karismaerp.com)',
+                'label'       => 'Production (kiuaccdev.karismaerp.com)',
                 'short_label' => 'Production',
                 'base_url'    => $prodBaseUrl,
                 'badge_class' => 'badge-danger',
-                'description' => 'Server live production pada subdomain https://kiuaccounting.karismaerp.com.',
+                'description' => 'Server live production pada subdomain https://kiuaccdev.karismaerp.com.',
             ],
         ];
     }
@@ -160,7 +160,7 @@ class C_ApiDocs extends CI_Controller
         }
 
         $httpHost = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
-        if (strpos($httpHost, 'kiuaccounting.karismaerp.com') !== false || (defined('ENVIRONMENT') && ENVIRONMENT === 'production')) {
+        if (strpos($httpHost, 'kiuaccdev.karismaerp.com') !== false || (defined('ENVIRONMENT') && ENVIRONMENT === 'production')) {
             return 'production';
         }
 
@@ -245,6 +245,11 @@ class C_ApiDocs extends CI_Controller
 
     public function ajax_client_store()
     {
+        if ($this->input->method(true) !== 'POST') {
+            $this->output->set_header('Allow: POST');
+            return $this->json_response(['status' => false, 'message' => 'Gunakan POST untuk membuat API Key.'], 405);
+        }
+
         if (!$this->can_manage_api_keys()) {
             return $this->json_response(['status' => false, 'message' => 'Hanya Admin/IT yang dapat membuat API Key.'], 403);
         }
@@ -257,6 +262,14 @@ class C_ApiDocs extends CI_Controller
 
         if ($clientName === '' || $clientCode === '') {
             return $this->json_response(['status' => false, 'message' => 'Nama client dan kode client wajib diisi.'], 422);
+        }
+
+        if (mb_strlen($clientName) > 120 || strlen($clientCode) > 60) {
+            return $this->json_response(['status' => false, 'message' => 'Nama client maksimal 120 karakter dan kode client maksimal 60 karakter.'], 422);
+        }
+
+        if (!$this->apiClientModel->is_key_schema_ready()) {
+            return $this->json_response(['status' => false, 'message' => 'Struktur tabel API client belum siap. Jalankan migrasi 2026_12_25_repair_api_clients_keys.sql pada database aplikasi.'], 503);
         }
 
         if ($this->apiClientModel->get_by_code($clientCode)) {
