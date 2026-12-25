@@ -204,7 +204,7 @@
                                         && in_array(($activity['status'] ?? ''), ['PROSES_LOADING', 'PENYIAPAN_BARANG'], true)
                                         && !empty($activity['waktu_mulai']);
                                     $is_loading_done = $activity && ($activity['status'] ?? '') === 'DONE';
-                                    $detail_url = base_url('checker/so_loading/detail/' . rawurlencode($route['kd_rute']) . '?date=' . $route['tgl_transaksi']);
+                                    $detail_url = base_url('checker/so_loading/detail/' . rawurlencode($route['kd_rute']) . '?id_trip=' . (int)($route['id_trip'] ?? 0));
                                     $assigned_nik  = trim((string)($activity['nik_checker'] ?? ''));
                                     $assigned_nama = trim((string)($activity['nm_checker'] ?? ''));
                                     $is_coord      = !empty($is_checker_coordinator);
@@ -238,7 +238,7 @@
                                                     <?php endif; ?>
                                                 </div>
 
-                                                <?php if ($is_coord && !$is_loading_done): ?>
+                                                <?php if (!empty($can_assign_route_checker) && !$is_loading_done): ?>
                                                     <div class="input-group input-group-sm mt-2">
                                                         <select class="form-control select-route-checker">
                                                             <option value="">-- Pilih Checker --</option>

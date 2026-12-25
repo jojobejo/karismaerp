@@ -470,7 +470,11 @@
                                                 <?php foreach ($customer_route_options as $route_option): ?>
                                                     <option value="<?= htmlspecialchars($route_option['kd_rute']) ?>"
                                                         <?= ($route_option['kd_rute'] === $selected_customer_rute) ? 'selected' : '' ?>>
-                                                        <?= htmlspecialchars($route_option['kd_rute']) ?> (<?= (int)$route_option['total_so'] ?> SO)
+                                                        <?= htmlspecialchars($route_option['kd_rute'], ENT_QUOTES, 'UTF-8') ?>
+                                                        <?php if (!empty($route_option['nama_rute']) && $route_option['nama_rute'] !== $route_option['kd_rute']): ?>
+                                                            (<?= htmlspecialchars($route_option['nama_rute'], ENT_QUOTES, 'UTF-8') ?>)
+                                                        <?php endif; ?>
+                                                        (<?= (int)$route_option['total_so'] ?> SO)
                                                     </option>
                                                 <?php endforeach; ?>
                                             </select>
@@ -500,7 +504,10 @@
                                             <?php foreach ($routes as $route_option): ?>
                                                 <option value="<?= htmlspecialchars($route_option['kd_rute']) ?>"
                                                     <?= ($route_option['kd_rute'] === $selected_rute) ? 'selected' : '' ?>>
-                                                    <?= htmlspecialchars($route_option['kd_rute']) ?>
+                                                    <?= htmlspecialchars($route_option['kd_rute'], ENT_QUOTES, 'UTF-8') ?>
+                                                    <?php if (!empty($route_option['nama_rute']) && $route_option['nama_rute'] !== $route_option['kd_rute']): ?>
+                                                        (<?= htmlspecialchars($route_option['nama_rute'], ENT_QUOTES, 'UTF-8') ?>)
+                                                    <?php endif; ?>
                                                 </option>
                                             <?php endforeach; ?>
                                         </select>

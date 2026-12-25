@@ -40,6 +40,15 @@ class C_Checker extends CI_Controller
         return ($username === 'fauzan' || $nik === 'QIU2502266' || $jobdesk === 'ADMIN' || $lv >= 99);
     }
 
+    // ManagerCK dan user kiulog1 boleh menetapkan checker pada rute.
+    private function canAssignRouteChecker()
+    {
+        $username = strtolower(trim((string)$this->session->userdata('username')));
+        return $this->isCheckerCoordinator()
+            || $this->role() === self::ROLE_MANAGERCK
+            || $username === 'kiulog1';
+    }
+
     // Validasi apakah user saat ini berhak mengeksekusi penyiapan/loading pada baris rute tertentu
     private function _canExecuteAssignedRoute($row)
     {
@@ -1219,6 +1228,12 @@ class C_Checker extends CI_Controller
     {
         if (!$this->canView()) { show_error('Akses ditolak', 403); }
         $this->load->model('M_Logistik');
+
+        $trip_rows = $this->db->where_in('status', ['SIAP_LOADING','PROSES_LOADING','PROSES_FAKTUR','SIAP_BERANGKAT','MENUNGGU_TAMBAHAN','PROSES_TAMBAHAN'])
+            ->order_by('id_trip', 'DESC')->get('tb_delivery_trip')->result_array();
+        foreach ($trip_rows as $trip_row) {
+            $this->M_DeliveryTrip->sync_trip_status((int)$trip_row['id_trip']);
+        }
         
         // Tampilkan rute jika:
         // 1. Masih ada item SO yang belum masuk DO (belum selesai dikirim)
@@ -1226,19 +1241,27 @@ class C_Checker extends CI_Controller
         // Rute baru hilang dari halaman ini setelah seluruh item dibuatkan DO.
         $routes = $this->db->query("
             SELECT
-                COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') AS kd_rute,
-                DATE(so.tanggal_transaksi) AS tgl_transaksi,
-                MAX(COALESCE(r.keterangan, NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'Tanpa Rute')) AS nama_rute,
+                COALESCE(NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') AS kd_rute,
+                MIN(DATE(so.tanggal_transaksi)) AS tgl_transaksi,
+                MAX(COALESCE(tr.keterangan, r.keterangan, NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'Tanpa Rute')) AS nama_rute,
                 MAX(t.id_trip) AS id_trip,
                 COUNT(DISTINCT so.id_so) AS total_so
             FROM tbso_sales_order so
             LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
             LEFT JOIN tb_rutecs r ON r.kd_rute = COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute)
             LEFT JOIN tb_delivery_trip t ON t.id_trip = so.id_trip
-                AND t.status IN ('DRAFT','VERIFIKASI','SIAP_LOADING','PROSES_LOADING','PROSES_FAKTUR','SIAP_BERANGKAT','MENUNGGU_TAMBAHAN','PROSES_TAMBAHAN')
+                AND t.status IN ('SIAP_LOADING','PROSES_LOADING','PROSES_FAKTUR','SIAP_BERANGKAT','MENUNGGU_TAMBAHAN','PROSES_TAMBAHAN')
             LEFT JOIN tb_rutecs tr ON tr.kd_rute = t.kd_rute
             WHERE so.status IN ('siap_faktur', 'partial', 'completed')
             AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR (COALESCE(TRIM(c.nama_kios), '') <> '' AND COALESCE(so.id_trip, 0) > 0))
+            AND (
+                t.id_trip IS NOT NULL
+                OR NOT EXISTS (
+                    SELECT 1
+                    FROM tb_delivery_trip active_trip
+                    WHERE active_trip.status IN ('SIAP_LOADING','PROSES_LOADING','PROSES_FAKTUR','SIAP_BERANGKAT','MENUNGGU_TAMBAHAN','PROSES_TAMBAHAN')
+                )
+            )
             AND EXISTS (
                 SELECT 1
                 FROM tbso_sales_order_detail sod
@@ -1252,8 +1275,8 @@ class C_Checker extends CI_Controller
                         WHERE fd.id_so_detail = sod.id
                     )
             )
-            GROUP BY COALESCE(t.id_trip, 0), COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE'), DATE(so.tanggal_transaksi)
-            ORDER BY DATE(so.tanggal_transaksi) ASC, kd_rute ASC
+            GROUP BY COALESCE(t.id_trip, 0), COALESCE(NULLIF(t.kd_rute, ''), NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE')
+            ORDER BY MIN(DATE(so.tanggal_transaksi)) ASC, kd_rute ASC
         ")->result_array();
 
         foreach ($routes as &$route) {
@@ -1266,15 +1289,15 @@ class C_Checker extends CI_Controller
         $data['role'] = $this->role();
         $data['nik'] = (string)$this->session->userdata('nik');
         $data['is_checker_coordinator'] = $this->isCheckerCoordinator();
+        $data['can_assign_route_checker'] = $this->canAssignRouteChecker();
         $data['list_checker'] = $this->M_Checker->get_list_checker();
         $data['logistic_candidates'] = $this->isCheckerCoordinator()
             ? $this->M_Checker->get_logistic_candidates()
             : [];
+        $data['active_trips'] = [];
         $trip_rows = $this->db->where_in('status', ['SIAP_LOADING','PROSES_LOADING','PROSES_FAKTUR','SIAP_BERANGKAT','MENUNGGU_TAMBAHAN','PROSES_TAMBAHAN'])
             ->order_by('id_trip', 'DESC')->get('tb_delivery_trip')->result_array();
-        $data['active_trips'] = [];
         foreach ($trip_rows as $trip_row) {
-            $this->M_DeliveryTrip->sync_trip_status((int)$trip_row['id_trip']);
             $summary = $this->M_DeliveryTrip->capacity_summary($trip_row['id_trip']);
             if ($summary) {
                 $summary['has_do'] = $this->M_DeliveryTrip->check_has_do($trip_row['id_trip']);
@@ -1528,12 +1551,16 @@ class C_Checker extends CI_Controller
         // Status SO: siap_faktur, partial, ATAU completed
         // checker_loaded: NULL/0 = belum dipilih, 1 = dimuat, 2 = tidak dimuat
         // Item dengan checker_loaded = 1 tidak ditampilkan karena sudah siap untuk DO
+        $id_trip = (int)$this->input->get('id_trip');
         $tgl_transaksi = $this->input->get('date', true);
-        $date_filter = "";
+        $scope_filter = "";
         $params = [$kd_rute, $kd_rute];
-        if (!empty($tgl_transaksi)) {
-            $date_filter = "AND DATE(so.tanggal_transaksi) = ?";
-            $params = [$kd_rute, $kd_rute, $tgl_transaksi];
+        if ($id_trip > 0) {
+            $scope_filter = "AND so.id_trip = ?";
+            $params[] = $id_trip;
+        } elseif (!empty($tgl_transaksi)) {
+            $scope_filter = "AND DATE(so.tanggal_transaksi) = ?";
+            $params[] = $tgl_transaksi;
         }
         $do_filter = $show_history ? '' : "AND NOT EXISTS (
             SELECT 1
@@ -1562,7 +1589,7 @@ class C_Checker extends CI_Controller
             LEFT JOIN tbpo_barang b ON b.kode_barang = sod.kd_barang
             WHERE so.status IN ('siap_faktur', 'partial', 'completed')
               AND (COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ? OR (so.id_trip > 0 AND COALESCE(so.so_source, 'SALES') = 'ONLINE' AND COALESCE(TRIM(c.nama_kios), '') <> '' AND so.kd_rute = ?))
-              $date_filter
+              $scope_filter
               AND COALESCE(sod.qty_siap_faktur, sod.qty) > 0
               $do_filter
             ORDER BY so.no_so ASC, sod.id ASC
@@ -1590,8 +1617,8 @@ class C_Checker extends CI_Controller
         while (ob_get_level()) ob_end_clean();
         header('Content-Type: application/json; charset=utf-8');
 
-        if ($this->input->method() !== 'post' || !$this->isCheckerCoordinator()) {
-            echo json_encode(['status' => false, 'message' => 'Hanya Ahmad Fauzan atau Admin yang dapat menentukan checker rute.']);
+        if ($this->input->method() !== 'post' || !$this->canAssignRouteChecker()) {
+            echo json_encode(['status' => false, 'message' => 'Akun Anda tidak memiliki hak untuk menentukan checker rute.']);
             exit;
         }
 

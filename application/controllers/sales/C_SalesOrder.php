@@ -457,6 +457,12 @@ class C_SalesOrder extends CI_Controller
         return in_array($createBy, array_unique($allowedNames), true);
     }
 
+    private function _canAccessSoForAdminScFaktur($so)
+    {
+        if (empty($so)) return false;
+        return $this->_canAccessAdminSc() || $this->_canAccessSo($so);
+    }
+
     private function _denySoAccess()
     {
         $this->session->set_flashdata('error', 'Anda tidak memiliki akses untuk membuka Sales Order milik SC lain.');
@@ -1552,7 +1558,7 @@ class C_SalesOrder extends CI_Controller
             redirect('sales_order/admin_sc');
             return;
         }
-        if (!$this->_canAccessSo($so)) {
+        if (!$this->_canAccessSoForAdminScFaktur($so)) {
             $this->_denySoAccess();
             return;
         }
@@ -1609,7 +1615,7 @@ class C_SalesOrder extends CI_Controller
             echo json_encode(['msg' => 'error', 'message' => 'SO tidak valid atau belum siap difakturkan.']);
             exit;
         }
-        if (!$this->_canAccessSo($so)) {
+        if (!$this->_canAccessSoForAdminScFaktur($so)) {
             echo json_encode(['msg' => 'error', 'message' => 'Anda tidak memiliki akses untuk mengubah SO ini.']);
             exit;
         }
@@ -2543,7 +2549,7 @@ class C_SalesOrder extends CI_Controller
         $isOnlineDirect = !empty($so) && strtoupper((string)($so['so_source'] ?? '')) === 'ONLINE'
             && empty(trim((string)($so['kd_rute'] ?? '')))
             && strtoupper(trim((string)($so['customer_kd_rute'] ?? ''))) === 'OL SHOP';
-        if ($so && !$this->_canAccessSo($so)) {
+        if ($so && !$this->_canAccessSoForAdminScFaktur($so)) {
             $this->_denySoAccess();
             return;
         }
@@ -2675,7 +2681,7 @@ class C_SalesOrder extends CI_Controller
             redirect($this->_isAdminScOnlyUser() ? 'sales_order/admin_sc' : 'sales_order/detail/' . $id_so);
             return;
         }
-        if (!$this->_canAccessSo($so)) {
+        if (!$this->_canAccessSoForAdminScFaktur($so)) {
             $this->_denySoAccess();
             return;
         }

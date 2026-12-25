@@ -506,7 +506,7 @@
                                                     <div class="col-md-3">
                                                         <div class="form-group">
                                                             <label for="tgl_isi">Tanggal Pengiriman</label>
-                                                            <input type="date" class="form-control form-control-sm" name="tgl_isi" id="tgl_isi" value="<?= htmlspecialchars($tgl_pengiriman, ENT_QUOTES, 'UTF-8') ?>" <?= $is_additional_loading ? 'readonly' : 'min="' . date('Y-m-d') . '"' ?>>
+                                                            <input type="date" class="form-control form-control-sm" name="tgl_isi" id="tgl_isi" value="<?= htmlspecialchars($tgl_pengiriman, ENT_QUOTES, 'UTF-8') ?>" <?= $is_additional_loading ? 'readonly' : 'min="' . date('Y-m-d', strtotime('-1 day')) . '"' ?>>
                                                         </div>
                                                     </div>
                                                     <div class="col-md-3">

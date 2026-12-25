@@ -1516,8 +1516,8 @@ class C_Logistik extends CI_Controller
             redirect('logistik/so_siap_loading?rute=' . rawurlencode($kd_rute));
             return;
         }
-        if (!$is_additional_loading && $plan['tgl_pengiriman'] < date('Y-m-d')) {
-            $this->session->set_flashdata('msg', 'Tanggal pengiriman tidak boleh mundur dari tanggal hari ini.');
+        if (!$is_additional_loading && $plan['tgl_pengiriman'] < date('Y-m-d', strtotime('-1 day'))) {
+            $this->session->set_flashdata('msg', 'Tanggal pengiriman tidak boleh lebih lama dari kemarin.');
             redirect('logistik/so_siap_loading?rute=' . rawurlencode($kd_rute));
             return;
         }
