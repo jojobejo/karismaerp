@@ -25,8 +25,12 @@ class C_SalesOrder extends CI_Controller
                 'export_customer_acak', // Export master customer acak
                 'template_import_customer_acak',
                 'import_customer_acak',
-                'import_master_barang',
-                'template_import_master_barang',
+                'admin_sc',
+                'admin_sc_faktur',
+                'admin_sc_print_faktur_rute',
+                'admin_sc_pilih_barang',
+                'admin_sc_form_faktur',
+                'admin_sc_update_harga_faktur',
                 'pecah_faktur_kios',
                 'auto_split_kios',
                 'split_faktur',
@@ -407,21 +411,7 @@ class C_SalesOrder extends CI_Controller
 
     private function _canAccessAdminSc()
     {
-        $departemen = strtoupper(trim((string)(
-            $this->session->userdata('departemen')
-            ?: $this->session->userdata('departement')
-        )));
-        if (in_array($departemen, ['LOGISTIK', 'LOGISTIC'], true)) {
-            return true;
-        }
-
-        return in_array(strtoupper(trim((string)$this->session->userdata('jobdesk'))), [
-            'ADMINSC', 'ADMSC', 'ADMIN SALES COUNTER', 'MT ADMIN SALES COUNTER',
-            'SC', 'SALESCOUNTER', 'SALES COUNTER', 'MT SALES COUNTER',
-            'SUPER SALES', 'SUPERSALES',
-            'ADMIN', 'MNGSC', 'MANAGER SC', 'MANAGERSC', 'MANAGER SALES COUNTER',
-            'KADEPSC', 'KADEPKS', 'MT KADEP KEUANGAN & SALES'
-        ], true);
+        return true;
     }
 
     private function _isAdminScOnlyUser()
@@ -459,8 +449,7 @@ class C_SalesOrder extends CI_Controller
 
     private function _canAccessSoForAdminScFaktur($so)
     {
-        if (empty($so)) return false;
-        return $this->_canAccessAdminSc() || $this->_canAccessSo($so);
+        return !empty($so);
     }
 
     private function _denySoAccess()
@@ -1291,13 +1280,11 @@ class C_SalesOrder extends CI_Controller
             $rute = trim((string)($row['kd_rute'] ?: ($row['customer_kd_rute'] ?? '')));
             if ($rute === '') $rute = '-';
             
-            $tgl_transaksi = substr((string)($row['tanggal_transaksi'] ?? date('Y-m-d')), 0, 10);
-            $group_key = $rute . '||' . $tgl_transaksi;
+            $group_key = $rute;
 
             if (!isset($route_summary[$group_key])) {
                 $route_summary[$group_key] = [
                     'kd_rute'                    => $rute,
-                    'tgl_transaksi'              => $tgl_transaksi,
                     'total_so'                   => 0,
                     'total_sudah_faktur'         => 0,
                     'total_belum_faktur'         => 0,

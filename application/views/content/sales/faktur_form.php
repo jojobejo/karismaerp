@@ -78,6 +78,7 @@ $faktur_back_url = $is_admin_sc_context
                 <i class="fas fa-info-circle mr-1"></i>
                 Membuat Faktur Penjualan dari SO <strong><?= htmlspecialchars($so['no_so']) ?></strong>
                 &mdash; Customer: <strong><?= htmlspecialchars($so['customer_name']) ?></strong>
+                &mdash; SO dibuat: <strong><?= !empty($so['create_at']) ? date('d/m/Y H:i', strtotime($so['create_at'])) : '-' ?></strong>
                 Jenis faktur:
                 <strong>
                     <?= (($tax_rate ?? 0) > 0) ? 'Pajak 11% (BKP / Kode Barang Q Non Benih)' : 'Non Pajak' ?>

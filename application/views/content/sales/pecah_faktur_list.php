@@ -1200,40 +1200,6 @@
         </div>
     </div>
 
-    <div class="modal fade" id="modalImportMasterBarang" tabindex="-1" role="dialog" aria-labelledby="modalImportMasterBarangLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg" role="document">
-            <div class="modal-content">
-                <form action="<?= base_url('sales_order/import_master_barang') ?>" method="post" enctype="multipart/form-data" id="formImportMasterBarang">
-                    <input type="hidden" name="redirect_to" value="sales_order/pecah_faktur">
-                    <div class="modal-header bg-primary text-white">
-                        <h5 class="modal-title" id="modalImportMasterBarangLabel">
-                            <i class="fas fa-boxes mr-1"></i> Import Data Master Barang
-                        </h5>
-                        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
-                    </div>
-                    <div class="modal-body">
-                        <div class="form-group mb-0">
-                            <label for="fileImportMasterBarang" class="font-weight-bold">File Excel / CSV (.xlsx, .xls, atau .csv)</label>
-                            <div class="custom-file">
-                                <input type="file" name="file_master_barang" id="fileImportMasterBarang" class="custom-file-input" accept=".xlsx,.xls,.csv" required>
-                                <label class="custom-file-label" for="fileImportMasterBarang">Pilih file template Master Barang yang telah diisi</label>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <a href="<?= base_url('sales_order/template_import_master_barang') ?>" class="btn btn-outline-primary btn-sm mr-auto">
-                            <i class="fas fa-download mr-1"></i> Unduh Template Master Barang
-                        </a>
-                        <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary btn-sm" id="btnImportMasterBarang">
-                            <i class="fas fa-upload mr-1"></i> Proses Import
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
     <footer class="main-footer">
         <strong>Copyright &copy; 2022 <a href="https://kiu.co.id">PT.KARISMA INDOARGO UNIVERSAL</a>.</strong>
         All rights reserved.
@@ -1243,97 +1209,6 @@
 <script>
 function formatRupiahJs(num) {
     return 'Rp ' + Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-}
-
-var fileImportMasterBarang = document.getElementById('fileImportMasterBarang');
-if (fileImportMasterBarang) {
-    fileImportMasterBarang.addEventListener('change', function() {
-        var fileName = this.files && this.files[0] ? this.files[0].name : 'Pilih file template Master Barang yang telah diisi';
-        var label = this.parentNode.querySelector('.custom-file-label');
-        if (label) label.textContent = fileName;
-    });
-}
-
-var formImportMasterBarang = document.getElementById('formImportMasterBarang');
-if (formImportMasterBarang) {
-    formImportMasterBarang.addEventListener('submit', function(e) {
-        if (!window.fetch || !window.FormData) {
-            var btnFallback = document.getElementById('btnImportMasterBarang');
-            if (btnFallback) {
-                btnFallback.disabled = true;
-                btnFallback.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Memproses...';
-            }
-            return;
-        }
-        e.preventDefault();
-        var button = document.getElementById('btnImportMasterBarang');
-        var originalHtml = button ? button.innerHTML : '<i class="fas fa-upload mr-1"></i> Proses Import';
-        if (button) {
-            button.disabled = true;
-            button.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Memproses Import...';
-        }
-
-        var formData = new FormData(formImportMasterBarang);
-        formData.append('ajax', '1');
-
-        fetch(formImportMasterBarang.action, {
-            method: 'POST',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            body: formData
-        })
-        .then(function(res) { return res.json(); })
-        .then(function(resp) {
-            if (button) {
-                button.disabled = false;
-                button.innerHTML = originalHtml;
-            }
-            if (window.jQuery && typeof window.jQuery.fn.modal === 'function') {
-                window.jQuery('#modalImportMasterBarang').modal('hide');
-            }
-            var isOk = resp && resp.status;
-            var title = isOk ? 'Import Master Barang Berhasil' : 'Import Master Barang Gagal';
-            var htmlMsg = (resp && (resp.html_message || resp.message)) || 'Proses import selesai.';
-            var plainMsg = (resp && resp.message) || 'Proses import selesai.';
-
-            // Tampilkan banner alert di bagian atas halaman
-            var container = document.querySelector('section.content .container-fluid');
-            if (container) {
-                var alertDiv = document.createElement('div');
-                alertDiv.className = 'alert alert-' + (isOk ? 'success' : 'danger') + ' alert-dismissible fade show shadow-sm';
-                alertDiv.innerHTML = '<i class="fas fa-' + (isOk ? 'check-circle' : 'exclamation-circle') + ' mr-1"></i> ' +
-                    htmlMsg +
-                    '<button type="button" class="close" data-dismiss="alert"><span>&times;</span></button>';
-                container.insertBefore(alertDiv, container.firstChild);
-            }
-
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    icon: isOk ? 'success' : 'error',
-                    title: title,
-                    html: htmlMsg,
-                    confirmButtonText: 'OK'
-                });
-            } else {
-                alert(title + '\n\n' + plainMsg);
-            }
-        })
-        .catch(function(err) {
-            if (button) {
-                button.disabled = false;
-                button.innerHTML = originalHtml;
-            }
-            var errMsg = 'Terjadi kesalahan saat mengunggah atau memproses file Master Barang.';
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Import Master Barang Gagal',
-                    text: errMsg
-                });
-            } else {
-                alert('Import Master Barang Gagal: ' + errMsg);
-            }
-        });
-    });
 }
 
 // Variabel penampung total nilai & qty saat modal dibuka
