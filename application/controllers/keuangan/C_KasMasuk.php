@@ -148,23 +148,18 @@ class C_KasMasuk extends CI_Controller
             $header_data['created_at'] = date('Y-m-d H:i:s');
         }
 
-        // Save Header & Details
-        $saved_id = $this->M_KasMasuk->save($header_data, $details);
+        // Simpan revisi dan jurnalnya bersama-sama agar tidak ada perubahan setengah jadi.
+        $saved_id = $postNow
+            ? $this->M_KasMasuk->simpan_dan_post($header_data, $details, $userId ?: null)
+            : $this->M_KasMasuk->save($header_data, $details, $userId ?: null);
+
+        if (is_array($saved_id)) {
+            return $this->output
+                ->set_content_type('application/json')
+                ->set_output(json_encode(['success' => false, 'message' => $saved_id['message'] ?? 'Jurnal transaksi gagal direvisi.']));
+        }
 
         if ($saved_id) {
-            if ($postNow) {
-                $post_result = $this->M_KasMasuk->post_to_journal($saved_id, $userId ?: null);
-                if ($post_result === false) {
-                    return $this->output
-                        ->set_content_type('application/json')
-                        ->set_output(json_encode(['success' => false, 'message' => 'Transaksi sudah diposting atau tidak valid. Harap batalkan posting sebelum merekam ulang.']));
-                } elseif (!$post_result['success']) {
-                    return $this->output
-                        ->set_content_type('application/json')
-                        ->set_output(json_encode(['success' => false, 'message' => $post_result['message']]));
-                }
-            }
-
             return $this->output
                 ->set_content_type('application/json')
                 ->set_output(json_encode(['success' => true, 'message' => 'Transaksi Kas Masuk berhasil disimpan.']));

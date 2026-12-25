@@ -513,7 +513,7 @@ class C_BukuBesar extends CI_Controller
                 j.tanggal_transaksi as tanggal,
                 COALESCE(jj.kode_jenis_jurnal, '') as tp,
                 COALESCE(NULLIF(j.source_no, ''), j.nomor_jurnal) as no_referensi,
-                COALESCE(NULLIF(jd.keterangan, ''), j.keterangan, '') as catatan,
+                CASE WHEN j.reversal_of_journal_id IS NOT NULL THEN CONCAT('[JURNAL PEMBALIK] ', COALESCE(NULLIF(jd.keterangan, ''), j.keterangan, '')) ELSE COALESCE(NULLIF(jd.keterangan, ''), j.keterangan, '') END as catatan,
                 COALESCE(d.nama_departemen, '') as departemen,
                 COALESCE(jd.debit, 0) as debit,
                 COALESCE(jd.kredit, 0) as kredit,

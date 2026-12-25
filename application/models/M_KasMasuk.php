@@ -110,13 +110,39 @@ class M_KasMasuk extends CI_Model
         return $header;
     }
 
-    public function save($data, $details)
+    public function save($data, $details, $userId = null)
     {
-        $this->db->trans_start();
+        $this->db->trans_begin();
 
         $id = isset($data['id_kas_masuk']) ? (int)$data['id_kas_masuk'] : 0;
 
         if ($id > 0) {
+            $existing = $this->db->query(
+                'SELECT status, id_jurnal, no_referensi FROM tbkeu_kas_masuk WHERE id_kas_masuk = ? FOR UPDATE',
+                [$id]
+            )->row_array();
+            if (!$existing) {
+                $this->db->trans_rollback();
+                return false;
+            }
+
+            if (($existing['status'] ?? '') === 'POSTED' && !empty($existing['id_jurnal'])) {
+                $this->load->library('Accounting_service');
+                $reversal = $this->accounting_service->reverse_journal(
+                    (int)$existing['id_jurnal'],
+                    'Revisi transaksi kas masuk ' . ($existing['no_referensi'] ?? ''),
+                    $userId
+                );
+                if (empty($reversal['success'])) {
+                    $this->db->trans_rollback();
+                    return [
+                        'success' => false,
+                        'message' => $reversal['message'] ?? 'Jurnal kas masuk lama gagal direversal.'
+                    ];
+                }
+                $data['id_jurnal'] = null;
+            }
+
             $this->db->where('id_kas_masuk', $id)->update('tbkeu_kas_masuk', $data);
             $this->db->where('id_kas_masuk', $id)->delete('tbkeu_kas_masuk_detail');
         } else {
@@ -134,8 +160,13 @@ class M_KasMasuk extends CI_Model
             ]);
         }
 
-        $this->db->trans_complete();
-        return $this->db->trans_status() ? $id : false;
+        if ($this->db->trans_status() === false) {
+            $this->db->trans_rollback();
+            return false;
+        }
+
+        $this->db->trans_commit();
+        return $id;
     }
 
     public function post_to_journal($id_kas_masuk, $userId = null)
@@ -207,6 +238,28 @@ class M_KasMasuk extends CI_Model
 
         $this->db->trans_complete();
         return ['success' => $this->db->trans_status(), 'message' => 'Jurnal berhasil diposting.'];
+    }
+
+    public function simpan_dan_post($data, $details, $userId = null)
+    {
+        $this->db->trans_begin();
+        $savedId = $this->save($data, $details, $userId);
+        if (is_array($savedId) || !$savedId) {
+            $this->db->trans_rollback();
+            return $savedId;
+        }
+
+        $postResult = $this->post_to_journal($savedId, $userId);
+        if ($postResult === false || empty($postResult['success'])) {
+            $this->db->trans_rollback();
+            return is_array($postResult) ? $postResult : [
+                'success' => false,
+                'message' => 'Jurnal kas masuk gagal diposting.'
+            ];
+        }
+
+        $this->db->trans_commit();
+        return $savedId;
     }
 
     public function delete($id)
