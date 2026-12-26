@@ -207,7 +207,7 @@
                                     $detail_url = base_url('checker/so_loading/detail/' . rawurlencode($route['kd_rute']) . '?id_trip=' . (int)($route['id_trip'] ?? 0));
                                     $assigned_nik  = trim((string)($activity['nik_checker'] ?? ''));
                                     $assigned_nama = trim((string)($activity['nm_checker'] ?? ''));
-                                    $is_coord      = !empty($is_checker_coordinator);
+                                    $is_coord      = !empty($is_checker_coordinator) || !empty($can_manage_so_loading);
                                     $can_start     = ($assigned_nik !== '' && ($assigned_nik === ($nik ?? '') || $is_coord));
                                 ?>
                                     <div class="route-card">

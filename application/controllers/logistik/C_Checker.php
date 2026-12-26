@@ -22,7 +22,14 @@ class C_Checker extends CI_Controller
             self::ROLE_MANAGERCK,
             self::ROLE_MANAGER_WH,
             self::ROLE_ADMLOG,
-        ], true);
+        ], true) || $this->isManagerDistribusi();
+    }
+
+    private function isManagerDistribusi()
+    {
+        $jobdesk = strtoupper(trim((string)($this->session->userdata('jobdesk') ?: $this->session->userdata('jabatan'))));
+        $jobdesk = preg_replace('/\\s+/', ' ', $jobdesk);
+        return in_array($jobdesk, ['MANAGER DISTRIBUSI', 'MT MANAGER DISTRIBUSI'], true);
     }
 
     private function isMCK()
@@ -54,7 +61,7 @@ class C_Checker extends CI_Controller
     // Validasi apakah user saat ini berhak mengeksekusi penyiapan/loading pada baris rute tertentu
     private function _canExecuteAssignedRoute($row)
     {
-        if ($this->isCheckerCoordinator()) {
+        if ($this->isCheckerCoordinator() || $this->isManagerDistribusi()) {
             return ['ok' => true, 'msg' => ''];
         }
         $nik = trim((string)$this->session->userdata('nik'));
@@ -114,7 +121,7 @@ class C_Checker extends CI_Controller
             return self::ROLE_MANAGER_WH;
         }
 
-        if ($jobdesk === 'MT MANAGER DISTRIBUSI') {
+        if (in_array($jobdesk, ['MANAGER DISTRIBUSI', 'MT MANAGER DISTRIBUSI'], true)) {
             return self::ROLE_MANAGER_WH;
         }
 
@@ -1292,6 +1299,7 @@ class C_Checker extends CI_Controller
         $data['nik'] = (string)$this->session->userdata('nik');
         $data['is_checker_coordinator'] = $this->isCheckerCoordinator();
         $data['can_assign_route_checker'] = $this->canAssignRouteChecker();
+        $data['can_manage_so_loading'] = $this->isManagerDistribusi();
         $data['list_checker'] = $this->M_Checker->get_list_checker();
         $data['logistic_candidates'] = $this->isCheckerCoordinator()
             ? $this->M_Checker->get_logistic_candidates()
