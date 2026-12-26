@@ -323,7 +323,17 @@ class C_Stock extends CI_Controller
             }
 
             $row['qty_on_hand'] = round((float)$qty, 3);
-            $row['qty_reserved'] = $reserved === null ? null : round((float)$reserved, 3);
+            // Reservasi aktif bersumber dari SO, bukan nilai snapshot CSV.
+            $activeReservedQty = $this->_stock_import_active_reserved_qty($row);
+            if ($row['qty_on_hand'] + 0.0009 < $activeReservedQty) {
+                $errors[] = [
+                    'baris' => $line,
+                    'kd_barang' => $row['kd_barang'],
+                    'pesan' => 'Qty fisik impor lebih kecil daripada reservasi SO aktif (' . $activeReservedQty . '). Selesaikan atau alihkan reservasi SO terlebih dahulu.',
+                ];
+                continue;
+            }
+            $row['qty_reserved'] = round($activeReservedQty, 3);
             $row['line'] = $line;
             $rows[] = $row;
             if (count($rows) > 5000) {
@@ -363,6 +373,16 @@ class C_Stock extends CI_Controller
                 ], 409);
             }
 
+            // Cegah impor menghilangkan reservasi SO yang dibuat setelah pratinjau.
+            $reservedQty = $this->_stock_import_active_reserved_qty($row);
+            if ((float)$row['qty_on_hand'] + 0.0009 < $reservedQty) {
+                $this->db->trans_rollback();
+                return $this->_json([
+                    'status' => 'error',
+                    'message' => 'Qty fisik batch ' . $row['kd_barang'] . ' lebih kecil daripada reservasi SO aktif (' . $reservedQty . '). Impor dibatalkan; alihkan atau selesaikan SO terkait terlebih dahulu.',
+                ], 409);
+            }
+
             $this->db->from('tberp_stock_ledger');
             $this->db->where('kd_barang', $row['kd_barang']);
             $this->db->where('gudang_id', $row['gudang_id']);
@@ -370,15 +390,12 @@ class C_Stock extends CI_Controller
             $this->db->where('expired_date', $row['expired_date']);
             $ledgerRows = $this->db->get()->result_array();
             $currentQty = 0.0;
-            $reservedQty = 0.0;
+            $ledgerReservedQty = 0.0;
             foreach ($ledgerRows as $ledgerRow) {
                 if (in_array($ledgerRow['tipe'], ['SALDO_AWAL', 'IN', 'RJUAL', 'ADJIN'], true)) $currentQty += (float)$ledgerRow['qty'];
                 if (in_array($ledgerRow['tipe'], ['OUT', 'RBELI', 'ADJOUT'], true)) $currentQty -= (float)$ledgerRow['qty'];
-                if ($ledgerRow['tipe'] === 'RESERVE') $reservedQty += (float)$ledgerRow['qty'];
-                if ($ledgerRow['tipe'] === 'RELEASE') $reservedQty -= (float)$ledgerRow['qty'];
-            }
-            if ($row['qty_reserved'] !== null) {
-                $reservedQty = $row['qty_reserved'];
+                if ($ledgerRow['tipe'] === 'RESERVE') $ledgerReservedQty += (float)$ledgerRow['qty'];
+                if ($ledgerRow['tipe'] === 'RELEASE') $ledgerReservedQty -= (float)$ledgerRow['qty'];
             }
 
             $delta = round($row['qty_on_hand'] - $currentQty, 3);
@@ -391,11 +408,6 @@ class C_Stock extends CI_Controller
                 ]);
             }
 
-            $ledgerReservedQty = 0.0;
-            foreach ($ledgerRows as $ledgerRow) {
-                if ($ledgerRow['tipe'] === 'RESERVE') $ledgerReservedQty += (float)$ledgerRow['qty'];
-                if ($ledgerRow['tipe'] === 'RELEASE') $ledgerReservedQty -= (float)$ledgerRow['qty'];
-            }
             $reservedDelta = round($reservedQty - $ledgerReservedQty, 3);
             if (abs($reservedDelta) > 0.0009) {
                 $this->db->insert('tberp_stock_ledger', [
@@ -455,6 +467,34 @@ class C_Stock extends CI_Controller
         $this->db->where('no_lot', $row['no_lot']);
         $this->db->where('expired_date', $row['expired_date']);
         return $this->db->limit(1)->count_all_results() > 0;
+    }
+
+    /** Hitung reservasi dari seluruh SO yang belum selesai atau dibatalkan. */
+    private function _stock_import_active_reserved_qty(array $row)
+    {
+        if (!$this->db->table_exists('tbso_sales_order') || !$this->db->table_exists('tbso_sales_order_detail')) {
+            return 0.0;
+        }
+
+        $qtyOutstanding = $this->db->field_exists('qty_faktur', 'tbso_sales_order_detail')
+            ? 'GREATEST(COALESCE(d.qty, 0) - COALESCE(d.qty_faktur, 0), 0)'
+            : 'GREATEST(COALESCE(d.qty, 0), 0)';
+
+        $this->db->select('COALESCE(SUM(' . $qtyOutstanding . '), 0) AS qty_reserved', false);
+        $this->db->from('tbso_sales_order_detail d');
+        $this->db->join('tbso_sales_order so', 'so.id_so = d.id_so', 'inner');
+        $this->db->where('d.kd_barang', $row['kd_barang']);
+        $this->db->where('so.gudang_id', $row['gudang_id']);
+        $this->db->where('d.no_lot', $row['no_lot']);
+        if ($row['expired_date'] === null) {
+            $this->db->where('d.expired_date IS NULL', null, false);
+        } else {
+            $this->db->where('d.expired_date', $row['expired_date']);
+        }
+        $this->db->where_not_in('so.status', ['completed', 'cancelled']);
+        $result = $this->db->get()->row_array();
+
+        return max(0, (float)($result['qty_reserved'] ?? 0));
     }
 
     /**

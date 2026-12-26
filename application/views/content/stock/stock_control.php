@@ -148,7 +148,7 @@
                 <div class="form-group">
                     <label for="stock-import-file">File CSV (maksimal 10 MB dan 5.000 baris)</label>
                     <input type="file" class="form-control-file" id="stock-import-file" accept=".csv,text/csv">
-                    <small class="form-text text-muted">Format batch: id, kd_barang, gudang_id, no_lot, expired_date, qty_on_hand, qty_reserved, created_at, update_at. Pencocokan memakai kode barang, gudang, lot, dan expired agar tetap bisa diimpor antar database; kolom id hanya informasi. Tanggal boleh YYYY-MM-DD atau DD/MM/YYYY.</small>
+                                    <small class="form-text text-muted">Format batch: id, kd_barang, gudang_id, no_lot, expired_date, qty_on_hand, qty_reserved, created_at, update_at. Pencocokan memakai kode barang, gudang, lot, dan expired; kolom id dan qty_reserved pada file hanya informasi. Reservasi dihitung dari SO yang belum selesai. Impor ditolak jika qty fisik lebih kecil daripada reservasi aktif. Tanggal boleh YYYY-MM-DD atau DD/MM/YYYY.</small>
                 </div>
                 <div id="stock-import-result" class="mt-3"></div>
             </div>

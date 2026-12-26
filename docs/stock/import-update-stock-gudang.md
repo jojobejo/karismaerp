@@ -27,6 +27,8 @@ Kombinasi `kd_barang`, `gudang_id`, `no_lot`, dan `expired_date` harus unik dala
 
 ## Dampak ke database
 
-Untuk setiap kombinasi batch, aplikasi menghitung selisih terhadap saldo ledger sekarang. Selisih positif ditulis sebagai `ADJIN`, selisih negatif sebagai `ADJOUT`, dengan `ref_type` `IMPORT_STOCK` dan satu nomor referensi impor. Baris ledger tidak ditimpa atau dihapus. Saldo `qty_on_hand` batch diperbarui ke saldo target; `qty_reserved` dihitung dari ledger dan tidak diimpor dari file.
+Untuk setiap kombinasi batch, aplikasi menghitung selisih terhadap saldo ledger sekarang. Selisih positif ditulis sebagai `ADJIN`, selisih negatif sebagai `ADJOUT`, dengan `ref_type` `IMPORT_STOCK` dan satu nomor referensi impor. Baris ledger tidak ditimpa atau dihapus. Saldo `qty_on_hand` batch diperbarui ke saldo target.
+
+Nilai `qty_reserved` dari CSV hanya informasi dan tidak menjadi sumber nilai reservasi. Saat pratinjau maupun penerapan, aplikasi menghitung reservasi dari qty tersisa pada SO yang statusnya belum `completed` atau `cancelled`. Impor menolak batch jika qty fisik target lebih kecil daripada reservasi SO aktif, agar impor stok tidak membatalkan pesanan yang masih berjalan. Jika nilai ledger reservasi berbeda dari SO aktif, impor menulis selisih sebagai `RESERVE` atau `RELEASE` untuk menyamakan batch dengan SO.
 
 Mengimpor saldo target yang sama kembali tidak menambah penyesuaian ledger baru. Seluruh penerapan file dibungkus dalam transaksi database; kegagalan akan membatalkan seluruh baris.

@@ -235,6 +235,63 @@ class Data_customers extends CI_Controller
         fclose($out);
     }
 
+    /** Mengubah angka plafon CSV ke format numerik PHP tanpa merusak desimal. */
+    private function _parse_import_plafon($rawValue)
+    {
+        $value = trim((string)$rawValue);
+        $value = preg_replace('/^Rp\\.?\\s*/i', '', $value);
+        $value = str_replace([' ', "\xC2\xA0"], '', $value);
+        if ($value === '') return 0.0;
+
+        $negative = false;
+        if (strlen($value) > 1 && $value[0] === '(' && substr($value, -1) === ')') {
+            $negative = true;
+            $value = substr($value, 1, -1);
+        }
+        if (isset($value[0]) && $value[0] === '-') {
+            $negative = true;
+            $value = substr($value, 1);
+        }
+
+        $hasComma = strpos($value, ',') !== false;
+        $hasDot = strpos($value, '.') !== false;
+        if ($hasComma && $hasDot) {
+            if (strrpos($value, ',') > strrpos($value, '.')) {
+                $value = str_replace('.', '', $value);
+                $value = str_replace(',', '.', $value);
+            } else {
+                $value = str_replace(',', '', $value);
+            }
+        } elseif ($hasComma) {
+            $parts = explode(',', $value);
+            $last = end($parts);
+            $isThousands = count($parts) > 1 && strlen($last) === 3;
+            if ($isThousands) {
+                $value = implode('', $parts);
+            } else {
+                $decimal = array_pop($parts);
+                $value = implode('', $parts) . '.' . $decimal;
+            }
+        } elseif ($hasDot) {
+            $parts = explode('.', $value);
+            $tailParts = array_slice($parts, 1);
+            $isThousands = count($tailParts) > 1;
+            foreach ($tailParts as $part) {
+                if (strlen($part) !== 3) {
+                    $isThousands = false;
+                    break;
+                }
+            }
+            if ($isThousands || (count($parts) === 2 && strlen($parts[0]) <= 3 && strlen($parts[1]) === 3)) {
+                $value = implode('', $parts);
+            }
+        }
+
+        if (!is_numeric($value)) return false;
+        $number = (float)$value;
+        return $negative ? -$number : $number;
+    }
+
     /** Impor CSV untuk menambah atau memperbarui customer berdasarkan kd_customer. */
     public function import_csv()
     {
@@ -294,15 +351,12 @@ class Data_customers extends CI_Controller
                 if (!isset($allowed[$field]) || !array_key_exists($i, $row)) continue;
                 $value = trim((string)$row[$i]);
                 if ($field === 'plafon_aktif' && $value !== '') {
-                    $value = str_replace([' ', "\xC2\xA0", 'Rp'], '', $value);
-                    if (strpos($value, ',') !== false) $value = str_replace(',', '.', str_replace('.', '', $value));
-                    else $value = str_replace('.', '', $value);
-                    if (!is_numeric($value)) {
+                    $value = $this->_parse_import_plafon($value);
+                    if ($value === false) {
                         $counts['errors']++;
                         $errorRows[] = ['line' => $lineNumber, 'message' => 'bataskredit harus berupa angka'];
                         continue 2;
                     }
-                    $value = (float)$value;
                 }
                 $record[$field] = $value;
             }
