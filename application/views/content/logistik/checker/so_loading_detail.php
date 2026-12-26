@@ -95,7 +95,8 @@ $loading_started = !empty($activity)
     && !empty($activity['waktu_mulai']);
 $is_preparing_goods = $loading_started && ($activity['status'] ?? '') === 'PENYIAPAN_BARANG';
 $is_loading_paused = $loading_started && !$is_preparing_goods && !empty($activity['is_paused']);
-$has_loading_permission = in_array($role, ['CHECKER', 'MANAGERCK', 'MANAGERWH', 'ADMLOG'], true);
+$has_loading_permission = in_array($role, ['CHECKER', 'MANAGERCK', 'MANAGERWH', 'ADMLOG'], true)
+    || !empty($can_manage_so_loading);
 $can_operate_loading = $loading_started && !$is_preparing_goods && !$is_loading_paused && $has_loading_permission;
 $preparation_completed = !empty($activity['waktu_selesai_siapkan']);
 ?>
@@ -250,8 +251,7 @@ $preparation_completed = !empty($activity['waktu_selesai_siapkan']);
                                             $status_muat = (int)($item['checker_loaded'] ?? 0);
                                             $row_class = $status_muat === 1 ? 'loaded-row' : ($status_muat === 2 ? 'rejected-row' : 'unloaded-row');
                                             $qty_siap_item = (float)($item['qty_siap_faktur'] !== null ? $item['qty_siap_faktur'] : $item['qty']);
-                                            $qty_faktur_item = (float)($item['qty_faktur'] ?? 0);
-                                            $qty_maks_muat = max(0, $qty_siap_item - $qty_faktur_item);
+                                            $qty_maks_muat = max(0, $qty_siap_item);
                                             $isi_item = max(1, (int)($item['isi_per_box'] ?? 1));
                                             $qty_aktual = $status_muat === 1 && $item['qty_checker_loaded'] !== null
                                                 ? (float)$item['qty_checker_loaded']

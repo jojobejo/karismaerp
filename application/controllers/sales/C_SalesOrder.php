@@ -1576,7 +1576,7 @@ class C_SalesOrder extends CI_Controller
             return;
         }
 
-        return $this->form_faktur($id_so);
+        return $this->form_faktur($id_so, true);
     }
 
     public function admin_sc_update_harga_faktur($id_so)
@@ -2523,7 +2523,7 @@ class C_SalesOrder extends CI_Controller
     // ================================================================
     // FAKTUR PENJUALAN — Form buat faktur dari SO
     // ================================================================
-    public function form_faktur($id_so)
+    public function form_faktur($id_so, $is_admin_sc_context = false)
     {
         $this->_ensureSoFakturZColumn();
         $this->_ensureTestMarketColumns();
@@ -2638,6 +2638,7 @@ class C_SalesOrder extends CI_Controller
         $data['tax_mode']          = $tax_rate > 0 ? 'pajak' : 'non_pajak';
         $data['tax_rate']          = $tax_rate;
         $data['faktur_tempo']      = $faktur_tempo;
+        $data['is_admin_sc_context'] = (bool)$is_admin_sc_context || $this->_isAdminScOnlyUser();
         $data['batas_tonase']      = M_SalesOrder::BATAS_TONASE;
         $data['batas_kubikasi']    = M_SalesOrder::BATAS_KUBIKASI;
 
@@ -2652,6 +2653,7 @@ class C_SalesOrder extends CI_Controller
     public function simpan_faktur($id_so)
     {
         if ($this->input->method() !== 'post') show_404();
+        $return_to_admin_sc = strtolower(trim((string)$this->input->post('return_context', true))) === 'admin_sc';
         $this->_ensureSoFakturZColumn();
         $this->_ensureTestMarketColumns();
         $this->_ensureSoSedangVerifikasiStatus();
@@ -2665,7 +2667,9 @@ class C_SalesOrder extends CI_Controller
             && strtoupper(trim((string)($so['customer_kd_rute'] ?? ''))) === 'OL SHOP';
         if (!$so || (!in_array(($so['status'] ?? ''), ['siap_faktur', 'partial'], true) && !($isOnlineDirect && ($so['status'] ?? '') === 'open'))) {
             $this->session->set_flashdata('error', 'SO tidak valid atau harus diverifikasi ulang oleh logistik sebelum difakturkan.');
-            redirect($this->_isAdminScOnlyUser() ? 'sales_order/admin_sc' : 'sales_order/detail/' . $id_so);
+            redirect(($return_to_admin_sc || $this->_isAdminScOnlyUser())
+                ? 'sales_order/admin_sc'
+                : 'sales_order/detail/' . $id_so);
             return;
         }
         if (!$this->_canAccessSoForAdminScFaktur($so)) {
@@ -2873,7 +2877,7 @@ class C_SalesOrder extends CI_Controller
                     . $auto_do_message . $journal_message);
             }
 
-            if ($this->_isAdminScOnlyUser()) {
+            if ($return_to_admin_sc || $this->_isAdminScOnlyUser()) {
                 $redirect_rute = trim((string)(($so_fresh['kd_rute'] ?? '') ?: ($so_fresh['customer_kd_rute'] ?? '') ?: ($so['kd_rute'] ?? '') ?: ($so['customer_kd_rute'] ?? '')));
                 redirect('sales_order/admin_sc' . ($redirect_rute !== '' ? '?rute=' . rawurlencode($redirect_rute) : ''));
             }

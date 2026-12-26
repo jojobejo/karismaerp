@@ -43,6 +43,22 @@
     tr.tax-hidden {
         display: none;
     }
+    .admin-sc-table-wrap {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        touch-action: pan-x pan-y;
+    }
+    .admin-sc-table-wrap table {
+        min-width: 760px;
+    }
+    @media (max-width: 575.98px) {
+        #btnLanjutFaktur {
+            display: block;
+            width: 100%;
+        }
+    }
 </style>
 <body class="hold-transition sidebar-mini sidebar-collapse sales-modern-page">
 <div class="wrapper">
@@ -155,6 +171,7 @@
                             </div>
                         </div>
                         <div class="card-body p-0">
+                            <div class="admin-sc-table-wrap">
                             <table class="table table-bordered table-hover table-sm mb-0">
                                 <thead class="thead-light">
                                     <tr>
@@ -271,6 +288,7 @@
                                      <?php endforeach; ?>
                                 </tbody>
                             </table>
+                            </div>
                         </div>
                     </div>
 

@@ -119,6 +119,22 @@
     #tabelSoSiapLoading_wrapper {
         padding: 12px;
     }
+    .so-loading-table-wrap {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        touch-action: pan-x pan-y;
+    }
+    #tabelSoSiapLoading {
+        min-width: 1120px;
+    }
+    @media (max-width: 575.98px) {
+        .btn-submit-loading-plan {
+            width: 100%;
+            white-space: normal;
+        }
+    }
     .quota-card .progress {
         height: 14px;
         border-radius: 7px;
@@ -506,7 +522,7 @@
                                                     <div class="col-md-3">
                                                         <div class="form-group">
                                                             <label for="tgl_isi">Tanggal Pengiriman</label>
-                                                            <input type="date" class="form-control form-control-sm" name="tgl_isi" id="tgl_isi" value="<?= htmlspecialchars($tgl_pengiriman, ENT_QUOTES, 'UTF-8') ?>" <?= $is_additional_loading ? 'readonly' : 'min="' . date('Y-m-d', strtotime('-1 day')) . '"' ?>>
+                                                            <input type="date" class="form-control form-control-sm" name="tgl_isi" id="tgl_isi" value="<?= htmlspecialchars($tgl_pengiriman, ENT_QUOTES, 'UTF-8') ?>" <?= $is_additional_loading ? 'readonly' : 'min="' . date('Y-m-01') . '" max="' . date('Y-m-d') . '"' ?>>
                                                         </div>
                                                     </div>
                                                     <div class="col-md-3">
@@ -569,6 +585,7 @@
                                 <?php endif; ?>
 
 
+                                <div class="so-loading-table-wrap">
                                 <table id="tabelSoSiapLoading" class="table table-bordered table-striped table-hover table-sm">
                                     <thead class="thead-dark">
                                         <tr>
@@ -668,10 +685,11 @@
                                         <?php endif; ?>
                                     </tbody>
                                 </table>
+                                </div>
                                 <?php if (!empty($selected_rute) && !empty($so_list)): ?>
                                     <button type="submit"
                                             form="formLoadingPlan"
-                                            class="btn btn-success btn-block mt-3"
+                                            class="btn btn-success btn-block btn-submit-loading-plan mt-3"
                                             <?= ($total_so === 0) ? 'disabled' : '' ?>
                                             onclick="return confirm('Ubah semua SO rute <?= htmlspecialchars($selected_rute, ENT_QUOTES, 'UTF-8') ?> menjadi siap difakturkan?');">
                                         <i class="fas fa-file-invoice-dollar mr-1"></i> Jadikan Siap Faktur
@@ -798,13 +816,14 @@ $(document).ready(function () {
 
         resetFieldBorder();
         var tglVal = $("#tgl_isi").val();
-        var minDateToday = "<?= date('Y-m-d') ?>";
+        var minAllowedDate = "<?= date('Y-m-01') ?>";
+        var maxAllowedDate = "<?= date('Y-m-d') ?>";
         if (!tglVal) {
             $("#tgl_isi").css("border", "2px solid red");
             valid = false;
-        } else if (!$("#tgl_isi").prop("readonly") && tglVal < minDateToday) {
+        } else if (!$("#tgl_isi").prop("readonly") && (tglVal < minAllowedDate || tglVal > maxAllowedDate)) {
             $("#tgl_isi").css("border", "2px solid red");
-            alert("Tanggal pengiriman tidak boleh mundur dari tanggal hari ini.");
+            alert("Tanggal pengiriman harus berada pada bulan berjalan.");
             return false;
         }
         if (!getDriverValue()) {

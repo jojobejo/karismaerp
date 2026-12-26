@@ -1,7 +1,25 @@
 <!-- views/content/sales/faktur_form.php -->
+<style>
+    .faktur-items-table-wrap {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        touch-action: pan-x pan-y;
+    }
+    #tblItem {
+        min-width: 880px;
+    }
+    @media (max-width: 575.98px) {
+        #btnSimpanFaktur {
+            width: 100%;
+        }
+    }
+</style>
 <?php
 $jobdesk = strtoupper((string)$this->session->userdata('jobdesk'));
-$is_admin_sc_context = in_array($jobdesk, ['ADMINSC', 'ADMSC', 'ADMIN SALES COUNTER', 'MT ADMIN SALES COUNTER', 'SALESCOUNTER'], true);
+$is_admin_sc_context = !empty($is_admin_sc_context)
+    || in_array($jobdesk, ['ADMINSC', 'ADMSC', 'ADMIN SALES COUNTER', 'MT ADMIN SALES COUNTER', 'SALESCOUNTER'], true);
 $so_rute = trim((string)($so['kd_rute'] ?? ($so['customer_kd_rute'] ?? '')));
 $faktur_back_url = $is_admin_sc_context
     ? base_url('sales_order/admin_sc' . ($so_rute !== '' ? '?rute=' . rawurlencode($so_rute) : ''))
@@ -95,6 +113,9 @@ $faktur_back_url = $is_admin_sc_context
             <form action="<?= base_url('sales_order/simpan_faktur/' . $so['id_so']) ?>" method="post"
                   id="formFaktur">
                 <input type="hidden" name="tax_mode" value="<?= htmlspecialchars($tax_mode ?? 'non_pajak') ?>">
+                <?php if ($is_admin_sc_context): ?>
+                    <input type="hidden" name="return_context" value="admin_sc">
+                <?php endif; ?>
 
                 <div class="row">
                     <!-- Kolom kiri: header faktur -->
@@ -193,6 +214,7 @@ $faktur_back_url = $is_admin_sc_context
                                 </h3>
                             </div>
                             <div class="card-body p-0">
+                                <div class="faktur-items-table-wrap">
                                 <table class="table table-bordered table-sm mb-0" id="tblItem">
                                     <thead class="thead-light">
                                         <tr>
@@ -339,6 +361,7 @@ $faktur_back_url = $is_admin_sc_context
                                         </tr>
                                     </tfoot>
                                 </table>
+                                </div>
                             </div>
                         </div>
 
@@ -347,9 +370,9 @@ $faktur_back_url = $is_admin_sc_context
 
                 <!-- Tombol -->
                 <div class="row mt-2">
-                    <div class="col-12 text-right">
+                    <div class="col-12 text-right d-flex flex-column flex-sm-row justify-content-sm-end">
                         <a href="<?= $faktur_back_url ?>"
-                           class="btn btn-secondary mr-2">
+                           class="btn btn-secondary mr-sm-2 mb-2 mb-sm-0">
                             <i class="fas fa-times"></i> Batal
                         </a>
                         <button type="submit" class="btn btn-success" id="btnSimpanFaktur">

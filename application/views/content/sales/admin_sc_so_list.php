@@ -14,6 +14,11 @@
         max-width: 180px;
         padding: 3px 8px;
     }
+    #tabelAdminScSO_wrapper .dataTables_scrollBody {
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        touch-action: pan-x pan-y;
+    }
     /* Baris dengan item ditolak checker */
     .row-ada-ditolak {
         background-color: #fff8e1 !important;
@@ -463,12 +468,14 @@
 $(document).ready(function () {
     var isRouteDetail = <?= !empty($selected_rute) ? 'true' : 'false' ?>;
     $('#tabelAdminScSO').DataTable({
-        responsive: true,
+        responsive: false,
+        scrollX: true,
+        scrollCollapse: true,
         autoWidth: false,
         pageLength: 25,
         order: isRouteDetail ? [[1, 'desc']] : [[0, 'asc']],
         columnDefs: [
-            { orderable: false, targets: [isRouteDetail ? 8 : 6] }
+            { orderable: false, targets: [isRouteDetail ? 6 : 4] }
         ],
         language: {
             search: "Cari:",

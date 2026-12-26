@@ -27,9 +27,11 @@ class C_Checker extends CI_Controller
 
     private function isManagerDistribusi()
     {
+        $username = strtolower(trim((string)$this->session->userdata('username')));
         $jobdesk = strtoupper(trim((string)($this->session->userdata('jobdesk') ?: $this->session->userdata('jabatan'))));
         $jobdesk = preg_replace('/\\s+/', ' ', $jobdesk);
-        return in_array($jobdesk, ['MANAGER DISTRIBUSI', 'MT MANAGER DISTRIBUSI'], true);
+        return in_array($username, ['kiulog', 'kiulog1'], true)
+            || in_array($jobdesk, ['MANAGER DISTRIBUSI', 'MT MANAGER DISTRIBUSI'], true);
     }
 
     private function isMCK()
@@ -1609,6 +1611,7 @@ class C_Checker extends CI_Controller
         $data['kd_rute'] = $kd_rute;
         $data['items'] = $items;
         $data['role'] = $this->role();
+        $data['can_manage_so_loading'] = $this->isManagerDistribusi();
         $data['activity'] = $activity;
         $id_trip = (int)($activity['id_trip'] ?? 0);
         if (!$id_trip) {
@@ -1860,8 +1863,7 @@ class C_Checker extends CI_Controller
         $qty_siap = $detail['qty_siap_faktur'] !== null
             ? (float)$detail['qty_siap_faktur']
             : (float)$detail['qty'];
-        $qty_faktur = (float)($detail['qty_faktur'] ?? 0);
-        $qty_maks_muat = max(0, $qty_siap - $qty_faktur);
+        $qty_maks_muat = max(0, $qty_siap);
         $qty_loaded = $loaded === 1
             ? ($qty_loaded_input === null || $qty_loaded_input === '' ? $qty_maks_muat : (float)$qty_loaded_input)
             : 0;
