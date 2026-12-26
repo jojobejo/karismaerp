@@ -40,13 +40,15 @@ class C_Checker extends CI_Controller
         return ($username === 'fauzan' || $nik === 'QIU2502266' || $jobdesk === 'ADMIN' || $lv >= 99);
     }
 
-    // ManagerCK dan user kiulog1 boleh menetapkan checker pada rute.
+    // ManagerCK, Manager Distribusi, dan akun logistik yang ditetapkan boleh menentukan checker rute.
     private function canAssignRouteChecker()
     {
         $username = strtolower(trim((string)$this->session->userdata('username')));
+        $jobdesk = strtoupper(trim((string)$this->session->userdata('jobdesk')));
         return $this->isCheckerCoordinator()
             || $this->role() === self::ROLE_MANAGERCK
-            || $username === 'kiulog1';
+            || in_array($username, ['kiulog', 'kiulog1'], true)
+            || in_array($jobdesk, ['MANAGER DISTRIBUSI', 'MT MANAGER DISTRIBUSI'], true);
     }
 
     // Validasi apakah user saat ini berhak mengeksekusi penyiapan/loading pada baris rute tertentu
