@@ -1320,6 +1320,8 @@ class C_Laporan extends CI_Controller
 
     private function _render_kartu_stock_gudang_data($extraProdFilter = '')
     {
+        $this->load->library('Stock_cost_schema');
+        $this->stock_cost_schema->ensure();
         $kd_barang = $this->input->post('kd_barang', true);
         $kelompok_barang = $this->input->post('kelompok_barang', true);
         $id_gudang = $this->input->post('id_gudang', true);
@@ -1429,6 +1431,20 @@ class C_Laporan extends CI_Controller
             "($sql_retur)",
             "($sql_faktur)"
         ];
+
+        // Nilai saldo pembuka menjadi transaksi IN pertama pada moving average.
+        $sql_opening = "SELECT l.kd_barang, l.gudang_id, DATE(l.created_at) AS tanggal,
+                               l.ref_no AS referensi, l.qty,
+                               (l.inventory_value / NULLIF(l.qty, 0)) AS harga,
+                               'IN' AS type, 'SALDO AWAL ' AS ref_prefix,
+                               b.satuan, b.nama_barang, b.kelompok_dagang
+                        FROM tberp_stock_ledger l
+                        JOIN tbpo_barang b ON b.kode_barang = l.kd_barang
+                        WHERE l.tipe = 'SALDO_AWAL' AND l.ref_type = 'OPENING_BALANCE'
+                          AND DATE(l.created_at) <= " . $this->db->escape($end_date) . "
+                          {$prod_filter_clause}";
+        if ($wh_target_id) $sql_opening .= " AND l.gudang_id = {$wh_target_id}";
+        $queries[] = "($sql_opening)";
 
         // 4. Arus khusus Test Market pada gudang virtual di kios.
         // Faktur T memindahkan posisi stok ke kios, sedangkan realisasi

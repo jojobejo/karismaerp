@@ -201,6 +201,99 @@ class C_Stock extends CI_Controller
         exit;
     }
 
+    public function opening_import_template()
+    {
+        $filename = 'template_saldo_awal_stok_dan_nilai.csv';
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        $output = fopen('php://output', 'w');
+        fwrite($output, "\xEF\xBB\xBF");
+        fputcsv($output, ['kd_barang', 'gudang_id', 'no_lot', 'expired_date', 'qty_on_hand', 'nilai_persediaan']);
+        fputcsv($output, ['KODE-BARANG', '2', 'LOT-001', '2027-12-31', '100', '12500000']);
+        fclose($output);
+        exit;
+    }
+
+    public function opening_import()
+    {
+        if ($this->input->method() !== 'post') return $this->_json(['status' => 'error', 'message' => 'Metode permintaan tidak valid.'], 405);
+        if (empty($_FILES['file']['tmp_name']) || !is_uploaded_file($_FILES['file']['tmp_name'])) return $this->_json(['status' => 'error', 'message' => 'Pilih file CSV terlebih dahulu.'], 422);
+        if (strtolower(pathinfo($_FILES['file']['name'], PATHINFO_EXTENSION)) !== 'csv' || (int)$_FILES['file']['size'] > 10 * 1024 * 1024) return $this->_json(['status' => 'error', 'message' => 'File harus CSV dan maksimal 10 MB.'], 422);
+
+        $cutoff = trim((string)$this->input->post('cutoff_date', true));
+        $cutoffDate = DateTime::createFromFormat('!Y-m-d', $cutoff);
+        if (!$cutoffDate || $cutoffDate->format('Y-m-d') !== $cutoff) return $this->_json(['status' => 'error', 'message' => 'Tanggal cut-off wajib berformat YYYY-MM-DD.'], 422);
+        $this->load->library('Stock_cost_schema');
+        if (!$this->stock_cost_schema->ensure()) return $this->_json(['status' => 'error', 'message' => 'Tabel stok belum tersedia.'], 500);
+
+        $handle = fopen($_FILES['file']['tmp_name'], 'r');
+        if (!$handle) return $this->_json(['status' => 'error', 'message' => 'File CSV tidak dapat dibaca.'], 422);
+        $firstLine = fgets($handle);
+        rewind($handle);
+        if (strncmp((string)$firstLine, "\xEF\xBB\xBF", 3) === 0) fseek($handle, 3);
+        $delimiter = substr_count((string)$firstLine, ';') > substr_count((string)$firstLine, ',') ? ';' : ',';
+        $header = fgetcsv($handle, 0, $delimiter);
+        $expected = ['kd_barang', 'gudang_id', 'no_lot', 'expired_date', 'qty_on_hand', 'nilai_persediaan'];
+        $header = array_map(function($value) { return strtolower(trim((string)$value)); }, (array)$header);
+        if ($header !== $expected) { fclose($handle); return $this->_json(['status' => 'error', 'message' => 'Header CSV harus: ' . implode(', ', $expected) . '.'], 422); }
+
+        $rows = [];
+        $errors = [];
+        $seen = [];
+        $line = 1;
+        while (($values = fgetcsv($handle, 0, $delimiter)) !== false) {
+            $line++;
+            if (count($values) === 1 && trim((string)$values[0]) === '') continue;
+            if (count($values) !== count($expected)) { $errors[] = ['baris' => $line, 'pesan' => 'Jumlah kolom tidak sesuai header.']; continue; }
+            $row = array_combine($expected, array_map('trim', $values));
+            $row['kd_barang'] = trim($row['kd_barang']);
+            $row['gudang_id'] = trim($row['gudang_id']);
+            $row['no_lot'] = trim($row['no_lot']) ?: 'SALDO-AWAL';
+            $row['expired_date'] = trim($row['expired_date']);
+            if ($row['expired_date'] === '' || $row['expired_date'] === '0' || $row['expired_date'] === '0000-00-00') $row['expired_date'] = null;
+            $qty = str_replace(',', '.', $row['qty_on_hand']);
+            $value = str_replace(',', '.', $row['nilai_persediaan']);
+            $key = implode('|', [$row['kd_barang'], $row['gudang_id'], $row['no_lot'], $row['expired_date']]);
+            $date = $row['expired_date'] === null ? null : DateTime::createFromFormat('!Y-m-d', $row['expired_date']);
+            if ($row['kd_barang'] === '' || $row['gudang_id'] === '' || ($row['expired_date'] !== null && (!$date || $date->format('Y-m-d') !== $row['expired_date']))) {
+                $errors[] = ['baris' => $line, 'kd_barang' => $row['kd_barang'], 'pesan' => 'Kode barang, gudang, atau tanggal expired tidak valid.']; continue;
+            }
+            if (!is_numeric($qty) || !is_numeric($value) || (float)$qty < 0 || (float)$value < 0 || (float)$qty > 999999999999.999 || (float)$value > 999999999999999999.99 || ((float)$qty == 0.0 && (float)$value != 0.0)) {
+                $errors[] = ['baris' => $line, 'kd_barang' => $row['kd_barang'], 'pesan' => 'Qty dan nilai harus angka nol atau lebih; qty nol hanya boleh memiliki nilai nol.']; continue;
+            }
+            if (isset($seen[$key])) { $errors[] = ['baris' => $line, 'kd_barang' => $row['kd_barang'], 'pesan' => 'Kombinasi barang, gudang, lot, dan expired duplikat.']; continue; }
+            $seen[$key] = true;
+            if (!$this->db->where('kode_barang', $row['kd_barang'])->limit(1)->get('tbpo_barang')->num_rows()) { $errors[] = ['baris' => $line, 'kd_barang' => $row['kd_barang'], 'pesan' => 'Kode barang tidak ditemukan.']; continue; }
+            if (!$this->db->where('id_gudang', $row['gudang_id'])->limit(1)->get('tb_gudang')->num_rows()) { $errors[] = ['baris' => $line, 'kd_barang' => $row['kd_barang'], 'pesan' => 'Gudang tidak ditemukan.']; continue; }
+            $row['qty_on_hand'] = round((float)$qty, 3);
+            $row['inventory_value'] = round((float)$value, 2);
+            $row['unit_cost'] = $row['qty_on_hand'] > 0 ? round($row['inventory_value'] / $row['qty_on_hand'], 8) : 0;
+            $row['line'] = $line;
+            $rows[] = $row;
+            if (count($rows) > 5000) { fclose($handle); return $this->_json(['status' => 'error', 'message' => 'Maksimal 5.000 baris per impor.'], 422); }
+        }
+        fclose($handle);
+
+        $apply = $this->input->post('apply', true) === '1';
+        if (!$apply) return $this->_json(['status' => 'ok', 'preview' => true, 'apply' => false, 'total_valid' => count($rows), 'errors' => $errors, 'rows' => array_slice($rows, 0, 100), 'message' => 'Pratinjau saldo awal: cek kuantitas dan nilai sebelum diterapkan.']);
+        if (!$rows) return $this->_json(['status' => 'error', 'message' => 'Tidak ada baris valid untuk diterapkan.'], 422);
+        if ($errors) return $this->_json(['status' => 'error', 'message' => 'Masih ada baris bermasalah. Perbaiki seluruh baris sebelum saldo awal diterapkan.', 'errors' => $errors], 422);
+
+        // Saldo awal hanya boleh dipasang pada database stok yang masih kosong.
+        if ($this->db->count_all('tberp_stock_ledger') > 0 || $this->db->count_all('tberp_stock_batch') > 0) return $this->_json(['status' => 'error', 'message' => 'Impor saldo awal dibatalkan karena tabel stok sudah berisi data. Gunakan hanya sesudah cut-over dan rekonsiliasi database.'], 409);
+        $reference = 'OPENING-' . str_replace('-', '', $cutoff) . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
+        $createdAt = $cutoff . ' 23:59:59';
+        $this->db->trans_begin();
+        foreach ($rows as $row) {
+            $base = ['kd_barang' => $row['kd_barang'], 'gudang_id' => $row['gudang_id'], 'no_lot' => $row['no_lot'], 'expired_date' => $row['expired_date']];
+            $this->db->insert('tberp_stock_batch', $base + ['qty_on_hand' => $row['qty_on_hand'], 'qty_reserved' => 0, 'unit_cost' => $row['unit_cost'], 'inventory_value' => $row['inventory_value'], 'created_at' => $createdAt, 'update_at' => $createdAt]);
+            if ($row['qty_on_hand'] > 0) $this->db->insert('tberp_stock_ledger', $base + ['qty' => $row['qty_on_hand'], 'tipe' => 'SALDO_AWAL', 'unit_cost' => $row['unit_cost'], 'inventory_value' => $row['inventory_value'], 'ref_no' => $reference, 'ref_type' => 'OPENING_BALANCE', 'created_at' => $createdAt]);
+        }
+        if ($this->db->trans_status() === false) { $this->db->trans_rollback(); return $this->_json(['status' => 'error', 'message' => 'Impor gagal; seluruh perubahan dibatalkan.'], 500); }
+        $this->db->trans_commit();
+        return $this->_json(['status' => 'ok', 'preview' => false, 'apply' => true, 'mode' => 'opening', 'reference' => $reference, 'total_updated' => count($rows), 'total_skipped' => 0, 'errors' => [], 'message' => 'Saldo awal kuantitas dan nilai berhasil diterapkan ke batch dan ledger.']);
+    }
+
     public function import()
     {
         if ($this->input->method() !== 'post') {

@@ -9355,6 +9355,8 @@ FROM (
 
     public function create_lpb_manual(array $header, array $detailRows, $isDraft = false)
     {
+        $this->load->library('Stock_cost_schema');
+        $this->stock_cost_schema->ensure();
         $this->ensure_lpb_manual_schema();
 
         $jenisLpb = $this->normalize_lpb_type($header['jenis_lpb'] ?? 'LPB CP');
@@ -9453,7 +9455,7 @@ FROM (
                 ]);
             }
 
-            $this->upsert_lpb_manual_stock($headerInsert['gudang_id'], $manualRef, $row);
+            $this->upsert_lpb_manual_stock($headerInsert['gudang_id'], $manualRef, $row, $idDetailLpb);
         }
 
         $logActionType = $isDraft ? 'CREATE_LPB_MANUAL_DRAFT' : 'CREATE_LPB_MANUAL';
@@ -9500,9 +9502,11 @@ FROM (
         return $idLpb;
     }
 
-    private function upsert_lpb_manual_stock($gudangId, $manualRef, array $row)
+    private function upsert_lpb_manual_stock($gudangId, $manualRef, array $row, $sourceDetailId = null)
     {
         $stockQty = (float) ($row['qty_diterima'] ?? 0);
+        $unitCost = (float)($row['harga_satuan_kecil'] ?? 0);
+        if ($unitCost <= 0) $unitCost = (float)($row['harga_satuan'] ?? 0);
         $stockNoLot = trim((string) ($row['no_lot'] ?? ''));
         $expiredDate = $this->_normalizeDate($row['expired_date'] ?? '');
 
@@ -9546,6 +9550,9 @@ FROM (
                 'expired_date' => $expiredDate,
                 'qty' => $stockQty,
                 'tipe' => 'IN',
+                'unit_cost' => $unitCost,
+                'inventory_value' => round($stockQty * $unitCost, 2),
+                'source_detail_id' => $sourceDetailId ? (int)$sourceDetailId : null,
                 'ref_no' => $manualRef,
                 'ref_type' => 'LPB_MANUAL',
                 'created_at' => date('Y-m-d H:i:s')
@@ -9673,6 +9680,8 @@ FROM (
 
     public function create_lpb_from_tmp($header, $detailRows, $deleteTmpRows = true)
     {
+        $this->load->library('Stock_cost_schema');
+        $this->stock_cost_schema->ensure();
         $headerInsert = [
             'kd_po'       => $header['kd_po'],
             'no_po'       => $header['no_po'],
@@ -9812,6 +9821,9 @@ FROM (
                     'expired_date' => $normalizedExpired,
                     'qty'          => $stockQty,
                     'tipe'         => 'IN',
+                    'unit_cost'    => $hargaSatuan,
+                    'inventory_value' => round($stockQty * $hargaSatuan, 2),
+                    'source_detail_id' => (int)$idDetailLpb,
                     'ref_no'       => $header['kd_po'],
                     'ref_type'     => 'PO_RECEIVED',
                     'created_at'   => date('Y-m-d H:i:s'),

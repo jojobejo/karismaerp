@@ -80,7 +80,7 @@ class Accounting_source_service
         }
 
         $items = $this->CI->db->query(
-            "SELECT d.*, b.kelompok_dagang, b.kode_akun_penjualan, b.kode_akun_harga_pokok, b.kode_akun_persediaan,
+            "SELECT d.*, b.kelompok_dagang, b.is_inventori, b.kode_akun_penjualan, b.kode_akun_harga_pokok, b.kode_akun_persediaan,
                     b.hpp_average, b.hpp_fifo, b.hpp_lifo
              FROM tbso_faktur_detail d
              LEFT JOIN tbpo_barang b ON d.kd_barang = b.kode_barang
@@ -97,28 +97,43 @@ class Accounting_source_service
             ], 'Detail atau nilai faktur final belum valid.', ['SOURCE_AMOUNT_INVALID']);
         }
 
-        // HPP jurnal harus mengikuti moving average Kartu Stok Gudang, bukan
-        // harga LPB terakhir yang mungkin tersimpan pada detail SO/faktur.
-        // Nilai pada detail faktur tetap menjadi snapshot dokumen, sedangkan
-        // posting akuntansi membaca ulang HPP persediaan per gudang.
+        $goodsIssueKey = 'GOODS_ISSUE-FAKTUR-' . $noFaktur;
+        $goodsIssueAlreadyPosted = $this->CI->db->table_exists('tbkeu_jurnal')
+            && $this->CI->db->field_exists('idempotency_key', 'tbkeu_jurnal')
+            && $this->CI->db->where('idempotency_key', $goodsIssueKey)->count_all_results('tbkeu_jurnal') > 0;
+
+        // Ambil average pada tanggal faktur agar dokumen bertanggal setelahnya
+        // tidak mengubah HPP transaksi ini.
         $this->CI->load->model('M_PenyesuaianBarang');
         $averageHppMap = [];
         foreach ($items as $item) {
             $itemCode = trim((string)($item->kd_barang ?? ''));
             $usesAverage = strtoupper(trim((string)($item->hpp_average ?? 'T'))) === 'T';
-            if ($itemCode === '' || !$usesAverage) {
+            $isInventory = strtoupper(trim((string)($item->is_inventori ?? 'T'))) === 'T';
+            if ($itemCode === '' || !$usesAverage || !$isInventory) {
                 continue;
             }
 
             if (!array_key_exists($itemCode, $averageHppMap)) {
                 $averageHppMap[$itemCode] = (float)$this->CI->M_PenyesuaianBarang->get_item_hpp(
                     $itemCode,
-                    !empty($header->gudang_id) ? (int)$header->gudang_id : null
+                    !empty($header->gudang_id) ? (int)$header->gudang_id : null,
+                    $header->tanggal_faktur ?? null
                 );
             }
 
             if ($averageHppMap[$itemCode] > 0) {
-                $item->hrg_pokok = $averageHppMap[$itemCode];
+                // Detail faktur menyimpan HPP dua angka desimal; jurnal memakai snapshot presisi yang sama.
+                $item->hrg_pokok = round($averageHppMap[$itemCode], 2);
+            } elseif ((float)($item->qty ?? 0) > 0
+                && (float)($item->hrg_satuan ?? 0) > 0
+                && (float)($item->subtotal_after_disc ?? 0) > 0) {
+                return $this->record_failure('SALES_INVOICE', [
+                    'source_module' => 'SALES',
+                    'source_type' => 'FAKTUR_PENJUALAN',
+                    'source_id' => $noFaktur,
+                    'source_no' => $noFaktur,
+                ], 'HPP moving average tidak ditemukan untuk barang ' . $itemCode . ' pada tanggal faktur. Posting dibatalkan agar jurnal HPP tidak bernilai nol atau memakai harga lama.', ['INVENTORY_COST_MISSING']);
             }
         }
 
@@ -311,6 +326,8 @@ class Accounting_source_service
                 ]), $userId);
                 if ($issue['success']) {
                     $issue_data = $issue['data'];
+                } else {
+                    return $issue;
                 }
             }
         }
@@ -372,6 +389,29 @@ class Accounting_source_service
                     'debit' => 0,
                     'kredit' => $val
                 ]);
+            }
+        }
+
+        // Simpan snapshot HPP yang sama dengan jurnal agar detail faktur,
+        // ledger barang keluar, dan COGS memakai angka yang identik.
+        if (!$goodsIssueAlreadyPosted && $postGoodsIssue && $this->CI->db->field_exists('hrg_pokok', 'tbso_faktur_detail')) {
+            foreach ($items as $item) {
+                if (strtoupper(trim((string)($item->hpp_average ?? 'T'))) !== 'T'
+                    || (float)($item->hrg_pokok ?? 0) <= 0) {
+                    continue;
+                }
+                $unitCost = (float)$item->hrg_pokok;
+                $this->CI->db->where('id', (int)$item->id)->where('id_faktur', (int)$header->id_faktur)
+                    ->update('tbso_faktur_detail', ['hrg_pokok' => $unitCost]);
+
+                if ($this->CI->db->table_exists('tberp_stock_ledger')
+                    && $this->CI->db->field_exists('inventory_value', 'tberp_stock_ledger')
+                    && $this->CI->db->field_exists('source_detail_id', 'tberp_stock_ledger')) {
+                    $this->CI->db->set('unit_cost', $unitCost);
+                    $this->CI->db->set('inventory_value', 'qty * ' . $unitCost, false);
+                    $this->CI->db->where('source_detail_id', (int)$item->id);
+                    $this->CI->db->update('tberp_stock_ledger');
+                }
             }
         }
 
@@ -581,7 +621,40 @@ class Accounting_source_service
         $payload['cogs'] = '0.0000';
         $payload['lines'] = $lines;
 
-        return $this->CI->accounting_service->post_auto('GOODS_RECEIPT', $payload, $userId);
+        $receiptJournalAlreadyPosted = $this->CI->db->table_exists('tbkeu_jurnal')
+            && $this->CI->db->field_exists('idempotency_key', 'tbkeu_jurnal')
+            && $this->CI->db->where('idempotency_key', $payload['idempotency_key'])->count_all_results('tbkeu_jurnal') > 0;
+        $result = $this->CI->accounting_service->post_auto('GOODS_RECEIPT', $payload, $userId);
+        if (!$receiptJournalAlreadyPosted
+            && !empty($result['success'])
+            && $this->CI->db->table_exists('tberp_stock_ledger')
+            && $this->CI->db->field_exists('source_detail_id', 'tberp_stock_ledger')) {
+            $receiptLines = $this->CI->db->query(
+                "SELECT d.id_detail_lpb, d.qty_diterima,
+                        COALESCE(NULLIF(d.harga_satuan, 0),
+                            (SELECT NULLIF(pp.harga_satuan_kecil_exclude, 0)
+                             FROM tbpo_detail_po pp
+                             WHERE pp.no_po = h.no_po AND pp.kd_po = h.kd_po AND pp.kd_barang = d.kd_barang
+                             ORDER BY pp.id_det_po DESC LIMIT 1),
+                            (SELECT NULLIF(pp.harga_satuan_exclude, 0)
+                             FROM tbpo_detail_po pp
+                             WHERE pp.no_po = h.no_po AND pp.kd_po = h.kd_po AND pp.kd_barang = d.kd_barang
+                             ORDER BY pp.id_det_po DESC LIMIT 1), 0) AS unit_cost
+                 FROM tb_lpb h
+                 JOIN tb_lpb_detail d ON d.id_lpb = h.id_lpb
+                 WHERE h.id_lpb = ?",
+                [$idLpb]
+            )->result_array();
+            foreach ($receiptLines as $line) {
+                $unitCost = (float)($line['unit_cost'] ?? 0);
+                $this->CI->db->set('unit_cost', $unitCost);
+                $this->CI->db->set('inventory_value', 'qty * ' . $unitCost, false);
+                $this->CI->db->where('source_detail_id', (int)$line['id_detail_lpb']);
+                $this->CI->db->where('tipe', 'IN');
+                $this->CI->db->update('tberp_stock_ledger');
+            }
+        }
+        return $result;
     }
 
     /**

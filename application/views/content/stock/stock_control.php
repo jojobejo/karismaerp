@@ -135,20 +135,26 @@
             </div>
             <div class="modal-body">
                 <p class="mb-2">Pilih apakah baris CSV akan membuat kombinasi stok baru atau memperbarui kombinasi yang sudah ada. Update menetapkan saldo akhir dan mencatat selisih sebagai <strong>ADJIN</strong> atau <strong>ADJOUT</strong> pada ledger.</p>
-                <a class="btn btn-outline-primary btn-sm mb-3" href="<?= base_url('stock/import/template') ?>"><i class="fas fa-download mr-1"></i>Unduh Template CSV</a>
+                <a class="btn btn-outline-primary btn-sm mb-3" id="stock-import-template" href="<?= base_url('stock/import/template') ?>"><i class="fas fa-download mr-1"></i>Unduh Template CSV</a>
                 <div class="form-group">
                     <label for="stock-import-mode">Mode impor</label>
                     <select class="form-control" id="stock-import-mode">
                         <option value="sync" selected>Sinkronkan (update yang sudah ada dan tambah yang belum ada)</option>
                         <option value="add">Tambah data baru (hanya kombinasi stok yang belum ada)</option>
                         <option value="update">Update stok yang sudah ada (hanya kombinasi stok yang sudah terdaftar)</option>
+                        <option value="opening">Saldo awal cut-over (qty + nilai persediaan)</option>
                     </select>
                     <small class="form-text text-muted">Kombinasi ditentukan dari kode barang, gudang, nomor lot, dan tanggal expired.</small>
+                </div>
+                <div class="form-group d-none" id="stock-opening-cutoff-wrap">
+                    <label for="stock-opening-cutoff">Tanggal saldo per</label>
+                    <input type="date" class="form-control" id="stock-opening-cutoff" value="2026-12-31">
+                    <small class="form-text text-muted">Tanggal harus satu hari sebelum transaksi pertama di sistem baru.</small>
                 </div>
                 <div class="form-group">
                     <label for="stock-import-file">File CSV (maksimal 10 MB dan 5.000 baris)</label>
                     <input type="file" class="form-control-file" id="stock-import-file" accept=".csv,text/csv">
-                                    <small class="form-text text-muted">Format batch: id, kd_barang, gudang_id, no_lot, expired_date, qty_on_hand, qty_reserved, created_at, update_at. Pencocokan memakai kode barang, gudang, lot, dan expired; kolom id dan qty_reserved pada file hanya informasi. Reservasi dihitung dari SO yang belum selesai. Impor ditolak jika qty fisik lebih kecil daripada reservasi aktif. Tanggal boleh YYYY-MM-DD atau DD/MM/YYYY.</small>
+                    <small class="form-text text-muted" id="stock-import-help">Format batch: id, kd_barang, gudang_id, no_lot, expired_date, qty_on_hand, qty_reserved, created_at, update_at. Pencocokan memakai kode barang, gudang, lot, dan expired; kolom id dan qty_reserved pada file hanya informasi. Reservasi dihitung dari SO yang belum selesai.</small>
                 </div>
                 <div id="stock-import-result" class="mt-3"></div>
             </div>
@@ -329,10 +335,13 @@
         formData.append('file', input.files[0]);
         formData.append('apply', apply ? '1' : '0');
         formData.append('mode', document.getElementById('stock-import-mode').value);
+        var openingMode = document.getElementById('stock-import-mode').value === 'opening';
+        var endpoint = openingMode ? '/opening/import' : '/import';
+        if (openingMode) formData.append('cutoff_date', document.getElementById('stock-opening-cutoff').value);
         result.innerHTML = '<div class="text-info"><i class="fas fa-spinner fa-spin mr-1"></i>' + (apply ? 'Menerapkan data...' : 'Memvalidasi file...') + '</div>';
         applyButton.disabled = true;
 
-        fetch(STOCK_URL + '/import', {method: 'POST', body: formData})
+        fetch(STOCK_URL + endpoint, {method: 'POST', body: formData})
             .then(function(response) { return response.json().then(function(data) { if (!response.ok) throw new Error(data.message || 'Permintaan gagal.'); return data; }); })
             .then(function(data) {
                 if (data.status !== 'ok') throw new Error(data.message || 'Impor gagal.');
@@ -355,8 +364,9 @@
                         + data.errors.map(function(row) { return '<tr><td>' + esc(row.baris) + '</td><td>' + esc(row.kd_barang || '-') + '</td><td>' + esc(row.pesan) + '</td></tr>'; }).join('') + '</tbody></table></div>';
                 }
                 if (data.rows && data.rows.length) {
-                    html += '<div class="table-responsive"><table class="table table-sm table-striped"><thead><tr><th>Baris</th><th>Kode</th><th>Gudang</th><th>Lot</th><th>Expired</th><th class="text-right">Qty akhir</th></tr></thead><tbody>'
-                        + data.rows.map(function(row) { return '<tr><td>' + esc(row.line) + '</td><td>' + esc(row.kd_barang) + '</td><td>' + esc(row.gudang_id) + '</td><td>' + esc(row.no_lot) + '</td><td>' + esc(row.expired_date) + '</td><td class="text-right">' + num(row.qty_on_hand) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+                    var openingPreview = document.getElementById('stock-import-mode').value === 'opening';
+                    html += '<div class="table-responsive"><table class="table table-sm table-striped"><thead><tr><th>Baris</th><th>Kode</th><th>Gudang</th><th>Lot</th><th>Expired</th><th class="text-right">Qty</th>' + (openingPreview ? '<th class="text-right">Nilai persediaan</th><th class="text-right">HPP satuan</th>' : '') + '</tr></thead><tbody>'
+                            + data.rows.map(function(row) { return '<tr><td>' + esc(row.line) + '</td><td>' + esc(row.kd_barang) + '</td><td>' + esc(row.gudang_id) + '</td><td>' + esc(row.no_lot) + '</td><td>' + esc(row.expired_date) + '</td><td class="text-right">' + num(row.qty_on_hand) + '</td>' + (openingPreview ? '<td class="text-right">' + num(row.inventory_value) + '</td><td class="text-right">' + num(row.unit_cost) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>';
                     if (data.total_valid > data.rows.length) html += '<div class="small text-muted">Menampilkan 100 baris pertama dari ' + num(data.total_valid) + '.</div>';
                 }
                 result.innerHTML = html;
@@ -418,6 +428,12 @@
         document.getElementById('stock-import-mode').addEventListener('change', function() {
             document.getElementById('stock-import-result').innerHTML = '';
             document.getElementById('btn-apply-stock-import').disabled = true;
+            var opening = this.value === 'opening';
+            document.getElementById('stock-opening-cutoff-wrap').classList.toggle('d-none', !opening);
+            document.getElementById('stock-import-template').href = opening ? '<?= base_url('stock/opening/template') ?>' : '<?= base_url('stock/import/template') ?>';
+            document.getElementById('stock-import-help').textContent = opening
+                ? 'Header saldo awal: kd_barang, gudang_id, no_lot, expired_date, qty_on_hand, nilai_persediaan. Nilai persediaan adalah total nilai untuk qty pada baris tersebut. Mode ini hanya dapat diterapkan saat batch dan ledger stok kosong.'
+                : 'Format batch: id, kd_barang, gudang_id, no_lot, expired_date, qty_on_hand, qty_reserved, created_at, update_at. Kolom id dan qty_reserved pada file hanya informasi; reservasi dihitung dari SO yang belum selesai.';
         });
 
         loadItems();

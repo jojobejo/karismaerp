@@ -96,6 +96,8 @@ class M_SalesOrder extends CI_Model
     public function __construct()
     {
         parent::__construct();
+        $this->load->library('Stock_cost_schema');
+        $this->stock_cost_schema->ensure();
         $this->_ensure_columns();
     }
 
@@ -2525,6 +2527,7 @@ class M_SalesOrder extends CI_Model
                 $fd['is_below_pricelist'] = $plFlags['is_below_pricelist'];
             }
             $this->db->insert('tbso_faktur_detail', $fd);
+            $invoiceDetailId = (int)$this->db->insert_id();
 
             $exp_normalized = $this->_normalizeDate($item['expired_date'] ?? '');
 
@@ -2562,8 +2565,11 @@ class M_SalesOrder extends CI_Model
                     'expired_date' => $exp_normalized,
                     'qty'          => $qty_item,
                     'tipe'         => 'OUT',
-                    'ref_no'       => $so['no_so'],
-                    'ref_type'     => 'FAKTUR PENJUALAN',
+                    'unit_cost'    => (float)($item['hrg_pokok'] ?? 0),
+                    'inventory_value' => round($qty_item * (float)($item['hrg_pokok'] ?? 0), 2),
+                    'source_detail_id' => $invoiceDetailId,
+                    'ref_no'       => $no_faktur,
+                    'ref_type'     => 'FAKTUR_PENJUALAN',
                     'created_at'   => date('Y-m-d H:i:s'),
                 ]);
             } catch (Exception $e) {
@@ -3103,6 +3109,13 @@ class M_SalesOrder extends CI_Model
             // 1. Hapus baris faktur detail
             $this->db->delete('tbso_faktur_detail', ['id' => $fd['id']]);
 
+            // Hapus gerakan OUT lama yang tepat sebelum mencatat pembalikan.
+            if ($this->db->field_exists('source_detail_id', 'tberp_stock_ledger')) {
+                $this->db->where('source_detail_id', (int)$fd['id'])
+                    ->where('tipe', 'OUT')
+                    ->delete('tberp_stock_ledger');
+            }
+
             // 2. Kembalikan stok fisik (IN) + tambah kembali qty_reserved
             $this->db->select('id');
             $this->db->from('tberp_stock_batch');
@@ -3129,6 +3142,9 @@ class M_SalesOrder extends CI_Model
                 'expired_date' => $exp,
                 'qty'          => $qty,
                 'tipe'         => 'IN',
+                'unit_cost'    => (float)($fd['hrg_pokok'] ?? 0),
+                'inventory_value' => round($qty * (float)($fd['hrg_pokok'] ?? 0), 2),
+                'source_detail_id' => (int)$fd['id'],
                 'ref_no'       => $so['no_so'],
                 'ref_type'     => 'REPOST_FAKTUR',
                 'created_at'   => date('Y-m-d H:i:s'),

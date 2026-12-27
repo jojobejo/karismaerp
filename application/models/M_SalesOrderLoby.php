@@ -14,6 +14,8 @@ class M_SalesOrderLoby extends CI_Model
     public function __construct()
     {
         parent::__construct();
+        $this->load->library('Stock_cost_schema');
+        $this->stock_cost_schema->ensure();
         $this->_ensure_columns();
     }
 
@@ -935,6 +937,7 @@ class M_SalesOrderLoby extends CI_Model
                 'create_by'           => $faktur_header['create_by'],
             ];
             $this->db->insert('tbso_faktur_detail', $fd);
+            $invoiceDetailId = (int)$this->db->insert_id();
 
             $exp_normalized = $this->_normalizeDate($item['expired_date'] ?? '');
 
@@ -967,6 +970,9 @@ class M_SalesOrderLoby extends CI_Model
                 'expired_date' => $exp_normalized,
                 'qty'          => $qty_item,
                 'tipe'         => 'OUT',
+                'unit_cost'    => (float)($item['hrg_pokok'] ?? 0),
+                'inventory_value' => round($qty_item * (float)($item['hrg_pokok'] ?? 0), 2),
+                'source_detail_id' => $invoiceDetailId,
                 'ref_no'       => $so['no_so'],
                 'ref_type'     => 'FAKTUR PENJUALAN LOBY',
                 'created_at'   => date('Y-m-d H:i:s'),

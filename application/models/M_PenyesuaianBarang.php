@@ -12,6 +12,8 @@ class M_PenyesuaianBarang extends CI_Model
     {
         parent::__construct();
         $this->load->database();
+        $this->load->library('Stock_cost_schema');
+        $this->stock_cost_schema->ensure();
     }
 
     /**
@@ -379,15 +381,29 @@ class M_PenyesuaianBarang extends CI_Model
      * Ambil HPP barang dari perhitungan Kartu Stok Gudang (Moving Average)
      * Mengikuti kalkulasi laporan kartu stok gudang (IN: LPB & Retur, OUT: Faktur)
      */
-    public function get_item_hpp($kd_barang, $id_gudang = null)
+    public function get_item_hpp($kd_barang, $id_gudang = null, $as_of_date = null)
     {
         $kd_barang = trim((string)$kd_barang);
         if ($kd_barang === '') {
             return 0.0;
         }
+        $asOfDate = null;
+        if ($as_of_date !== null && trim((string)$as_of_date) !== '') {
+            $timestamp = strtotime((string)$as_of_date);
+            if ($timestamp !== false) $asOfDate = date('Y-m-d', $timestamp);
+        }
 
         // 1. Ambil transaksi IN dari Penerimaan Barang (LPB)
-        $in_query = "SELECT l.tgl_sj AS tanggal, ld.qty_diterima AS qty, ld.harga_satuan AS harga, 'IN' AS type
+        $in_query = "SELECT l.tgl_sj AS tanggal, ld.qty_diterima AS qty,
+                            COALESCE(NULLIF(ld.harga_satuan, 0),
+                                (SELECT NULLIF(pp.harga_satuan_kecil_exclude, 0)
+                                 FROM tbpo_detail_po pp
+                                 WHERE pp.no_po = l.no_po AND pp.kd_po = l.kd_po AND pp.kd_barang = ld.kd_barang
+                                 ORDER BY pp.id_det_po DESC LIMIT 1),
+                                (SELECT NULLIF(pp.harga_satuan_exclude, 0)
+                                 FROM tbpo_detail_po pp
+                                 WHERE pp.no_po = l.no_po AND pp.kd_po = l.kd_po AND pp.kd_barang = ld.kd_barang
+                                 ORDER BY pp.id_det_po DESC LIMIT 1), 0) AS harga, 'IN' AS type
                      FROM tb_lpb l
                      JOIN tb_lpb_detail ld ON l.id_lpb = ld.id_lpb
                      WHERE ld.kd_barang = ? AND l.status_lpb = 1";
@@ -396,18 +412,55 @@ class M_PenyesuaianBarang extends CI_Model
             $in_query .= " AND l.gudang_id = ?";
             $params_in[] = $id_gudang;
         }
+        if ($asOfDate !== null) {
+            $in_query .= " AND l.tgl_sj <= ?";
+            $params_in[] = $asOfDate;
+        }
         $in_tx = $this->db->query($in_query, $params_in)->result_array();
 
+        // Saldo awal cut-over membawa kuantitas dan nilai awal ke moving average.
+        if ($this->db->table_exists('tberp_stock_ledger') && $this->db->field_exists('inventory_value', 'tberp_stock_ledger')) {
+            $opening_query = "SELECT DATE(created_at) AS tanggal, qty, unit_cost AS harga,
+                                     inventory_value AS nilai_transaksi, 'IN' AS type
+                              FROM tberp_stock_ledger
+                              WHERE kd_barang = ? AND tipe = 'SALDO_AWAL'
+                                AND ref_type = 'OPENING_BALANCE' AND qty > 0";
+            $opening_params = [$kd_barang];
+            if (!empty($id_gudang)) {
+                $opening_query .= " AND gudang_id = ?";
+                $opening_params[] = $id_gudang;
+            }
+            if ($asOfDate !== null) {
+                $opening_query .= " AND DATE(created_at) <= ?";
+                $opening_params[] = $asOfDate;
+            }
+            $in_tx = array_merge($this->db->query($opening_query, $opening_params)->result_array(), $in_tx);
+        }
+
         // 2. Ambil transaksi IN dari Retur Penjualan
-        $retur_query = "SELECT r.tanggal_retur AS tanggal, rd.qty_retur AS qty, rd.harga_satuan AS harga, 'IN' AS type
+        $retur_query = "SELECT r.tanggal_retur AS tanggal, rd.qty_retur AS qty,
+                               COALESCE((
+                                   SELECT fd.hrg_pokok
+                                   FROM tbso_faktur_detail fd
+                                   WHERE fd.no_faktur = rd.no_faktur
+                                     AND fd.kd_barang = ?
+                                     AND (fd.no_lot = rd.no_batch OR rd.no_batch IS NULL OR rd.no_batch = '')
+                                   ORDER BY fd.id DESC LIMIT 1
+                               ), 0) AS harga, 'IN' AS type
                         FROM tbrp_retur_penjualan_header r
                         JOIN tbrp_retur_penjualan_detail rd ON r.id_retur = rd.id_retur
-                        JOIN tbpo_barang b ON (TRIM(LOWER(rd.nama_barang)) = TRIM(LOWER(b.nama_barang)))
-                        WHERE b.kode_barang = ? AND r.status_retur NOT IN ('ditolak', 'batal')";
-        $params_retur = [$kd_barang];
+                        WHERE (rd.kd_barang = ? OR (rd.kd_barang IS NULL AND EXISTS (
+                            SELECT 1 FROM tbpo_barang b
+                            WHERE b.kode_barang = ? AND TRIM(LOWER(rd.nama_barang)) = TRIM(LOWER(b.nama_barang))
+                        ))) AND r.status_retur NOT IN ('ditolak', 'batal')";
+        $params_retur = [$kd_barang, $kd_barang, $kd_barang];
         if (!empty($id_gudang)) {
             $retur_query .= " AND r.gudang_id = ?";
             $params_retur[] = $id_gudang;
+        }
+        if ($asOfDate !== null) {
+            $retur_query .= " AND r.tanggal_retur <= ?";
+            $params_retur[] = $asOfDate;
         }
         $retur_tx = $this->db->query($retur_query, $params_retur)->result_array();
 
@@ -423,9 +476,35 @@ class M_PenyesuaianBarang extends CI_Model
             $out_query .= " AND f.gudang_id = ?";
             $params_out[] = $id_gudang;
         }
+        if ($asOfDate !== null) {
+            $out_query .= " AND f.tanggal_faktur <= ?";
+            $params_out[] = $asOfDate;
+        }
         $out_tx = $this->db->query($out_query, $params_out)->result_array();
 
-        $txs = array_merge($all_in, $out_tx);
+        // Penyesuaian qty tanpa harga mempertahankan moving average yang berlaku.
+        $adjustment_tx = [];
+        if ($this->db->table_exists('tbkeu_penyesuaian_barang') && $this->db->table_exists('tbkeu_penyesuaian_barang_detail')) {
+            $adjustment_query = "SELECT pb.tanggal AS tanggal, ABS(pbd.jumlah) AS qty, 0 AS harga,
+                                        CASE WHEN pbd.jumlah > 0 THEN 'IN' ELSE 'OUT' END AS type
+                                 FROM tbkeu_penyesuaian_barang pb
+                                 JOIN tbkeu_penyesuaian_barang_detail pbd ON pbd.id_penyesuaian = pb.id_penyesuaian
+                                 WHERE pbd.kd_barang = ? AND pb.status = 'POSTED' AND pbd.jumlah <> 0";
+            $adjustment_params = [$kd_barang];
+            if (!empty($id_gudang)) {
+                $adjustment_query .= " AND IF(pbd.jumlah > 0,
+                    IF(pb.id_gudang_ke IS NOT NULL AND pb.id_gudang_ke > 0, pb.id_gudang_ke, pb.id_gudang_dari),
+                    IF(pb.id_gudang_dari IS NOT NULL AND pb.id_gudang_dari > 0, pb.id_gudang_dari, pb.id_gudang_ke)) = ?";
+                $adjustment_params[] = $id_gudang;
+            }
+            if ($asOfDate !== null) {
+                $adjustment_query .= " AND pb.tanggal <= ?";
+                $adjustment_params[] = $asOfDate;
+            }
+            $adjustment_tx = $this->db->query($adjustment_query, $adjustment_params)->result_array();
+        }
+
+        $txs = array_merge($all_in, $out_tx, $adjustment_tx);
 
         if (!empty($txs)) {
             usort($txs, function($a, $b) {
@@ -446,8 +525,12 @@ class M_PenyesuaianBarang extends CI_Model
                 $harga = (float)$tx['harga'];
 
                 if ($tx['type'] === 'IN') {
+                    if ($harga <= 0) $harga = $average_hpp;
                     $qty_saldo += $qty;
-                    $nilai_saldo += ($qty * $harga);
+                    $nilaiMasuk = isset($tx['nilai_transaksi'])
+                        ? (float)$tx['nilai_transaksi']
+                        : ($qty * $harga);
+                    $nilai_saldo += $nilaiMasuk;
                     if ($qty_saldo > 0) {
                         $average_hpp = $nilai_saldo / $qty_saldo;
                     }
@@ -464,20 +547,20 @@ class M_PenyesuaianBarang extends CI_Model
 
         // Fallback jika belum ada pergerakan di kartu stok:
         // Cek harga pembelian terakhir di LPB detail
-        $last_lpb = $this->db->select('harga_satuan')
-            ->from('tb_lpb_detail')
-            ->where('kd_barang', $kd_barang)
-            ->where('harga_satuan >', 0)
-            ->order_by('id_detail_lpb', 'DESC')
-            ->limit(1)
-            ->get()
-            ->row_array();
+        $this->db->select('ld.harga_satuan')
+            ->from('tb_lpb_detail ld')
+            ->join('tb_lpb l', 'l.id_lpb = ld.id_lpb', 'inner')
+            ->where('ld.kd_barang', $kd_barang)
+            ->where('ld.harga_satuan >', 0)
+            ->where('l.status_lpb', 1);
+        if ($asOfDate !== null) $this->db->where('l.tgl_sj <=', $asOfDate);
+        $last_lpb = $this->db->order_by('l.tgl_sj', 'DESC')->order_by('ld.id_detail_lpb', 'DESC')->limit(1)->get()->row_array();
         if ($last_lpb && (float)$last_lpb['harga_satuan'] > 0) {
             return (float)$last_lpb['harga_satuan'];
         }
 
         // Cek tb_barang_hpp_average
-        if ($this->db->table_exists('tb_barang_hpp_average')) {
+        if ($asOfDate === null && $this->db->table_exists('tb_barang_hpp_average')) {
             $hppRow = $this->db->select('hpp_avg_dpp')->where('kd_barang', $kd_barang)->limit(1)->get('tb_barang_hpp_average')->row_array();
             if ($hppRow && (float)$hppRow['hpp_avg_dpp'] > 0) {
                 return (float)$hppRow['hpp_avg_dpp'];
@@ -485,7 +568,7 @@ class M_PenyesuaianBarang extends CI_Model
         }
 
         // Cek tbso_sales_order_detail
-        if ($this->db->table_exists('tbso_sales_order_detail')) {
+        if ($asOfDate === null && $this->db->table_exists('tbso_sales_order_detail')) {
             $soStmt = $this->db->select('hrg_pokok')->where('kd_barang', $kd_barang)->where('hrg_pokok >', 0)->order_by('id', 'DESC')->limit(1)->get('tbso_sales_order_detail')->row_array();
             if ($soStmt && (float)$soStmt['hrg_pokok'] > 0) {
                 return (float)$soStmt['hrg_pokok'];
@@ -500,7 +583,7 @@ class M_PenyesuaianBarang extends CI_Model
                 $totalHppPaket = 0.0;
                 foreach ($details as $det) {
                     $qtyKomponen = (float)($det['qty_komponen'] ?? 1);
-                    $hppKomponen = $this->get_item_hpp($det['kode_barang_komponen'], $id_gudang);
+                    $hppKomponen = $this->get_item_hpp($det['kode_barang_komponen'], $id_gudang, $asOfDate);
                     $totalHppPaket += ($qtyKomponen * $hppKomponen);
                 }
                 if ($totalHppPaket > 0) {
