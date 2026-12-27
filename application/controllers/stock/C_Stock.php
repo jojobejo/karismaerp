@@ -7,8 +7,6 @@ class C_Stock extends CI_Controller
     {
         parent::__construct();
         $this->load->model('M_Stock');
-        $this->load->model('M_LaporanPurchasing');
-        $this->M_LaporanPurchasing->ensure_schema();
         $this->load->library('session');
         $this->load->helper(['url', 'login_auth', 'stock_buffer_auth']);
         is_logged_in();

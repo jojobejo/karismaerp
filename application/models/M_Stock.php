@@ -98,17 +98,22 @@ class M_Stock extends CI_Model
 
     private function _ledgerItemSql($filters, &$params, $forCount = false)
     {
+        $itemFilters = $filters;
+        $search = trim((string)($itemFilters['search'] ?? ''));
+        unset($itemFilters['search']);
         $snapshotParams = [];
-        $snapshotSql = $this->_ledgerSnapshotSql($this->_ledgerSnapshotFilterSql($filters, $snapshotParams));
+        $snapshotWhere = $this->_ledgerSnapshotFilterSql($itemFilters, $snapshotParams);
+        if ($search !== '') {
+            $snapshotWhere .= ($snapshotWhere === '' ? 'WHERE ' : ' AND ')
+                . 'l.kd_barang IN (SELECT b_search.kode_barang FROM tbpo_barang b_search WHERE b_search.kode_barang LIKE ? OR b_search.nama_barang LIKE ?)';
+            $snapshotParams[] = '%' . $search . '%';
+            $snapshotParams[] = '%' . $search . '%';
+        }
+        $snapshotSql = $this->_ledgerSnapshotSql($snapshotWhere);
         $params = array_merge($params, $snapshotParams);
         $isiExpr = $this->_isiExpr();
 
         $where = ["(b.is_active = 'F' OR b.is_active IS NULL OR s.ledger_qty_on_hand <> 0)"];
-        if (!empty($filters['search'])) {
-            $where[] = '(s.kd_barang LIKE ? OR b.nama_barang LIKE ?)';
-            $params[] = '%' . $filters['search'] . '%';
-            $params[] = '%' . $filters['search'] . '%';
-        }
         $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
         $select = $forCount ? 'COUNT(*) AS total' : "

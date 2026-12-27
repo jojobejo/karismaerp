@@ -386,12 +386,16 @@
 
         document.getElementById('filter-search').addEventListener('input', function() {
             clearTimeout(searchTimer);
-            searchTimer = setTimeout(reloadFirstPage, 350);
+            searchTimer = setTimeout(function() {
+                page = 1;
+                loadItems();
+            }, 350);
         });
 
         document.getElementById('btn-reset-search').addEventListener('click', function() {
             document.getElementById('filter-search').value = '';
-            reloadFirstPage();
+            page = 1;
+            loadItems();
         });
 
         document.getElementById('btn-prev-page').addEventListener('click', function() {
