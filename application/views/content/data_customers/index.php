@@ -213,10 +213,6 @@
                                                                 </div>
                                                             </div>
                                                             <div class="form-group row mb-2">
-                                                                <label class="col-sm-5 col-form-label col-form-label-sm">Kategori :</label>
-                                                                <div class="col-sm-7"><input type="text" name="kategori" id="kategori" class="form-control form-control-sm field-input" readonly></div>
-                                                            </div>
-                                                            <div class="form-group row mb-2">
                                                                 <label class="col-sm-5 col-form-label col-form-label-sm">NIK / Paspor :</label>
                                                                 <div class="col-sm-7"><input type="text" name="nik_paspor" id="nik_paspor" class="form-control form-control-sm field-input" readonly></div>
                                                             </div>
@@ -742,7 +738,6 @@
             $('#jenis').append(new Option(jenisRaw, jenisValue, false, false));
         }
         $('#jenis').val(jenisValue);
-        $('#kategori').val(data.kategori || '');
         $('#nik_paspor').val(data.nik_paspor || '');
         $('#npwp').val(data.npwp || '');
         $('#brn').val(data.brn || '');
@@ -982,7 +977,7 @@
             </div>
             <form id="formCustomerImport" enctype="multipart/form-data">
                 <div class="modal-body">
-                    <div class="alert alert-info small"><strong>Petunjuk:</strong> Impor mencocokkan customer berdasarkan <code>kode</code>. Kolom CSV: <code>kode</code> → Kode Customer, <code>perusahaan</code> → Nama Kios/Usaha, <code>kontak</code> → Kontak Person, <code>alamat1</code> → Alamat, <code>kota</code> → Kota, <code>kategori</code> → Kategori, <code>bataskredit</code> → Plafon. Gunakan mode Update agar plafon customer yang sudah ada diperbarui.</div>
+                    <div class="alert alert-info small"><strong>Petunjuk:</strong> Impor mencocokkan customer berdasarkan <code>kode</code>. Kolom CSV: <code>kode</code> → Kode Customer, <code>perusahaan</code> → Nama Kios/Usaha, <code>kontak</code> → Kontak Person, <code>alamat1</code> → Alamat, <code>kota</code> → Kota, <code>bataskredit</code> → Plafon. Klasifikasi Sales menggunakan kolom Sales pada data customer.</div>
                     <div class="form-group">
                         <label for="customerImportMode">Jenis Import</label>
                         <select class="form-control" name="mode" id="customerImportMode"><option value="update">Update customer yang sudah ada</option><option value="add">Tambah customer baru</option></select>

@@ -22,7 +22,7 @@ class Data_customers extends CI_Controller
         $hasCollectionCol = $this->db->field_exists('nama_collection', 'tb_customer');
         $collectionSelect = $hasCollectionCol ? "COALESCE(nama_collection, '') AS nama_collection," : "'' AS nama_collection,";
         $optionalFields = [
-            'fax', 'mobile', 'email', 'website', 'jenis', 'kategori',
+            'fax', 'mobile', 'email', 'website', 'jenis',
             'nik_paspor', 'npwp', 'brn', 'alamat', 'kota', 'zip', 'negara', 'alamat_pengiriman',
             'kota_pengiriman', 'zip_pengiriman', 'negara_pengiriman', 'kontak_person2',
             'kontak_person3', 'catatan', 'tidak_aktif',
@@ -128,7 +128,7 @@ class Data_customers extends CI_Controller
         $hasCollectionCol = $this->db->field_exists('nama_collection', 'tb_customer');
         $collectionSelect = $hasCollectionCol ? "COALESCE(nama_collection, '') AS nama_collection," : "'' AS nama_collection,";
         $optionalFields = [
-            'fax', 'mobile', 'email', 'website', 'jenis', 'kategori',
+            'fax', 'mobile', 'email', 'website', 'jenis',
             'nik_paspor', 'npwp', 'brn', 'alamat', 'kota', 'zip', 'negara', 'alamat_pengiriman',
             'kota_pengiriman', 'zip_pengiriman', 'negara_pengiriman', 'kontak_person2',
             'kontak_person3', 'catatan', 'tidak_aktif',
@@ -197,7 +197,7 @@ class Data_customers extends CI_Controller
         }
 
         $fieldMap = [
-            'fax', 'mobile', 'email', 'website', 'jenis', 'kategori',
+            'fax', 'mobile', 'email', 'website', 'jenis',
             'nik_paspor', 'npwp', 'brn', 'alamat', 'kota', 'zip', 'negara',
             'alamat_pengiriman', 'kota_pengiriman', 'zip_pengiriman', 'negara_pengiriman',
             'kontak_person2', 'kontak_person3', 'catatan', 'tidak_aktif',
@@ -322,7 +322,6 @@ class Data_customers extends CI_Controller
             'kontak' => 'nama_customer',
             'alamat1' => 'alamat',
             'kota' => 'kota',
-            'kategori' => 'kategori',
             'bataskredit' => 'plafon_aktif',
         ];
         foreach ($headers as $i => $header) {
@@ -389,7 +388,7 @@ class Data_customers extends CI_Controller
 
     private function _customer_import_columns()
     {
-        $columns = ['kd_customer', 'nama_customer', 'nama_kios', 'nama_sales', 'nama_collection', 'kd_rute', 'telp1', 'telp2', 'plafon_aktif', 'alamat_kios', 'titik_poin', 'regional', 'jam_buka_tutup', 'karakteristik_kios', 'fax', 'mobile', 'email', 'website', 'jenis', 'kategori', 'nik_paspor', 'npwp', 'brn', 'alamat', 'kota', 'zip', 'negara', 'alamat_pengiriman', 'kota_pengiriman', 'zip_pengiriman', 'negara_pengiriman', 'kontak_person2', 'kontak_person3', 'catatan', 'tidak_aktif'];
+        $columns = ['kd_customer', 'nama_customer', 'nama_kios', 'nama_sales', 'nama_collection', 'kd_rute', 'telp1', 'telp2', 'plafon_aktif', 'alamat_kios', 'titik_poin', 'regional', 'jam_buka_tutup', 'karakteristik_kios', 'fax', 'mobile', 'email', 'website', 'jenis', 'nik_paspor', 'npwp', 'brn', 'alamat', 'kota', 'zip', 'negara', 'alamat_pengiriman', 'kota_pengiriman', 'zip_pengiriman', 'negara_pengiriman', 'kontak_person2', 'kontak_person3', 'catatan', 'tidak_aktif'];
         return array_values(array_filter($columns, function ($field) {
             // Kolom NIK selalu ditampilkan pada template agar pengguna dapat menyiapkannya.
             return in_array($field, ['kd_customer', 'nik_paspor'], true) || $this->db->field_exists($field, 'tb_customer');
@@ -399,7 +398,7 @@ class Data_customers extends CI_Controller
     /** Header CSV ringkas untuk pembaruan customer dan plafon. */
     private function _customer_import_template_columns()
     {
-        return ['kode', 'perusahaan', 'kontak', 'alamat1', 'kota', 'kategori', 'bataskredit'];
+        return ['kode', 'perusahaan', 'kontak', 'alamat1', 'kota', 'bataskredit'];
     }
 
     public function delete()

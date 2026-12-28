@@ -240,7 +240,12 @@
                                 <div class="form-group row form-group-zahir">
                                     <label class="col-sm-3 col-form-label">Disetor Oleh : <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
-                                        <input type="text" class="form-control form-control-zahir w-100" name="diterima_dari" id="diterima_dari" value="<?= $header ? htmlspecialchars($header['diterima_dari']) : '' ?>" placeholder="Ketik nama penyetor..." required>
+                                        <input type="text" class="form-control form-control-zahir" name="diterima_dari" id="diterima_dari" list="diterima_dari_user_options" autocomplete="off" value="<?= $header ? html_escape($header['diterima_dari']) : '' ?>" placeholder="Ketik nama lengkap penyetor..." required>
+                                        <datalist id="diterima_dari_user_options">
+                                            <?php foreach (($recipient_users ?? []) as $user): ?>
+                                                <option value="<?= html_escape($user['nama_lngkp']) ?>" label="<?= html_escape($user['username']) ?>"></option>
+                                            <?php endforeach; ?>
+                                        </datalist>
                                     </div>
                                 </div>
 

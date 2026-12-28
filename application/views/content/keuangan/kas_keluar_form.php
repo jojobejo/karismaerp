@@ -240,7 +240,12 @@
                                 <div class="form-group row form-group-zahir">
                                     <label class="col-sm-3 col-form-label">Penerima : <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
-                                        <input type="text" class="form-control form-control-zahir w-100" name="penerima" id="penerima" value="<?= $header ? htmlspecialchars($header['penerima']) : '' ?>" placeholder="Ketik nama penerima..." required>
+                                        <input type="text" class="form-control form-control-zahir" name="penerima" id="penerima" list="penerima_user_options" autocomplete="off" placeholder="Ketik nama lengkap penerima..." value="<?= $header ? html_escape($header['penerima']) : '' ?>" required>
+                                        <datalist id="penerima_user_options">
+                                            <?php foreach (($recipient_customers ?? []) as $user): ?>
+                                                <option value="<?= html_escape($user['nama_lngkp']) ?>" label="<?= html_escape($user['username']) ?>"></option>
+                                            <?php endforeach; ?>
+                                        </datalist>
                                     </div>
                                 </div>
 

@@ -64,6 +64,18 @@ class C_KasMasuk extends CI_Controller
             ->get('tbkeu_akun')
             ->result_array();
 
+        $this->db->select('username, nama_lngkp')
+            ->from('tb_users')
+            ->where('nama_lngkp IS NOT NULL', null, false)
+            ->where("TRIM(nama_lngkp) != ''", null, false);
+        if ($this->db->field_exists('status', 'tb_users')) {
+            $this->db->where('status', 1);
+        }
+        $data['recipient_users'] = $this->db
+            ->order_by('nama_lngkp', 'ASC')
+            ->get()
+            ->result_array();
+
         $data['header'] = null;
         $data['next_ref'] = $this->M_KasMasuk->generate_ref_no();
 

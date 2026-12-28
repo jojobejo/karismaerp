@@ -622,12 +622,41 @@ function fmtNum(n, dec) {
     return (parseFloat(n)||0).toLocaleString('id-ID', {minimumFractionDigits:dec, maximumFractionDigits:dec});
 }
 function parseHargaInput(value) {
-    var cleaned = String(value || '').replace(/[^\d]/g, '');
-    return cleaned === '' ? 0 : parseFloat(cleaned);
+    if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+
+    var cleaned = String(value || '').trim().replace(/[^\d,.\-]/g, '');
+    if (cleaned === '' || cleaned === '-') return 0;
+
+    var lastComma = cleaned.lastIndexOf(',');
+    var lastDot = cleaned.lastIndexOf('.');
+    if (lastComma >= 0 && lastDot >= 0) {
+        if (lastComma > lastDot) {
+            cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+        } else {
+            cleaned = cleaned.replace(/,/g, '');
+        }
+    } else {
+        var separator = lastComma >= 0 ? ',' : (lastDot >= 0 ? '.' : '');
+        if (separator !== '') {
+            var count = cleaned.split(separator).length - 1;
+            var decimalDigits = cleaned.length - cleaned.lastIndexOf(separator) - 1;
+            var fractionalPart = cleaned.substring(cleaned.lastIndexOf(separator) + 1);
+            var isThousandsSeparator = count > 1 || (separator === '.' && decimalDigits === 3)
+                || (separator === ',' && decimalDigits === 3 && /^0+$/.test(fractionalPart));
+            if (isThousandsSeparator) {
+                cleaned = cleaned.split(separator).join('');
+            } else {
+                cleaned = cleaned.replace(separator, '.');
+            }
+        }
+    }
+
+    var parsed = Number(cleaned);
+    return Number.isFinite(parsed) ? parsed : 0;
 }
 function formatHargaInput(value) {
     var number = parseHargaInput(value);
-    return number > 0 ? number.toLocaleString('id-ID', {maximumFractionDigits:0}) : '';
+    return number > 0 ? number.toLocaleString('id-ID', {minimumFractionDigits:0, maximumFractionDigits:2}) : '';
 }
 function formatTgl(ymd) {
     if (!ymd) return '-';
@@ -899,7 +928,6 @@ function bindBaris(idx) {
     var elHarga = document.getElementById('hrg_'+idx);
     if (elHarga) {
         elHarga.addEventListener('input', function() {
-            this.value = formatHargaInput(this.value);
             hitungBaris(idx);
         });
         elHarga.addEventListener('change', function() {
