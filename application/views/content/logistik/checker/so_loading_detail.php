@@ -590,7 +590,7 @@ $(document).ready(function() {
         $.ajax({
             url: '<?= base_url("checker/toggle_so_item_loaded") ?>',
             type: 'POST',
-            data: { id_detail: idDetail, loaded: action, qty_loaded: qtyLoaded },
+            data: { id_detail: idDetail, loaded: action, qty_loaded: qtyLoaded, id_trip: idTrip },
             dataType: 'JSON',
             success: function(response) {
                 if (response.status) {
@@ -646,7 +646,7 @@ $(document).ready(function() {
         $.ajax({
             url: '<?= base_url("checker/selesai_loading_rute") ?>',
             type: 'POST',
-            data: { kd_rute: kdRute, date: '<?= $this->input->get("date", true) ?>' },
+            data: { kd_rute: kdRute, date: '<?= $this->input->get("date", true) ?>', id_trip: idTrip },
             dataType: 'JSON',
             success: function(response) {
                 if (response.status) {

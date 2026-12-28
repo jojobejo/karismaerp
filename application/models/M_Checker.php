@@ -697,15 +697,20 @@ class M_Checker extends CI_Model
         return $ok;
     }
 
-    public function update_route_loading_progress($rute, $tgl_transaksi = null)
+    public function update_route_loading_progress($rute, $tgl_transaksi = null, $id_trip = null)
     {
-        $activity = $this->get_route_loading_activity($rute);
+        $activity = $this->get_route_loading_activity($rute, $id_trip);
         if (!$activity || $activity['status'] !== 'PROSES_LOADING') {
             return false;
         }
 
         $params = [$rute];
         $date_filter = '';
+        $trip_filter = '';
+        if (!empty($id_trip)) {
+            $trip_filter = 'AND so.id_trip = ?';
+            $params[] = (int)$id_trip;
+        }
         if (!empty($tgl_transaksi)) {
             $date_filter = 'AND DATE(so.tanggal_transaksi) = ?';
             $params[] = $tgl_transaksi;
@@ -720,6 +725,7 @@ class M_Checker extends CI_Model
             LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
             WHERE so.status IN ('siap_faktur', 'partial', 'completed')
               AND COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ?
+              {$trip_filter}
               {$date_filter}
               AND COALESCE(sod.qty_siap_faktur, sod.qty) > 0
               AND NOT EXISTS (
@@ -740,9 +746,9 @@ class M_Checker extends CI_Model
             : false;
     }
 
-    public function finish_route_loading($rute)
+    public function finish_route_loading($rute, $id_trip = null)
     {
-        $activity = $this->get_route_loading_activity($rute);
+        $activity = $this->get_route_loading_activity($rute, $id_trip);
         if (!$activity || $activity['status'] !== 'PROSES_LOADING' || empty($activity['waktu_mulai'])) {
             return false;
         }

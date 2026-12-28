@@ -948,11 +948,18 @@ class M_Logistik extends CI_Model
         return $this->db->affected_rows();
     }
 
-    public function has_remaining_so_ready_faktur_by_rute($kd_rute)
+    public function has_remaining_so_ready_faktur_by_rute($kd_rute, $id_trip = null)
     {
         $kd_rute = trim((string)$kd_rute);
         if ($kd_rute === '') {
             return false;
+        }
+
+        $trip_filter = '';
+        $params = [$kd_rute];
+        if (!empty($id_trip)) {
+            $trip_filter = 'AND so.id_trip = ?';
+            $params[] = (int)$id_trip;
         }
 
         $row = $this->db->query("
@@ -968,19 +975,27 @@ class M_Logistik extends CI_Model
                     ON c.kd_customer = so.kd_customer
                 WHERE so.status IN ('siap_faktur', 'partial', 'completed')
                 AND COALESCE(NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'TANPA_RUTE') = ?
+                {$trip_filter}
                 GROUP BY so.id_so
                 HAVING qty_ready_remaining > 0.001
             ) x
-        ", [$kd_rute])->row_array();
+        ", $params)->row_array();
 
         return (int)($row['total'] ?? 0) > 0;
     }
 
-    public function has_so_loading_verification_by_rute($kd_rute)
+    public function has_so_loading_verification_by_rute($kd_rute, $id_trip = null)
     {
         $kd_rute = trim((string)$kd_rute);
         if ($kd_rute === '') {
             return false;
+        }
+
+        $trip_filter = '';
+        $params = [$kd_rute];
+        if (!empty($id_trip)) {
+            $trip_filter = 'AND so.id_trip = ?';
+            $params[] = (int)$id_trip;
         }
 
         $row = $this->db->query("
@@ -991,7 +1006,8 @@ class M_Logistik extends CI_Model
             WHERE so.status = 'sedang_verifikasi'
             AND (COALESCE(so.so_source, 'SALES') <> 'ONLINE' OR COALESCE(so.id_trip, 0) > 0)
             AND COALESCE(NULLIF(so.kd_rute, ''), NULLIF(c.kd_rute, ''), 'TANPA_RUTE') = ?
-        ", [$kd_rute])->row_array();
+            {$trip_filter}
+        ", $params)->row_array();
 
         return (int)($row['total'] ?? 0) > 0;
     }
@@ -9931,11 +9947,18 @@ FROM (
         return $this->db->query($sql, [$kd_po])->result_array();
     }
 
-    public function has_remaining_so_loading_checker_by_rute($kd_rute)
+    public function has_remaining_so_loading_checker_by_rute($kd_rute, $id_trip = null)
     {
         $kd_rute = trim((string)$kd_rute);
         if ($kd_rute === '') {
             return false;
+        }
+
+        $trip_filter = '';
+        $params = [$kd_rute];
+        if (!empty($id_trip)) {
+            $trip_filter = 'AND so.id_trip = ?';
+            $params[] = (int)$id_trip;
         }
 
         // Cek apakah ada item yang TIDAK dimuat (checker_loaded = 2/X)
@@ -9946,6 +9969,7 @@ FROM (
             JOIN tbso_sales_order so ON so.id_so = sd.id_so
             LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
             WHERE COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ?
+            $trip_filter
             AND so.status IN ('siap_faktur', 'partial', 'completed')
             AND COALESCE(sd.qty_siap_faktur, sd.qty) > 0
             AND sd.checker_loaded = 2
@@ -9954,7 +9978,7 @@ FROM (
                 JOIN tbso_faktur_penjualan fp ON fp.no_faktur = dd.kd_faktur
                 WHERE fp.id_so = so.id_so
             )
-        ", [$kd_rute])->row_array();
+        ", $params)->row_array();
 
         if ((int)($ada_ditolak['total'] ?? 0) > 0) {
             return true; // ada yang di-X, blok DO
@@ -9967,6 +9991,7 @@ FROM (
             JOIN tbso_sales_order so ON so.id_so = sd.id_so
             LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
             WHERE COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ?
+            $trip_filter
             AND so.status IN ('siap_faktur', 'partial', 'completed')
             AND COALESCE(sd.qty_siap_faktur, sd.qty) > 0
             AND (sd.checker_loaded IS NULL OR sd.checker_loaded = 0)
@@ -9975,7 +10000,7 @@ FROM (
                 JOIN tbso_faktur_penjualan fp ON fp.no_faktur = dd.kd_faktur
                 WHERE fp.id_so = so.id_so
             )
-        ", [$kd_rute])->row_array();
+        ", $params)->row_array();
 
         return (int)($row['total'] ?? 0) > 0;
     }
@@ -9989,17 +10014,17 @@ FROM (
         if (!$this->get_rute_do($kd_rute)) {
             return false;
         }
-        if ($this->has_so_loading_verification_by_rute($kd_rute)) {
+        if ($this->has_so_loading_verification_by_rute($kd_rute, $id_trip)) {
             return false;
         }
         // Jika $bypass_checks = true, lewati pemeriksaan has_remaining_so_* karena
         // pemanggil sudah melakukan matching eksplisit (skenario: barang tidak termuat
         // sudah di-repost oleh Admin SC dan DO perlu dibuat untuk item yang termuat).
         if (!$bypass_checks) {
-            if ($this->has_remaining_so_ready_faktur_by_rute($kd_rute)) {
+            if ($this->has_remaining_so_ready_faktur_by_rute($kd_rute, $id_trip)) {
                 return false;
             }
-            if ($this->has_remaining_so_loading_checker_by_rute($kd_rute)) {
+            if ($this->has_remaining_so_loading_checker_by_rute($kd_rute, $id_trip)) {
                 return false;
             }
         }
@@ -10033,7 +10058,7 @@ FROM (
         ]);
 
         $this->load->model('M_Checker');
-        $this->M_Checker->sync_route_activity($kd_rute, 'siap_loading', $create_by);
+        $this->M_Checker->sync_route_activity($kd_rute, 'siap_loading', $create_by, $id_trip);
 
         return $created;
     }

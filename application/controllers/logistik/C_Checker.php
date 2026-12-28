@@ -1556,14 +1556,14 @@ class C_Checker extends CI_Controller
         if (!$this->canView()) { show_error('Akses ditolak', 403); }
         $this->load->model('M_Logistik');
         $kd_rute = rawurldecode($kd_rute);
-        $activity = $this->M_Checker->get_route_loading_activity($kd_rute);
+        $id_trip = (int)$this->input->get('id_trip');
+        $activity = $this->M_Checker->get_route_loading_activity($kd_rute, $id_trip ?: null);
         $show_history = $activity && ($activity['status'] ?? '') === 'DONE';
 
         // Tampilkan item yang belum masuk DO dan masih perlu diverifikasi checker
         // Status SO: siap_faktur, partial, ATAU completed
         // checker_loaded: NULL/0 = belum dipilih, 1 = dimuat, 2 = tidak dimuat
         // Item dengan checker_loaded = 1 tidak ditampilkan karena sudah siap untuk DO
-        $id_trip = (int)$this->input->get('id_trip');
         $tgl_transaksi = $this->input->get('date', true);
         $scope_filter = "";
         $params = [$kd_rute, $kd_rute];
@@ -1613,7 +1613,7 @@ class C_Checker extends CI_Controller
         $data['role'] = $this->role();
         $data['can_manage_so_loading'] = $this->isManagerDistribusi();
         $data['activity'] = $activity;
-        $id_trip = (int)($activity['id_trip'] ?? 0);
+        $id_trip = $id_trip ?: (int)($activity['id_trip'] ?? 0);
         if (!$id_trip) {
             $active_trip = $this->M_DeliveryTrip->get_active_by_route($kd_rute);
             $id_trip = (int)($active_trip['id_trip'] ?? 0);
@@ -1849,8 +1849,9 @@ class C_Checker extends CI_Controller
         $so = $this->db->get_where('tbso_sales_order', ['id_so' => $detail['id_so']])->row_array();
         $c = $this->db->get_where('tb_customer', ['kd_customer' => $so['kd_customer']])->row_array();
         $kd_rute = trim((string)(($so['kd_rute'] ?? '') ?: ($c['kd_rute'] ?? '')));
+        $id_trip = (int)($so['id_trip'] ?? 0);
 
-        $activity = $this->M_Checker->get_route_loading_activity($kd_rute);
+        $activity = $this->M_Checker->get_route_loading_activity($kd_rute, $id_trip ?: null);
         if (!$activity || $activity['status'] !== 'PROSES_LOADING' || empty($activity['waktu_mulai'])) {
             echo json_encode(['status' => false, 'message' => 'Klik Start Loading terlebih dahulu.']);
             exit;
@@ -1886,7 +1887,8 @@ class C_Checker extends CI_Controller
         $username = $this->session->userdata('username') ?? $this->session->userdata('nama') ?? 'system';
         $progress = $this->M_Checker->update_route_loading_progress(
             $kd_rute,
-            $so['tanggal_transaksi'] ?? null
+            $so['tanggal_transaksi'] ?? null,
+            $id_trip ?: null
         );
 
         echo json_encode([
@@ -1911,6 +1913,7 @@ class C_Checker extends CI_Controller
         }
 
         $kd_rute = trim($this->input->post('kd_rute'));
+        $id_trip = (int)$this->input->post('id_trip');
         if (empty($kd_rute)) {
             echo json_encode(['status' => false, 'message' => 'Kode rute tidak valid']);
             exit;
@@ -1920,7 +1923,7 @@ class C_Checker extends CI_Controller
             exit;
         }
 
-        $activity = $this->M_Checker->get_route_loading_activity($kd_rute);
+        $activity = $this->M_Checker->get_route_loading_activity($kd_rute, $id_trip ?: null);
         if (!$activity || $activity['status'] !== 'PROSES_LOADING' || empty($activity['waktu_mulai'])) {
             echo json_encode(['status' => false, 'message' => 'Loading belum dimulai. Klik Start terlebih dahulu.']);
             exit;
@@ -1933,6 +1936,11 @@ class C_Checker extends CI_Controller
         $tgl_transaksi = $this->input->post('date', true);
         $date_filter = "";
         $params = [$kd_rute];
+        $trip_filter = '';
+        if ($id_trip > 0) {
+            $trip_filter = 'AND so.id_trip = ?';
+            $params[] = $id_trip;
+        }
         if (!empty($tgl_transaksi)) {
             $date_filter = "AND DATE(so.tanggal_transaksi) = ?";
             $params[] = $tgl_transaksi;
@@ -1946,6 +1954,7 @@ class C_Checker extends CI_Controller
             LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
             WHERE so.status IN ('siap_faktur', 'partial', 'completed')
             AND COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ?
+            $trip_filter
             $date_filter
             AND COALESCE(sod.qty_siap_faktur, sod.qty) > 0
             AND NOT EXISTS (
@@ -1973,6 +1982,7 @@ class C_Checker extends CI_Controller
             LEFT JOIN tb_customer c ON c.kd_customer = so.kd_customer
             WHERE so.status IN ('siap_faktur', 'partial', 'completed')
             AND COALESCE(NULLIF(so.kd_rute, ''), c.kd_rute, 'TANPA_RUTE') = ?
+            $trip_filter
             $date_filter
             AND COALESCE(sod.qty_siap_faktur, sod.qty) > 0
             AND NOT EXISTS (
@@ -1988,7 +1998,7 @@ class C_Checker extends CI_Controller
         $username = $this->session->userdata('username') ?? $this->session->userdata('nama') ?? 'system';
 
         if ((int)$ada_ditolak['total'] > 0) {
-            if (!$this->M_Checker->finish_route_loading($kd_rute)) {
+            if (!$this->M_Checker->finish_route_loading($kd_rute, $id_trip ?: null)) {
                 echo json_encode(['status' => false, 'message' => 'Gagal mencatat waktu selesai loading.']);
                 exit;
             }
@@ -2007,7 +2017,7 @@ class C_Checker extends CI_Controller
         $id_trip = (int)($activity['id_trip'] ?? 0);
         $created_do = $this->M_Logistik->check_and_auto_create_do($kd_rute, $username, false, $id_trip ?: null);
 
-        if (!$this->M_Checker->finish_route_loading($kd_rute)) {
+        if (!$this->M_Checker->finish_route_loading($kd_rute, $id_trip ?: null)) {
             echo json_encode(['status' => false, 'message' => 'Gagal mencatat waktu selesai loading.']);
             exit;
         }
