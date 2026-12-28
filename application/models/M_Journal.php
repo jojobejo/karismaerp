@@ -228,6 +228,91 @@ class M_Journal extends CI_Model
         return true;
     }
 
+    /** Membuat jurnal penerimaan untuk pelunasan faktur saldo awal piutang. */
+    public function post_jurnal_pembayaran_saldo_awal($id_pembayaran, array $pembayaran, array $piutang)
+    {
+        if (!$this->db->table_exists('tbkeu_jurnal') || !$this->db->table_exists('tbkeu_jurnal_detail')) return false;
+        $tanggal = $pembayaran['tanggal_pembayaran'] ?? '';
+        if (!$this->periode_fiskal_terbuka($tanggal)) return false;
+
+        $jumlah = round((float)($pembayaran['jumlah_pembayaran'] ?? 0), 2);
+        $diskon = round((float)($pembayaran['jumlah_diskon'] ?? 0), 2);
+        $total = $jumlah + $diskon;
+        if ($total <= 0) return false;
+        $metode = trim((string)($pembayaran['metode_pembayaran'] ?? ''));
+        $nomorFaktur = trim((string)($piutang['no_faktur'] ?? ''));
+        $namaCustomer = trim((string)($piutang['nama_customer'] ?? 'Customer'));
+
+        $prefix = (strtolower($metode) === 'q kas' || strtolower($metode) === 'a kas') ? 'KM' : 'MR';
+        $jenis = $this->db->get_where('tbkeu_jenis_jurnal', ['kode_jenis_jurnal' => $prefix])->row();
+        if (!$jenis) {
+            if (!$this->db->insert('tbkeu_jenis_jurnal', [
+                'kode_jenis_jurnal' => $prefix,
+                'nama_jenis_jurnal' => $prefix === 'KM' ? 'Kas Masuk' : 'Masuk Rekening',
+                'is_active' => 1,
+            ])) return false;
+            $jenisId = (int)$this->db->insert_id();
+        } else {
+            $jenisId = (int)$jenis->id_jenis_jurnal;
+        }
+
+        $akunDebit = $this->db->get_where('tbkeu_akun', ['nama_akun' => $metode])->row_array();
+        $akunDiskon = null;
+        if ($diskon > 0) {
+            $akunDiskon = $this->db->get_where('tbkeu_akun', ['kode_akun' => '41097'])->row_array();
+            if (!$akunDiskon) {
+                $this->db->like('nama_akun', 'Potongan Penjualan');
+                $akunDiskon = $this->db->get('tbkeu_akun')->row_array();
+            }
+        }
+        $akunPiutang = $this->db->get_where('tbkeu_akun', ['kode_akun' => '13099'])->row_array();
+        if (!$akunPiutang) {
+            $this->db->like('nama_akun', 'Piutang Usaha');
+            $akunPiutang = $this->db->get('tbkeu_akun')->row_array();
+        }
+        if (($jumlah > 0 && !$akunDebit) || ($diskon > 0 && !$akunDiskon) || !$akunPiutang) return false;
+
+        $userId = (int)($this->session->userdata('id_karyawan') ?: $this->session->userdata('id') ?: $this->session->userdata('id_user') ?: 0);
+        $journal = [
+            'nomor_jurnal' => $this->generate_no_jurnal($metode),
+            'id_jenis_jurnal' => $jenisId,
+            'tanggal_transaksi' => $tanggal,
+            'keterangan' => 'Pelunasan saldo awal piutang ' . $nomorFaktur . ' - ' . $namaCustomer . ' via ' . $metode,
+            'status' => 'POSTED',
+            'source_module' => 'KEUANGAN',
+            'source_type' => 'PIUTANG_SALDO_AWAL',
+            'source_id' => $id_pembayaran,
+            'source_no' => $nomorFaktur,
+            'total_debit' => $total,
+            'total_kredit' => $total,
+            'created_by' => $userId ?: null,
+            'created_at' => date('Y-m-d H:i:s'),
+            'posted_by' => $userId ?: null,
+            'posted_at' => date('Y-m-d H:i:s'),
+        ];
+        $journalId = $this->insert_jurnal_periode($journal);
+        if (!$journalId) return false;
+
+        $baris = 1;
+        if ($jumlah > 0) {
+            if (!$this->db->insert('tbkeu_jurnal_detail', [
+                'id_jurnal' => $journalId, 'nomor_baris' => $baris++, 'id_akun' => $akunDebit['id_akun'],
+                'keterangan' => 'Penerimaan saldo awal piutang ' . $nomorFaktur, 'debit' => $jumlah, 'kredit' => 0,
+            ])) return false;
+        }
+        if ($diskon > 0) {
+            if (!$this->db->insert('tbkeu_jurnal_detail', [
+                'id_jurnal' => $journalId, 'nomor_baris' => $baris++, 'id_akun' => $akunDiskon['id_akun'],
+                'keterangan' => 'Potongan pelunasan saldo awal piutang ' . $nomorFaktur, 'debit' => $diskon, 'kredit' => 0,
+            ])) return false;
+        }
+        if (!$this->db->insert('tbkeu_jurnal_detail', [
+            'id_jurnal' => $journalId, 'nomor_baris' => $baris, 'id_akun' => $akunPiutang['id_akun'],
+            'keterangan' => 'Pelunasan saldo awal piutang ' . $nomorFaktur, 'debit' => 0, 'kredit' => $total,
+        ])) return false;
+        return $journalId;
+    }
+
     /**
      * Posting Jurnal Penjualan Konsinyasi yang Terpending saat Faktur Dilunasi/Dibayar
      * Sesuai alur konsinyasi: saat faktur K terbit jurnal di-pending, dan diakui sebagai

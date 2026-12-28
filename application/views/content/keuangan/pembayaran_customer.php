@@ -108,6 +108,9 @@
                 </div>
 
                 <div class="mb-3 text-right">
+                    <a href="<?= base_url('keuangan/piutang-saldo-awal') ?>" class="btn btn-outline-primary mr-1">
+                        <i class="fas fa-file-import mr-1"></i>Saldo Awal Piutang
+                    </a>
                     <a href="<?= base_url('keuangan/pembayaran/history') ?>" class="btn btn-success">
                         <i class="fas fa-history mr-1"></i>Histori Pembayaran
                     </a>
