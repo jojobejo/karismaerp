@@ -1,5 +1,7 @@
 # Daftar upload dan pemasangan integrasi PO hosting
 
+> Panduan historis. Untuk worker/outbox/inbox terbaru gunakan paket dua aplikasi dan `docs/penggunaan/po-sync-production-readiness-20261229.md`. Builder PowerShell lama kini diarahkan ke builder baru yang tidak membawa rahasia. Petunjuk polling browser dan konfigurasi token dalam paket di bawah tidak berlaku untuk deployment baru.
+
 Tanggal: 19 Desember 2026. Tujuan: root aplikasi kiuaccounting.karismaerp.com.
 
 ## Paket siap upload

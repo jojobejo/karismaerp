@@ -910,6 +910,7 @@ $route['ics/po-sync-history']                       = 'api/C_PoSync/history';
 $route['ics/po-sync-auto']                          = 'api/C_PoSync/poll';
 $route['ics/po-sync-status']                        = 'api/C_PoSync/status';
 $route['ics/po-sync-reconcile']                     = 'api/C_PoSync/reconcile';
+$route['ics/po-sync-refresh']                       = 'api/C_PoSync/refresh';
 $route['ics/(:any)']                                = 'logistik/C_Logistik/ics/$1';
 $route['stockopname']                               = 'logistik/C_Logistik/stockopname';
 $route['gudang']                                    = 'logistik/C_Logistik/module_gudang';
@@ -1299,6 +1300,9 @@ $route['getdata_kiupo']                             = 'api/C_Api';
 $route['sync_pre_po_erp']                          = 'api/C_Api/sync_pre_po_erp';
 $route['po-sync/run']                              = 'api/C_PoSync/run';
 $route['po-sync/status']                           = 'api/C_PoSync/status';
+$route['po-sync/preflight']                        = 'api/C_PoSync/preflight';
+$route['po-sync/preflight/remote']                 = 'api/C_PoSync/preflight/remote';
+$route['po-sync/resume']                           = 'api/C_PoSync/resume';
 $route['po-sync/verify']                           = 'api/C_PoSync/verify';
 $route['po-sync/verify-hosting']                   = 'api/C_PoSync/verify_hosting';
 

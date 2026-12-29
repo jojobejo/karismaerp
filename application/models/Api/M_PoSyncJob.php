@@ -41,6 +41,7 @@ class M_PoSyncJob extends CI_Model
         ksort($primary);
         return strtoupper($engine['ENGINE']??'')==='INNODB' && array_values($primary)===['source_system','job_name'];
     }
+    public function checkReadiness() { return $this->ready(); }
     private function row()
     {
         return $this->db->get_where('tbpo_sync_job_state',['source_system'=>$this->source,'job_name'=>$this->jobName])->row_array();
@@ -148,7 +149,9 @@ class M_PoSyncJob extends CI_Model
     private function complete(array $previous, $failures, array $result)
     {
         $now=$this->now();
-        $interval=$this->option('po_sync_interval',300,1,86400);
+        $interval=strtolower((string)$this->config->item('po_sync_mode'))==='events'
+            ? $this->option('po_event_poll_seconds',60,5,3600)
+            : $this->option('po_sync_interval',300,1,86400);
         $error=null; $message=null; $state='IDLE'; $next=$now+$interval;
         $lastSuccess=$previous['last_success_at'];
         $lastCompleted=$previous['last_completed_at'];
@@ -158,7 +161,7 @@ class M_PoSyncJob extends CI_Model
             $state='WAITING'; $next=$now+$this->option('po_retry_base_seconds',60);
             $result['status']=true; $result['skipped_tick']=true;
             $result['message']='Proses lain masih memakai PO; percobaan berikutnya sudah dijadwalkan.';
-        } elseif (!empty($result['status']) || (($result['http_code']??0)===207 && empty($result['failed']))) {
+        } elseif (!empty($result['status']) || (($result['http_code']??0)===207 && empty($result['failed']) && empty($result['ack_pending']))) {
             $failures=0;
             $lastCompleted=$this->timestamp();
             if (!empty($result['status'])) $lastSuccess=$this->timestamp();
@@ -215,11 +218,21 @@ class M_PoSyncJob extends CI_Model
             elseif ($enabled && $row['state']!=='PAUSED' && $row['state']!=='RUNNING'
                 && $this->now()>max($this->epoch($row['next_run_at']),$this->epoch($row['heartbeat_at']))+$this->option('po_monitor_stale_seconds',180)) $state='STALE';
             $last=json_decode($row['last_result']??'',true);
+            $eventStates=[];
+            if ($this->config->item('po_sync_mode')==='events' && $this->db->table_exists('tbpo_sync_inbox')) {
+                foreach ($this->db->query('SELECT state,COUNT(*) total,MIN(received_at) oldest_received_at FROM tbpo_sync_inbox WHERE source_system=? GROUP BY state',[$this->source])->result_array() as $eventState) {
+                    $eventStates[$eventState['state']]=['total'=>(int)$eventState['total'],'oldest_received_at'=>$eventState['oldest_received_at']];
+                }
+                if ($enabled && $state==='IDLE' && !empty($eventStates['BLOCKED']['total'])) $state='DEGRADED';
+                if ($enabled && $state==='IDLE' && !empty($eventStates['APPLIED_PENDING_ACK']['total'])) $state='DEGRADED';
+            }
             $message=$row['last_error']?:'Status worker tersedia.';
             if (!$enabled) $message='Sinkronisasi backend dinonaktifkan.';
             elseif ($state==='STALE') $message='Jadwal worker terlambat; periksa scheduler.';
             elseif ($state==='STALLED') $message='Heartbeat worker berhenti; menunggu pemulihan lease.';
-            return array_merge($base,$view,['job_state'=>$state,'last_result'=>is_array($last)?$last:[],
+            elseif ($state==='DEGRADED' && !empty($eventStates['BLOCKED']['total'])) $message='Inbox masih memiliki event BLOCKED; perbaiki sebab lalu retry pada sumber.';
+            elseif ($state==='DEGRADED' && !empty($eventStates['APPLIED_PENDING_ACK']['total'])) $message='Inbox masih menunggu kepastian ACK; periksa lease dan delivery sumber.';
+            return array_merge($base,$view,['job_state'=>$state,'last_result'=>is_array($last)?$last:[],'event_states'=>$eventStates,
                 'message'=>$message]);
         } catch (Throwable $error) {
             return array_merge($base,['status'=>false,'job_state'=>'UNAVAILABLE','message'=>'Monitoring database tidak tersedia.']);

@@ -85,22 +85,28 @@ class M_PoSyncEvent extends CI_Model
         $runId=null;
         try {
             // Claim berlangsung tanpa transaksi PO; jaringan tidak menahan lock row operasional.
-            $limit=max(1,min(100,(int)$this->config->item('po_event_batch_size')?:10));
-            $claim=$this->request('claim',['limit'=>$limit]);
-            $events=$claim['data']??null;
-            if (!is_array($events) || count($events)>$limit) throw new Po_sync_event_error('Respons claim tidak sesuai kontrak.',0,false,'INVALID_PAYLOAD');
-            $this->statistics['claimed']=count($events);
-            if (!$events) return $this->result(true,200,null,'Tidak ada event PO yang siap diproses.',false);
-            $runId=$this->sync->beginEventRun($actor);
-            foreach ($events as $event) {
+            // Claim satu per satu agar lease tidak habis saat menunggu event sebelumnya.
+            $maximum=max(1,min(100,(int)$this->config->item('po_event_max_per_run')?:1));
+            $deadline=microtime(true)+max(1,min(60,(int)$this->config->item('po_worker_batch_seconds')?:20));
+            $full=false;
+            while ($this->statistics['claimed']<$maximum) {
+                $claim=$this->request('claim',['limit'=>1]);
+                $events=$claim['data']??null;
+                if (!is_array($events) || count($events)>1) throw new Po_sync_event_error('Respons claim tidak sesuai kontrak.',0,false,'INVALID_PAYLOAD');
+                if (!$events) { $full=false; break; }
+                $this->statistics['claimed']++;
+                if (!$runId) $runId=$this->sync->beginEventRun($actor);
+                $event=reset($events);
                 $this->observe($runId,'event_received');
                 $settlement=$this->processEvent($event,$runId);
                 $this->statistics[$settlement]++;
                 $this->observe($runId,'event_finished');
+                $full=true;
+                if ($this->statistics['failed'] || $this->statistics['ack_pending'] || microtime(true)>=$deadline) break;
             }
+            if (!$runId) return $this->result(true,200,null,'Tidak ada event PO yang siap diproses.',false);
             $runStatus=($this->statistics['blocked']||$this->statistics['failed']||$this->statistics['ack_pending'])?'PARTIAL':'SUCCESS';
             $this->sync->finishEventRun($this->statistics,$runStatus);
-            $full=count($events)===$limit;
             $status=$this->statistics['failed']===0 && $this->statistics['ack_pending']===0;
             return array_merge($this->statistics,['status'=>$status,'http_code'=>$status?200:207,'run_id'=>$runId,'pending'=>$full,
                 'retryable'=>!$status,'error_code'=>$status?null:'EVENT_PARTIAL','message'=>$status?'Batch event PO selesai.':'Sebagian event perlu retry atau pemeriksaan.']);

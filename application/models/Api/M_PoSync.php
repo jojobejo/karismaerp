@@ -19,6 +19,16 @@ class M_PoSync extends M_Api
         if (is_callable($this->observer)) call_user_func($this->observer,$this->runId,$event,$this->statistics);
     }
 
+    private function resultRows($query, $context)
+    {
+        if (!$query || !is_object($query) || !method_exists($query,'result_array')) {
+            $error=$this->db->error();
+            $message=trim((string)($error['message']??''));
+            throw new RuntimeException($context.' gagal'.($message!==''?': '.$message:'.'));
+        }
+        return $query->result_array();
+    }
+
     public function checkReadiness()
     {
         $required = [
@@ -52,7 +62,7 @@ class M_PoSync extends M_Api
             'tbpo_supplier_code_resolution'=>[['kd_suplier']]] as $table=>$keys) {
             if (!$this->db->table_exists($table)) continue;
             $indexes=[];
-            foreach ($this->db->query('SHOW INDEX FROM `'.$table.'`')->result_array() as $index) {
+            foreach ($this->resultRows($this->db->query('SHOW INDEX FROM `'.$table.'`'),'Pemeriksaan indeks '.$table) as $index) {
                 if ((int)$index['Non_unique']===0 && empty($index['Sub_part'])) $indexes[$index['Key_name']][(int)$index['Seq_in_index']]=$index['Column_name'];
             }
             foreach ($indexes as &$columns) { ksort($columns); $columns=array_values($columns); } unset($columns);
@@ -234,10 +244,10 @@ class M_PoSync extends M_Api
                 }
             } while ($page['has_more']);
             // Ketidakhadiran pada satu halaman tidak dianggap penghapusan; tunggu pemindaian penuh.
-            $missing = $this->db->query('SELECT r.* FROM tbpo_sync_records r JOIN tbpo_sync_managed_po m
-                ON m.source_system=r.source_system AND m.source_po_id=r.source_id AND m.kd_po=r.kd_po
+            $missing = $this->resultRows($this->db->query('SELECT r.* FROM tbpo_sync_records r JOIN tbpo_sync_managed_po m
+                ON BINARY m.source_system=BINARY r.source_system AND BINARY m.source_po_id=BINARY r.source_id AND BINARY m.kd_po=BINARY r.kd_po
                 WHERE r.source_system=? AND r.entity=? AND r.last_seen_run<>? AND m.scope_signature=?',
-                [$this->source,'po',$this->runId,$this->policy->signature()])->result_array();
+                [$this->source,'po',$this->runId,$this->policy->signature()]),'Pemeriksaan record PO sumber yang hilang');
             foreach (($this->statistics['failed'] || $this->statistics['blocked']) ? [] : $missing as $record) {
                 if (!$this->policy->includes($record['source_id']) || !$this->managed($record['source_id'], $record['kd_po'], false)) continue;
                 $this->db->trans_begin();
@@ -272,6 +282,25 @@ class M_PoSync extends M_Api
             $this->observer = null;
             $this->db->query('SELECT RELEASE_LOCK(?)',[$lockName]);
         }
+    }
+
+    public function inspectSourceDocuments()
+    {
+        $this->config->load('po_integration');
+        $this->source=(string)$this->config->item('po_source_system');
+        $policy=new Po_sync_policy($this->source,$this->config->item('po_sync_min_source_id'));
+        $cursor=0; $upper=null; $documents=[];
+        do {
+            $page=$this->fetchPage($cursor,$upper);
+            Po_sync_policy::validatePagination($page,$cursor,$upper);
+            $upper=$page['upper_id'];
+            foreach ($page['data'] as $document) {
+                if ($policy->includes($document['header']['id_po']??null)) $documents[]=$document;
+            }
+            $cursor=(int)$page['next_cursor'];
+            if (count($documents)>100000) throw new RuntimeException('Snapshot terlalu besar; persempit cakupan.');
+        } while ($page['has_more']);
+        return $documents;
     }
 
     protected function fetchPage($cursor, $upper)
@@ -395,7 +424,7 @@ class M_PoSync extends M_Api
             $this->write('pre_po',$detailSid,$code,'tb_pre_po','id_pre_po',$preData,$detail,$pre);
         }
         // Detail yang dihapus sumber diarsipkan dalam audit sebelum dihapus dari operasional.
-        foreach ($this->db->get_where('tbpo_detail_po',['kd_po'=>$oldCode,'source_system'=>$this->source])->result_array() as $old) {
+        foreach ($this->resultRows($this->db->get_where('tbpo_detail_po',['kd_po'=>$oldCode,'source_system'=>$this->source]),'Membaca detail PO lama') as $old) {
             if (!isset($seen[$old['source_detail_id']])) {
                 $this->must($this->db->delete('tbpo_detail_po',['id_det_po'=>$old['id_det_po']]));
                 $this->must($this->db->delete('tb_pre_po',['source_system'=>$this->source,'source_detail_id'=>$old['source_detail_id']]));
@@ -414,7 +443,7 @@ class M_PoSync extends M_Api
         $row=$this->db->get_where('tbpo_sync_managed_po',['source_system'=>$this->source,'source_po_id'=>(string)$sid])->row_array();
         if ($row && ($row['kd_po']!==$code || $row['scope_signature']!==$this->policy->signature())) {
             if (!$strict) return null;
-            throw new Po_sync_blocked('Kode atau cakupan PO kelolaan berubah; perlu pemeriksaan terpisah.');
+            throw new Po_sync_blocked($row['kd_po']!==$code ? 'PO_CODE_CHANGED: kode PO kelolaan berubah.' : 'PO_SCOPE_CHANGED: cakupan PO kelolaan berbeda; gunakan preview rekonsiliasi cakupan.');
         }
         return $row;
     }
@@ -422,7 +451,7 @@ class M_PoSync extends M_Api
     private function scopeStateCount($state, $entity)
     {
         return (int)$this->db->query('SELECT COUNT(*) n FROM tbpo_sync_records r JOIN tbpo_sync_managed_po m
-            ON m.source_system=r.source_system AND m.source_po_id=r.source_id AND m.kd_po=r.kd_po
+            ON BINARY m.source_system=BINARY r.source_system AND BINARY m.source_po_id=BINARY r.source_id AND BINARY m.kd_po=BINARY r.kd_po
             WHERE r.source_system=? AND r.entity=? AND r.state=? AND m.scope_signature=?',
             [$this->source,$entity,$state,$this->policy->signature()])->row()->n;
     }
@@ -461,7 +490,8 @@ class M_PoSync extends M_Api
         $mapping=$this->db->get_where('tbpo_sync_supplier_map',[
             'source_system'=>$this->source,'source_supplier_id'=>(string)$supplier['id_suplier'],'is_active'=>1
         ])->row_array();
-        if (!$mapping || $mapping['source_supplier_code']!==$supplier['kd_suplier']) throw new Po_sync_blocked('Mapping eksplisit supplier belum tersedia atau kode sumber berubah.');
+        if (!$mapping) throw new Po_sync_blocked('SUPPLIER_MAPPING_MISSING: mapping aktif supplier sumber '.$supplier['id_suplier'].' / '.$supplier['kd_suplier'].' belum tersedia.');
+        if ($mapping['source_supplier_code']!==$supplier['kd_suplier']) throw new Po_sync_blocked('SUPPLIER_CODE_CHANGED: kode supplier sumber berbeda dari mapping.');
         $local=$this->db->get_where('tbpo_suplier',['id'=>$mapping['local_supplier_id']])->row_array();
         if (!$local || trim((string)$local['kd_suplier'])==='' || empty($local['id_suplier'])
             || $this->db->where('id_suplier',$local['id_suplier'])->count_all_results('tbpo_suplier')!==1) {
@@ -545,12 +575,12 @@ class M_PoSync extends M_Api
             $quantities[$key]=($quantities[$key]??0)+($small>0?$small:$qty);
             $units[$key][] = strtolower(trim($detail['satuan'])).'|'.number_format($small>0&&$qty>0?$small/$qty:1,6,'.','');
         }
-        $received=$this->db->query('SELECT d.kd_barang,SUM(d.qty_diterima) qty FROM tb_lpb l JOIN tb_lpb_detail d ON d.id_lpb=l.id_lpb WHERE l.kd_po=? GROUP BY d.kd_barang',[$code])->result_array();
+        $received=$this->resultRows($this->db->query('SELECT d.kd_barang,SUM(d.qty_diterima) qty FROM tb_lpb l JOIN tb_lpb_detail d ON d.id_lpb=l.id_lpb WHERE l.kd_po=? GROUP BY d.kd_barang',[$code]),'Validasi qty LPB PO '.$code);
         foreach ($received as $row) {
             $key=$row['kd_barang'];
             if ((float)$row['qty']>($quantities[$key]??0)+0.00001) throw new RuntimeException('Qty sumber lebih kecil dari penerimaan untuk barang '.$key);
             $oldUnits=[];
-            foreach ($this->db->get_where('tbpo_detail_po',['kd_po'=>$code,'kd_barang'=>$key])->result_array() as $old) {
+            foreach ($this->resultRows($this->db->get_where('tbpo_detail_po',['kd_po'=>$code,'kd_barang'=>$key]),'Validasi satuan LPB PO '.$code) as $old) {
                 $qty=(float)$old['qty']; $small=(float)$old['qty_kecil'];
                 $oldUnits[]=strtolower(trim($old['satuan'])).'|'.number_format($small>0&&$qty>0?$small/$qty:1,6,'.','');
             }
@@ -586,7 +616,7 @@ class M_PoSync extends M_Api
             $local=$this->db->get_where('tb_pre_po_invoice_adjustment',['kd_po'=>$code,'kd_barang'=>$key])->row_array();
             $this->write('invoice',$sid.':'.$key,$code,'tb_pre_po_invoice_adjustment','id',$row,$raw,$local);
         }
-        foreach ($this->db->get_where('tb_pre_po_invoice_adjustment',['kd_po'=>$code])->result_array() as $old) {
+        foreach ($this->resultRows($this->db->get_where('tb_pre_po_invoice_adjustment',['kd_po'=>$code]),'Membaca adjustment invoice PO '.$code) as $old) {
             if (!isset($aggregates[$old['kd_barang']])) {
                 $this->must($this->db->delete('tb_pre_po_invoice_adjustment',['id'=>$old['id']]));
                 $this->record('invoice',$sid.':'.$old['kd_barang'],$code,['deleted'=>true],'tb_pre_po_invoice_adjustment',$old['id'],'DELETED');
@@ -629,7 +659,7 @@ class M_PoSync extends M_Api
     {
         if (!isset($this->columnTypes[$table])) {
             $this->columnTypes[$table]=[];
-            foreach ($this->db->query('SHOW COLUMNS FROM `'.$table.'`')->result_array() as $column) $this->columnTypes[$table][$column['Field']]=$column['Type'];
+            foreach ($this->resultRows($this->db->query('SHOW COLUMNS FROM `'.$table.'`'),'Pemeriksaan kolom '.$table) as $column) $this->columnTypes[$table][$column['Field']]=$column['Type'];
         }
         foreach ($values as $field=>&$value) {
             if ($value !== null && preg_match('/^decimal\([0-9]+,([0-9]+)\)/i',$this->columnTypes[$table][$field]??'',$match)) {

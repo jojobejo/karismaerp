@@ -7,6 +7,8 @@ $config['po_source_system'] = 'kiupobaru_dev';
 $config['po_sync_mode'] = 'scan';
 $config['po_event_api_url'] = 'https://poerp.karismaerp.com/api/v1/po-change-queue';
 $config['po_event_batch_size'] = 1;
+$config['po_event_max_per_run'] = 20;
+$config['po_event_poll_seconds'] = 60;
 $config['po_sync_interval'] = 300;
 $config['po_page_size'] = 100;
 $config['po_auto_sync'] = true;
@@ -33,6 +35,9 @@ $eventMode = getenv('KIUPO_PO_SYNC_MODE');
 if ($eventMode !== false) $config['po_sync_mode'] = strtolower(trim($eventMode));
 
 $config['po_api_key'] = getenv('KIUPO_API_KEY') ?: ($config['po_api_key'] ?? '');
+$config['po_source_system'] = getenv('KIUPO_SOURCE_SYSTEM') ?: $config['po_source_system'];
+$eventPoll = getenv('KIUPO_EVENT_POLL_SECONDS');
+if ($eventPoll !== false) $config['po_event_poll_seconds'] = max(5, min(3600, (int)$eventPoll));
 $enabled = getenv('KIUPO_PO_SYNC_ENABLED');
 if ($enabled !== false) $config['po_sync_enabled'] = $enabled === '1';
 $minimumId = getenv('KIUPO_PO_MIN_SOURCE_ID');

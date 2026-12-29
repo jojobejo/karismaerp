@@ -9,12 +9,12 @@ $pretty=function($value){$json=json_decode((string)$value,true);return $json===n
 .po-sync-page {padding:24px;max-width:1600px;margin:auto}.po-sync-page h1{font-weight:700;color:#18334d}.po-sync-page .card{border:0;border-radius:12px;box-shadow:0 2px 12px #18334d0d}.po-sync-page .card-header{font-weight:600;background:white;border-bottom:1px solid #edf1f5;padding:16px 20px}.po-sync-page pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto;background:#f5f7fa;padding:14px;font-size:12px;border-radius:8px}.po-sync-page th{white-space:nowrap;background:#f5f7fa;color:#526579;font-size:12px;text-transform:uppercase}.po-sync-page td{vertical-align:middle;font-size:13px}.po-sync-page .sync-stat{background:white;border:1px solid #e6edf3;border-radius:12px;padding:16px;height:100%}.sync-stat strong{display:block;font-size:28px;color:#18334d}.po-sync-page summary{cursor:pointer}.po-sync-page .form-inline{gap:8px}.po-sync-page .table-responsive{padding:0}.po-sync-page .table{margin-bottom:0}.po-sync-page .sync-stat small{color:#60768a}@media(max-width:767px){.po-sync-page{padding:16px}.po-sync-page .form-control{width:100%}.po-sync-page .form-inline{display:grid}}
 </style>
 <div class="content-wrapper"><section class="content po-sync-page">
-    <div class="d-flex flex-wrap justify-content-between align-items-start mb-3"><div><h1 class="h4 mb-1">Sinkronisasi PO</h1><p class="text-muted">Kiupobaru → KarismaERP · PO komersil DONE yang sudah ACC direktur</p></div><span class="badge badge-light p-2">Pembaruan berkala setiap 5 menit</span></div>
+    <div class="d-flex flex-wrap justify-content-between align-items-start mb-3"><div><h1 class="h4 mb-1">Sinkronisasi PO</h1><p class="text-muted">Digital PO → KarismaERP · PO komersil DONE yang sudah ACC direktur</p></div><span class="badge badge-light p-2">Antrean diperiksa setiap 1 menit</span></div>
     <div class="row mb-3"><?php $counts=array_column($stateCounts??[],'total','state'); foreach (['APPLIED'=>'PO tersinkron','CONFLICT'=>'Perlu rekonsiliasi','NEEDS_MAPPING'=>'Verifikasi supplier','SOURCE_MISSING'=>'Tidak ditemukan di sumber'] as $k=>$label): ?><div class="col-6 col-lg-3 mb-2"><div class="sync-stat"><small><?= $escape($label) ?></small><strong><?= number_format((int)($counts[$k]??0)) ?></strong></div></div><?php endforeach ?></div>
     <?php if (!empty($syncError)): ?><div class="alert alert-warning" role="alert"><?= $escape($syncError) ?></div><?php endif; ?>
     <?php $this->load->view('content/logistik/ics/po_worker_monitor',['workerHealth'=>$workerHealth??[]]); ?>
     <a href="<?= base_url('ics/icspo') ?>" class="btn btn-secondary mb-3">Kembali ke Data PO</a>
-    <?php if ($canSync): ?><button id="syncPoNow" type="button" class="btn btn-primary mb-3">Sinkronkan sekarang</button><?php endif; ?>
+    <?php if ($canSync): ?><button id="syncPoNow" type="button" class="btn btn-primary mb-3"><i class="fas fa-sync-alt mr-1"></i> Refresh dan sinkronkan data Digital PO</button><?php endif; ?>
     <p id="syncPoResult" role="status"></p>
     <div class="alert alert-info">Setiap record memiliki identitas sumber dan riwayat perubahan. CONFLICT berarti perubahan sumber sudah tercatat, tetapi data operasional dipertahankan karena terdapat draft/LPB. SOURCE_MISSING perlu pemeriksaan pada aplikasi sumber.</div>
     <form method="get" class="form-inline mb-3">
@@ -97,13 +97,19 @@ $pretty=function($value){$json=json_decode((string)$value,true);return $json===n
     button.addEventListener('click',async function(){
         button.disabled=true;
         var result=document.getElementById('syncPoResult');
-        result.textContent='Sinkronisasi sedang berjalan. Halaman dapat dimuat ulang setelah selesai.';
+        result.textContent='Mengambil data PO dari Digital PO...';
         try {
             var body=new URLSearchParams();
             body.set(<?= json_encode($this->security->get_csrf_token_name()) ?>,<?= json_encode($this->security->get_csrf_hash()) ?>);
-            var response=await (window.poSyncFetch || fetch)(<?= json_encode(base_url('sync_pre_po_erp')) ?>,{method:'POST',credentials:'same-origin',body:csrfBody(body)});
-            var data=await response.json(); updateCsrf(data);
-            result.textContent=data.message+' Tambah: '+(data.inserted||0)+', perbarui: '+(data.updated||0)+', konflik: '+(data.conflicts||0)+'. Muat ulang untuk melihat log terbaru.';
+            var data;
+            do {
+                var response=await (window.poSyncFetch || fetch)(<?= json_encode(base_url('ics/po-sync-refresh')) ?>,{method:'POST',credentials:'same-origin',body:csrfBody(body)});
+                data=await response.json(); updateCsrf(data);
+                result.textContent=data.message+' Diproses: '+(data.total_fetched||0)+', tambah: '+(data.inserted||0)+', perbarui: '+(data.updated||0)+', konflik: '+(data.conflicts||0)+'.';
+                if(data.pending) await new Promise(function(resolve){setTimeout(resolve,500);});
+                body=new URLSearchParams(); body.set(<?= json_encode($this->security->get_csrf_token_name()) ?>,window.poSyncCsrf||<?= json_encode($this->security->get_csrf_hash()) ?>);
+            } while(data.pending && data.status);
+            result.textContent=(data.message||'Refresh selesai.')+' Muat ulang untuk melihat log terbaru.';
         } catch(error) { result.textContent='Hasil belum dapat dibaca. Periksa riwayat eksekusi sebelum mengulang.'; }
         finally {button.disabled=false;}
     });

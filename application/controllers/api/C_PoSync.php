@@ -3,6 +3,24 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 class C_PoSync extends CI_Controller
 {
+    public function preflight($remote = null)
+    {
+        if (!is_cli()) { show_404(); return; }
+        $this->config->load('po_integration');
+        $this->load->model('Api/M_PoSync');
+        $this->load->model('Api/M_PoSyncEvent');
+        $this->load->model('Api/M_PoSyncJob');
+        require_once APPPATH.'libraries/Po_sync_readiness.php';
+        $debug=$this->db->db_debug; $this->db->db_debug=false;
+        try {
+            $result=(new Po_sync_readiness())->inspect($this->db,$this->config->config,$this->M_PoSync,
+                $this->M_PoSyncEvent,$this->M_PoSyncJob,$remote==='remote');
+        } catch (Throwable $error) { $result=['status'=>false,'mutates_po'=>false,'errors'=>['PREFLIGHT_FAILED'],'warnings'=>[]]; }
+        finally { $this->db->db_debug=$debug; }
+        echo json_encode($result,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE).PHP_EOL;
+        if (!$result['status']) exit(1);
+    }
+
     public function poll()
     {
         $this->load->library('permission');
@@ -72,6 +90,38 @@ class C_PoSync extends CI_Controller
         set_time_limit(0);
         $this->load->model('Api/M_PoSyncJob');
         $result=$this->M_PoSyncJob->tick('scheduler/cli');
+        echo json_encode($result,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT).PHP_EOL;
+        if (!$result['status']) exit(1);
+    }
+
+    public function refresh()
+    {
+        $this->load->library('permission');
+        if (!$this->permission->guard_menu('data_po','edit')) return;
+        if (strtoupper($this->input->method())!=='POST') {
+            $this->output->set_status_header(405)->set_content_type('application/json')
+                ->set_output(json_encode(['status'=>false,'message'=>'Gunakan POST.']));
+            return;
+        }
+        $this->load->model('Api/M_PoSync');
+        try {
+            // Refresh penuh membaca API sumber dengan cursor dan importer idempoten yang tersedia.
+            $result=$this->M_PoSync->run(false,(string)($this->session->userdata('username')?:'manual-refresh'));
+        } catch (Throwable $error) {
+            log_message('error','Refresh sinkronisasi PO: '.$error->getMessage());
+            $result=['status'=>false,'http_code'=>500,'message'=>'Refresh PO gagal. Periksa riwayat sinkronisasi sebelum mengulang.'];
+        }
+        $result['csrf_name']=$this->security->get_csrf_token_name();
+        $result['csrf_hash']=$this->security->get_csrf_hash();
+        $this->output->set_status_header($result['http_code']??($result['status']?200:500))
+            ->set_content_type('application/json')->set_output(json_encode($result,JSON_UNESCAPED_UNICODE));
+    }
+
+    public function resume()
+    {
+        if (!is_cli()) { show_404(); return; }
+        $this->load->model('Api/M_PoSyncJob');
+        $result=$this->M_PoSyncJob->tick('operator/cli-resume',true);
         echo json_encode($result,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT).PHP_EOL;
         if (!$result['status']) exit(1);
     }

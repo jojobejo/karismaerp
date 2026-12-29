@@ -1,0 +1,17 @@
+# Pengelolaan mapping supplier dan perubahan cakupan PO
+
+Status: implementasi local dan paket overlay incremental. Belum diterapkan pada database local/production, belum deploy atau menjalankan worker production. Tidak ada perubahan struktur satuan barang.
+
+Fitur menggunakan alat operator CLI `api/C_PoSyncMaintenance/index`, ditolak dari HTTP. Preview membaca seluruh halaman snapshot API v2 yang eligible menurut namespace/pagar runtime, mendeteksi mapping hilang/kode berubah/target invalid/resolusi belum siap, menampilkan PO terdampak serta signature lengkap PO kelolaan yang berbeda. Preview tidak mengubah tabel. API sumber dapat mencatat akses autentikasi sebagaimana biasa.
+
+Rencana mapping memakai pasangan ID sumber dan primary ID supplier ERP, dilengkapi kode serta expected ID transaksi ERP. Tidak menyamakan ID kedua database. Resolusi kode existing yang menunjuk supplier lain ditolak. Tidak ada pemilihan otomatis MITRA01. Rencana siap tinjau memuat ALFAB01 sumber 267 → ERP primary 24 / transaksi 470 dan TANAM01 sumber 255 → ERP primary 278 / transaksi 724, berdasarkan observasi production; runtime memvalidasi ulang terhadap snapshot dan database tujuan. Ini rencana, bukan seed SQL yang langsung menulis database.
+
+Rekonsiliasi cakupan hanya memperbarui metadata `scope_signature` untuk PO individual yang masih berada dalam pagar runtime. Namespace, ID, dan kode wajib sama; header dan audit wajib utuh serta saling terhubung; draft/penerimaan membuat tindakan ditolak. Signature lama harus ditulis lengkap di rencana. Tidak mengadopsi PO lama, mengganti namespace, mengubah kode PO, atau mengubah status/nilai/detail PO. PO REVISI ID 55 tetap PO REVISI setelah pemeliharaan metadata; impor berikutnya mengikuti aturan importer existing. Perubahan pagar sumber harus diselaraskan terpisah pada konfigurasi sumber/ERP; alat ini tidak menyelaraskannya otomatis.
+
+Apply memerlukan alasan, actor, dan digest preview. Snapshot, cakupan runtime, rencana, database tujuan, serta nilai metadata terkait dihitung ulang; preview kedaluwarsa ditolak. Lock advisory yang sama dengan importer scan/event mencegah penulis integrasi paralel. Perubahan mapping/resolusi/cakupan dan audit disimpan dalam satu transaksi InnoDB. Audit baru menyimpan before/after, alasan, actor, digest dan parameter cakupan baru. Signature lama tidak dapat dibalik untuk mengetahui konfigurasi lamanya.
+
+Batas: operator wajib menghentikan cron/worker dan aktivitas edit PO/master selama preview sampai apply. Lock tidak mengunci aplikasi sumber atau perubahan master oleh operator lain. Digest bukan pengganti kontrol akses shell. CLI memiliki otoritas akun server. Untuk PO dengan penerimaan, diperlukan development rekonsiliasi bisnis tersendiri. Preview melihat snapshot per halaman, bukan snapshot global transaksional lintas host; hentikan penulisan agar hasil stabil.
+
+Migrasi: `db/migrations/20261230_po_sync_maintenance.sql`, hanya membuat audit. Tidak mengisi mapping atau signature otomatis.
+
+Validasi local: PHP lint tiga file lulus; `git diff --check` lulus; fixture `php tests/po_sync_maintenance_guards.php` lulus untuk preview tanpa write, apply metadata+audit, penolakan penerimaan, perubahan kode, resolusi bertabrakan, ID transaksi ambigu, dan snapshot kedaluwarsa. Fixture tidak menggunakan database/HTTP nyata. Validasi integrasi MariaDB/CI3/API nyata dan pilot masih harus dilakukan operator pada environment yang sesuai; tidak ada klaim production sudah lulus.
