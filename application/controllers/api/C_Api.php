@@ -89,6 +89,7 @@ class C_Api extends CI_Controller
                     'inserted' => (int) ($result['inserted'] ?? 0),
                     'updated'  => (int) ($result['updated'] ?? 0),
                     'failed'   => (int) ($result['failed'] ?? 0),
+                'blocked'  => (int) ($result['blocked'] ?? 0),
                     'conflicts'=> (int) ($result['conflicts'] ?? 0),
                     'run_id'   => $result['run_id'] ?? null,
                     'skipped'  => (int) ($result['skipped'] ?? 0)
@@ -100,6 +101,7 @@ class C_Api extends CI_Controller
                 'message'       => $result['message'],
                 'pending'       => !empty($result['pending']),
                 'conflicts'     => (int) ($result['conflicts'] ?? 0),
+                'blocked'       => (int) ($result['blocked'] ?? 0),
                 'needs_mapping'=> (int) ($result['needs_mapping'] ?? 0),
                 'source_missing'=> (int) ($result['source_missing'] ?? 0),
                 'run_id'        => $result['run_id'] ?? null,

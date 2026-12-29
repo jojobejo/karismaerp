@@ -1,6 +1,7 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 require_once APPPATH . 'models/Api/M_Api.php';
+require_once APPPATH . 'libraries/Po_sync_policy.php';
 
 class M_PoSync extends M_Api
 {
@@ -9,6 +10,14 @@ class M_PoSync extends M_Api
     private $actor;
     private $fieldCache = [];
     private $statistics;
+    private $policy;
+    private $columnTypes = [];
+    private $observer;
+
+    private function heartbeat($event)
+    {
+        if (is_callable($this->observer)) call_user_func($this->observer,$this->runId,$event,$this->statistics);
+    }
 
     public function checkReadiness()
     {
@@ -19,7 +28,12 @@ class M_PoSync extends M_Api
             'tbpo_po'=>['source_system','source_po_id','id_suplier'],
             'tbpo_detail_po'=>['source_system','source_detail_id'],
             'tb_pre_po'=>['source_system','source_detail_id'],
-            'tb_pre_po_diskon_history'=>[], 'tb_pre_po_invoice_adjustment'=>[]
+            'tb_pre_po_diskon_history'=>[], 'tb_pre_po_invoice_adjustment'=>[],
+            'tbpo_sync_managed_po'=>['source_system','source_po_id','kd_po','scope_signature','created_at'],
+            'tbpo_sync_supplier_map'=>['source_system','source_supplier_id','source_supplier_code','local_supplier_id','is_active'],
+            'tbpo_supplier_code_resolution'=>['kd_suplier','supplier_id'],
+            'tbpo_barang'=>['kode_barang'],'tbpo_suplier'=>['id','id_suplier','kd_suplier'],
+            'tb_lpb'=>['kd_po'],'tb_lpb_detail'=>[],'tb_tmp_po_received'=>['kd_po']
         ];
         $missing = [];
         foreach ($required as $table=>$columns) {
@@ -27,11 +41,91 @@ class M_PoSync extends M_Api
             foreach ($columns as $column) {
                 if (!$this->db->field_exists($column,$table)) $missing[]=$table.'.'.$column;
             }
+            $engine = $this->db->query('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?', [$table])->row_array();
+            if (strtoupper($engine['ENGINE'] ?? '') !== 'INNODB') $missing[]=$table.' (harus InnoDB)';
         }
+        foreach (['tbpo_po'=>[['source_system','source_po_id'],['kd_po']],
+            'tbpo_detail_po'=>[['source_system','source_detail_id']], 'tb_pre_po'=>[['source_system','source_detail_id']],
+            'tbpo_sync_managed_po'=>[['source_system','source_po_id'],['kd_po']],
+            'tbpo_sync_supplier_map'=>[['source_system','source_supplier_id']],
+            'tbpo_sync_records'=>[['source_system','entity','source_id']],
+            'tbpo_supplier_code_resolution'=>[['kd_suplier']]] as $table=>$keys) {
+            if (!$this->db->table_exists($table)) continue;
+            $indexes=[];
+            foreach ($this->db->query('SHOW INDEX FROM `'.$table.'`')->result_array() as $index) {
+                if ((int)$index['Non_unique']===0 && empty($index['Sub_part'])) $indexes[$index['Key_name']][(int)$index['Seq_in_index']]=$index['Column_name'];
+            }
+            foreach ($indexes as &$columns) { ksort($columns); $columns=array_values($columns); } unset($columns);
+            foreach ($keys as $key) if (!in_array($key,$indexes,true)) $missing[]=$table.' UNIQUE('.implode(',',$key).')';
+        }
+        if (!$this->db->table_exists('vw_tbpo_supplier_by_code')) $missing[]='vw_tbpo_supplier_by_code';
         return $missing;
     }
 
-    public function run($automatic = false, $actor = 'system', $batchSeconds = null)
+    private function preparePolicy($validateSourceUrl = true)
+    {
+        $this->config->load('po_integration');
+        if ($this->config->item('po_sync_enabled') !== true) throw new RuntimeException('Sinkronisasi PO belum diaktifkan. Isi cakupan sumber dan mapping sebelum aktivasi.');
+        $this->source = (string) $this->config->item('po_source_system');
+        $this->policy = new Po_sync_policy($this->source, $this->config->item('po_sync_min_source_id'));
+        if ($validateSourceUrl) Po_sync_policy::requestUrl($this->config->item('po_source_url'), ['format'=>'sync']);
+    }
+
+    public function beginEventRun($actor = 'scheduler/event')
+    {
+        $this->config->load('po_integration');
+        $this->source=(string)$this->config->item('po_source_system');
+        $this->actor=substr((string)$actor,0,100);
+        $this->preparePolicy(false);
+        $missing=$this->checkReadiness();
+        if ($missing) throw new RuntimeException('Skema importer belum siap: '.implode(', ',$missing));
+        $this->statistics=['inserted'=>0,'updated'=>0,'skipped'=>0,'conflicts'=>0,'blocked'=>0,'failed'=>0,'total_fetched'=>0,'detail_count'=>0];
+        $this->runId=null;
+        $this->observer=null;
+        $this->must($this->db->insert('tbpo_sync_runs',['source_system'=>$this->source,'actor'=>$this->actor,'status'=>'RUNNING',
+            'started_at'=>date('Y-m-d H:i:s'),'summary'=>$this->encode(['mode'=>'events','scope_signature'=>$this->policy->signature()])]));
+        $this->runId=(int)$this->db->insert_id();
+        return $this->runId;
+    }
+
+    // Dipanggil di dalam transaksi inbox agar penerapan PO, audit, dan applied version atomik.
+    public function applyEventDocument(array $document, $eventType)
+    {
+        if (!$this->runId || !$this->policy) throw new RuntimeException('Run importer event belum dimulai.');
+        $eventType=strtoupper(trim((string)$eventType));
+        $header=$document['header']??[];
+        $sid=(string)($header['id_po']??'');
+        $code=trim((string)($header['kd_po']??''));
+        if ($sid==='' || $code==='' || !isset($document['details'],$document['discounts'])) throw new Po_sync_blocked('Snapshot event PO tidak lengkap.');
+        if (!$this->policy->includes($sid)) throw new Po_sync_blocked('Event PO berada di luar pagar ID sumber.');
+        if (!in_array($eventType,['PO_READY','PO_CHANGED','PO_REVOKED','PO_DELETED'],true)) throw new Po_sync_blocked('Jenis event PO tidak didukung.');
+        $managed=$this->managed($sid,$code,false);
+        if (in_array($eventType,['PO_REVOKED','PO_DELETED'],true) && !$managed) throw new Po_sync_blocked('Event pencabutan/penghapusan tidak memiliki PO kelolaan ERP.');
+        $status=$this->policy->status($header);
+        if (in_array($eventType,['PO_READY','PO_CHANGED'],true) && $status!=='DONE') throw new Po_sync_blocked('Event siap/ubah wajib membawa PO DONE dengan persetujuan valid.');
+        if ($eventType==='PO_DELETED') {
+            $document['source_deleted']=true;
+            $document['header']['status']='DELETED';
+        } elseif ($eventType==='PO_REVOKED' && $status==='DONE') {
+            throw new Po_sync_blocked('Event pencabutan masih membawa status DONE yang disetujui.');
+        }
+        $result=$this->syncDocument($document);
+        $this->statistics['total_fetched']++;
+        if (!isset($this->statistics[$result])) $result='failed';
+        $this->statistics[$result]++;
+        return $result;
+    }
+
+    public function finishEventRun(array $summary, $status = 'SUCCESS')
+    {
+        if (!$this->runId) return null;
+        $summary=array_merge($this->statistics,$summary,['mode'=>'events']);
+        if (!isset($summary['message'])) $summary['message']=$status==='SUCCESS'?'Konsumsi event PO selesai.':'Konsumsi event PO memerlukan pemeriksaan.';
+        $this->finish($status,$summary);
+        return $this->runId;
+    }
+
+    public function run($automatic = false, $actor = 'system', $batchSeconds = null, $observer = null)
     {
         set_time_limit(0);
         $this->config->load('po_integration');
@@ -39,10 +133,13 @@ class M_PoSync extends M_Api
         $this->actor = substr($actor, 0, 100);
         $lockName = 'ics_po_sync_' . sha1($this->db->database);
         $debug = $this->db->db_debug;
+        $strict = $this->db->trans_strict;
         $this->db->db_debug = false;
-        $this->statistics = ['inserted'=>0,'updated'=>0,'skipped'=>0,'conflicts'=>0,'failed'=>0,'total_fetched'=>0,'detail_count'=>0];
+        $this->statistics = ['inserted'=>0,'updated'=>0,'skipped'=>0,'conflicts'=>0,'blocked'=>0,'failed'=>0,'total_fetched'=>0,'detail_count'=>0];
         $this->runId = null;
+        $this->observer = $observer;
         try {
+            $this->preparePolicy();
             $lockResult=$this->db->query('SELECT GET_LOCK(?, 0) acquired', [$lockName]);
             $this->must($lockResult);
             $lock=$lockResult->row_array();
@@ -51,12 +148,16 @@ class M_PoSync extends M_Api
             if ($missing) throw new RuntimeException('Skema integrasi belum siap: '.implode(', ',$missing).'. Terapkan migrasi audit/prefix sesuai panduan upload.');
             $active=$this->db->where('source_system',$this->source)->where('status','RUNNING')->order_by('id','DESC')->get('tbpo_sync_runs',1)->row_array();
             $progress=$active ? json_decode($active['summary'] ?: '{}',true) : null;
+            // Run lama bukan milik cakupan baru dan tidak boleh ditutup atau dilanjutkan.
+            if (($progress['scope_signature'] ?? '') !== $this->policy->signature()) { $active=null; $progress=null; }
             // Checkpoint dari endpoint berbeda wajib dipindai ulang sejak awal.
             $resumable=$active && isset($progress['next_cursor'],$progress['statistics']) && array_key_exists('upper_id',$progress)
                 && ($progress['source_url'] ?? null) === $this->config->item('po_source_url');
             if ($automatic && !$resumable) {
                 $last = $this->db->where('source_system',$this->source)->where('status','SUCCESS')->order_by('id','DESC')->get('tbpo_sync_runs',1)->row_array();
-                if ($last && time()-strtotime($last['finished_at']) < (int)$this->config->item('po_sync_interval')) {
+                $lastSummary=$last ? json_decode($last['summary'] ?: '{}',true) : [];
+                if ($last && ($lastSummary['scope_signature'] ?? '') === $this->policy->signature()
+                    && time()-strtotime($last['finished_at']) < (int)$this->config->item('po_sync_interval')) {
                     $summary=json_decode($last['summary'] ?: '{}',true) ?: [];
                     return array_merge($this->statistics,$summary,['status'=>true,'pending'=>false,'run_id'=>(int)$last['id'],
                         'message'=>'Data PO sudah diperiksa. Pemeriksaan berikutnya mengikuti interval lima menit.','http_code'=>200,'sync_time'=>$last['finished_at']]);
@@ -74,67 +175,92 @@ class M_PoSync extends M_Api
                         'status'=>'FAILED','finished_at'=>date('Y-m-d H:i:s'),'message'=>'Checkpoint lama tidak sesuai atau sumber berubah; pemindaian dimulai ulang.'
                     ]));
                 }
-                $this->must($this->db->insert('tbpo_sync_runs',['source_system'=>$this->source,'actor'=>$this->actor,'status'=>'RUNNING','started_at'=>date('Y-m-d H:i:s')]));
+                $this->must($this->db->insert('tbpo_sync_runs',['source_system'=>$this->source,'actor'=>$this->actor,'status'=>'RUNNING','started_at'=>date('Y-m-d H:i:s'),
+                    'summary'=>$this->encode(['scope_signature'=>$this->policy->signature()])]));
                 $this->runId = $this->db->insert_id();
             }
             $started=microtime(true);
+            $this->heartbeat('started');
             $timeBudget=$batchSeconds === null ? (is_cli() ? 0 : max(1,(int)$this->config->item('po_web_batch_seconds'))) : (float)$batchSeconds;
             do {
+                $this->heartbeat('before_fetch');
                 $page = $this->fetchPage($cursor, $upper);
+                Po_sync_policy::validatePagination($page,$cursor,$upper);
+                $this->heartbeat('page_received');
                 foreach ($page['data'] as $document) {
                     $this->statistics['total_fetched']++;
                     try {
                         $this->db->trans_begin();
                         $result = $this->syncDocument($document);
                         if (!$this->db->trans_status()) throw new RuntimeException('Transaksi PO gagal.');
-                        $this->db->trans_commit();
+                        $this->must($this->db->trans_commit());
                         $this->statistics[$result]++;
                     } catch (Throwable $e) {
                         $this->db->trans_rollback();
                         // Reset status transaksi CI3 agar satu PO gagal tidak merusak PO berikutnya.
                         $this->db->trans_strict(false);
-                        $this->statistics['failed']++;
+                        $blocked=$e instanceof Po_sync_blocked;
+                        $this->statistics[$blocked?'blocked':'failed']++;
                         $code = $document['header']['kd_po'] ?? '?';
+                        $this->db->trans_begin();
+                        $sourceId=$document['header']['id_po']??'';
+                        if ($blocked && Po_sync_policy::positiveId($sourceId)!==null && $this->managed($sourceId,$code,false)) {
+                            $existing=$this->findRecord('po',$sourceId);
+                            if ($existing) $this->record('po',$sourceId,$code,$document,'tbpo_po',$existing['local_id'],'BLOCKED');
+                        }
                         $this->must($this->db->insert('tbpo_sync_changes',[
-                            'record_id'=>0,'run_id'=>$this->runId,'kd_po'=>$code,'action'=>'ERROR',
+                            'record_id'=>0,'run_id'=>$this->runId,'kd_po'=>$code,'action'=>$blocked?'BLOCKED':'ERROR',
                             'before_data'=>null,'after_data'=>$this->encode($document),'changed_fields'=>$this->encode(['error'=>$e->getMessage()]),
                             'actor'=>$this->actor,'created_at'=>date('Y-m-d H:i:s')
                         ]));
+                        if (!$this->db->trans_status()) throw new RuntimeException('Audit kegagalan PO tidak dapat disimpan.');
+                        $this->must($this->db->trans_commit());
                     }
+                    $this->heartbeat('document_finished');
                 }
                 $next = (int)$page['next_cursor'];
                 if ($page['has_more'] && $next <= $cursor) throw new RuntimeException('Cursor API tidak bergerak.');
                 $cursor = $next; $upper = (int)$page['upper_id'];
                 // Checkpoint hanya setelah satu halaman selesai; scan belum lengkap tidak menandai sumber hilang.
                 $checkpoint=['next_cursor'=>$cursor,'upper_id'=>$upper,'statistics'=>$this->statistics,
-                    'source_url'=>$this->config->item('po_source_url')];
+                    'source_url'=>$this->config->item('po_source_url'),'scope_signature'=>$this->policy->signature()];
                 $this->must($this->db->where('id',$this->runId)->update('tbpo_sync_runs',[
                     'summary'=>$this->encode($checkpoint),'message'=>'Pemindaian berjalan; cursor '.$cursor
                 ]));
+                $this->heartbeat('checkpoint');
                 if ($timeBudget != 0 && $page['has_more'] && microtime(true)-$started >= $timeBudget) {
                     return array_merge($this->statistics,['status'=>true,'pending'=>true,'run_id'=>$this->runId,
                         'http_code'=>200,'sync_time'=>date('Y-m-d H:i:s'),'message'=>'PO sedang disinkronkan bertahap. Pemindaian akan dilanjutkan otomatis.']);
                 }
             } while ($page['has_more']);
             // Ketidakhadiran pada satu halaman tidak dianggap penghapusan; tunggu pemindaian penuh.
-            $missing = $this->db->where('source_system',$this->source)->where('entity','po')
-                ->where('last_seen_run !=',$this->runId)->get('tbpo_sync_records')->result_array();
-            foreach ($this->statistics['failed'] ? [] : $missing as $record) {
+            $missing = $this->db->query('SELECT r.* FROM tbpo_sync_records r JOIN tbpo_sync_managed_po m
+                ON m.source_system=r.source_system AND m.source_po_id=r.source_id AND m.kd_po=r.kd_po
+                WHERE r.source_system=? AND r.entity=? AND r.last_seen_run<>? AND m.scope_signature=?',
+                [$this->source,'po',$this->runId,$this->policy->signature()])->result_array();
+            foreach (($this->statistics['failed'] || $this->statistics['blocked']) ? [] : $missing as $record) {
+                if (!$this->policy->includes($record['source_id']) || !$this->managed($record['source_id'], $record['kd_po'], false)) continue;
                 $this->db->trans_begin();
                 $this->record('po',$record['source_id'],$record['kd_po'],['source_missing'=>true],$record['local_table'],$record['local_id'],'SOURCE_MISSING');
-                $this->db->trans_commit();
+                if (!$this->db->trans_status()) throw new RuntimeException('Transaksi sumber hilang gagal.');
+                $this->must($this->db->trans_commit());
+                $this->heartbeat('missing_checked');
             }
-            $this->statistics['needs_mapping']=$this->db->where('source_system',$this->source)->where('state','NEEDS_MAPPING')->count_all_results('tbpo_sync_records');
-            $this->statistics['source_missing']=$this->db->where('source_system',$this->source)->where('state','SOURCE_MISSING')->count_all_results('tbpo_sync_records');
-            $ok = $this->statistics['failed'] === 0;
+            $this->statistics['needs_mapping']=$this->scopeStateCount('NEEDS_MAPPING','supplier_issue');
+            $this->statistics['source_missing']=$this->scopeStateCount('SOURCE_MISSING','po');
+            $ok = $this->statistics['failed'] === 0 && $this->statistics['blocked'] === 0;
             $result = array_merge($this->statistics,['status'=>$ok,'run_id'=>$this->runId,'http_code'=>$ok?200:207,
-                'message'=>$ok?'Sinkronisasi selesai.':'Sinkronisasi selesai sebagian; periksa log ERROR.', 'sync_time'=>date('Y-m-d H:i:s')]);
+                'message'=>$ok?'Sinkronisasi selesai.':'Sinkronisasi selesai sebagian; periksa log BLOCKED/ERROR.', 'sync_time'=>date('Y-m-d H:i:s')]);
             if ($result['needs_mapping']) $result['message'].=' '.$result['needs_mapping'].' PO perlu verifikasi supplier.';
             $this->finish($ok?'SUCCESS':'PARTIAL',$result);
             return $result;
         } catch (Throwable $e) {
             $this->db->trans_rollback();
             $result = array_merge($this->statistics,['status'=>false,'http_code'=>502,'message'=>$e->getMessage(),'run_id'=>$this->runId]);
+            if ($e instanceof Po_sync_transport_error) {
+                $result['error_code']='SOURCE_HTTP_'.$e->getCode();
+                $result['retryable']=$e->retryable();
+            }
             if ($this->runId) {
                 try { $this->finish('FAILED',$result); }
                 catch (Throwable $logError) { log_message('error','Audit sinkronisasi PO gagal: '.$logError->getMessage()); }
@@ -142,17 +268,19 @@ class M_PoSync extends M_Api
             return $result;
         } finally {
             $this->db->db_debug = $debug;
+            $this->db->trans_strict($strict);
+            $this->observer = null;
             $this->db->query('SELECT RELEASE_LOCK(?)',[$lockName]);
         }
     }
 
-    private function fetchPage($cursor, $upper)
+    protected function fetchPage($cursor, $upper)
     {
         $url = $this->config->item('po_source_url');
         $query = ['format'=>'sync','cursor'=>$cursor,'limit'=>(int)$this->config->item('po_page_size')];
         if (!is_cli()) $query['limit']=max(1,(int)$this->config->item('po_web_page_size'));
         if ($upper !== null) $query['upper_id']=$upper;
-        $url .= (strpos($url,'?')===false?'?':'&').http_build_query($query);
+        $url = Po_sync_policy::requestUrl($url, $query);
         $token = (string)$this->config->item('po_sync_token');
         $key=(string)$this->config->item('po_api_key');
         if ($key==='' && $token==='') throw new RuntimeException('Token integrasi belum dikonfigurasi.');
@@ -164,7 +292,7 @@ class M_PoSync extends M_Api
         $page=json_decode((string)$body,true);
         if ($error || $code!==200 || !is_array($page) || empty($page['status']) || ($page['version']??0)!==2
             || ($page['source_system']??'')!==$this->source || !isset($page['data'],$page['next_cursor'],$page['upper_id'],$page['has_more']) || !is_array($page['data'])) {
-            throw new RuntimeException('API sumber tidak valid (HTTP '.$code.'). '.($error?:($page['message']??'')));
+            throw new Po_sync_transport_error('API sumber tidak valid (HTTP '.$code.').', $error?0:$code);
         }
         return $page;
     }
@@ -173,10 +301,16 @@ class M_PoSync extends M_Api
     {
         $header=$document['header']??[];
         $sid=(string)($header['id_po']??''); $code=trim((string)($header['kd_po']??''));
-        if ($sid==='' || $code==='' || !isset($document['details'],$document['products'],$document['discounts'])) throw new RuntimeException('Identitas/dokumen PO tidak lengkap.');
+        if ($sid==='' || $code==='' || !isset($document['details'],$document['discounts'])) throw new Po_sync_blocked('Identitas/dokumen PO tidak lengkap.');
+        if (!$this->policy->includes($sid)) return 'skipped';
+        $ownership=$this->managed($sid, $code);
+        if (!$ownership) $this->assertNoLegacyCollision($sid, $code, $document['details']);
         $prior=$this->findRecord('po',$sid);
-        $status=strtoupper(trim((string)($header['status']??'')));
-        if ($status!=='DONE' && !$prior) return 'skipped';
+        $status=$this->policy->status($header);
+        $document['header']['status']=$header['status']=$status;
+        if ($reconcile && $status!=='DONE') throw new Po_sync_blocked('Rekonsiliasi memerlukan DONE dan approval valid.');
+        if ($status!=='DONE') return $ownership ? $this->invalidateDocument($document, $sid, $code) : 'skipped';
+        $this->policy->validateDetails($document);
         $seen=[];
         foreach ($document['details'] as $detail) {
             $id=(string)($detail['id_det_po']??'');
@@ -189,8 +323,24 @@ class M_PoSync extends M_Api
             $local=$this->db->query('SELECT * FROM tbpo_po WHERE kd_po=? FOR UPDATE',[$code])->row_array();
             if ($local && (($local['source_system']??null)!==$this->source || (string)($local['source_po_id']??'')!==$sid)) throw new RuntimeException('Kode PO bertabrakan dengan PO lokal; perlu pemetaan manual.');
         }
+        if ($ownership && (!$local || !$prior)) throw new Po_sync_blocked('PO kelolaan kehilangan header/audit; pemulihan otomatis ditahan.');
+        $supplierLocal=$this->resolveSupplier($document);
+        foreach ($document['details'] as $detail) {
+            foreach (['tbpo_detail_po','tb_pre_po'] as $table) {
+                $bound=$this->db->get_where($table,['source_system'=>$this->source,'source_detail_id'=>(string)$detail['id_det_po']])->row_array();
+                if ($bound && $bound['kd_po']!==$code) throw new Po_sync_blocked('Detail sumber sudah terikat ke PO lain.');
+            }
+            foreach (['detail','pre_po'] as $entity) {
+                $bound=$this->findRecord($entity,(string)$detail['id_det_po']);
+                if ($bound && $bound['kd_po']!==$code) throw new Po_sync_blocked('Audit detail sumber sudah terikat ke PO lain.');
+            }
+            if ($this->db->where('kode_barang',$detail['kd_barang'])->count_all_results('tbpo_barang') !== 1) {
+                throw new Po_sync_blocked('Barang harus memiliki satu mapping master ERP: '.$detail['kd_barang']);
+            }
+        }
+        $mappingChanged=$local && ((string)$local['id_suplier']!==(string)$supplierLocal['id_suplier'] || $local['kd_suplier']!==$supplierLocal['kd_suplier']);
         $oldCode=$local['kd_po']??$code;
-        if ($prior && $local && $prior['state']==='APPLIED'
+        if ($prior && $local && !$mappingChanged && $prior['state']==='APPLIED'
             && $prior['payload_hash']===hash('sha256',$this->encode($document))
             && $this->db->where('kd_po',$code)->where('source_system',$this->source)->count_all_results('tbpo_detail_po')===count($seen)
             && $this->db->where('kd_po',$code)->where('source_system',$this->source)->count_all_results('tb_pre_po')===count($seen)) {
@@ -200,7 +350,7 @@ class M_PoSync extends M_Api
         $hasReceipt=$this->db->where('kd_po',$oldCode)->count_all_results('tb_lpb')>0
             || $this->db->where('kd_po',$oldCode)->count_all_results('tb_tmp_po_received')>0;
         $applied=$prior && $prior['applied_payload'] ? json_decode($prior['applied_payload'],true):null;
-        $changed=$applied && $this->operationalHash($applied)!==$this->operationalHash($document);
+        $changed=$mappingChanged || ($applied && $this->operationalHash($applied)!==$this->operationalHash($document));
         if ($hasReceipt && $changed && !$reconcile) {
             $this->record('po',$sid,$code,$document,'tbpo_po',$local['id_po'],'CONFLICT');
             $this->record('header',$sid,$code,$header,'tbpo_po',$local['id_po'],'CONFLICT');
@@ -211,39 +361,11 @@ class M_PoSync extends M_Api
             return 'conflicts';
         }
         if ($reconcile) $this->validateReconciliation($document,$local,$document['supplier']??null);
-        $supplier=$document['supplier']??null;
-        // Gunakan identitas hasil pemetaan agar kode master dari SQL tidak dibuat ulang.
-        $supplierSid=$supplier ? (string)$supplier['id_suplier'] : 'po:'.$sid;
-        $supplierData=$supplier?:['kd_suplier'=>$header['kd_suplier'],'nama_suplier'=>'Perlu verifikasi supplier '.$header['kd_suplier']];
-        $supplierRecord=$this->findRecord('supplier',$supplierSid);
-        $supplierLocal=$supplierRecord ? $this->db->get_where('tbpo_suplier',['id'=>$supplierRecord['local_id']])->row_array() : null;
-        if (!$supplierLocal && !$supplier && $local && !empty($local['id_suplier'])) {
-            $supplierLocal=$this->db->get_where('tbpo_suplier',['id_suplier'=>$local['id_suplier']])->row_array();
-        }
-        if (!$supplierLocal) {
-            $sourceCode=(string)($supplierData['kd_suplier']??'');
-            $candidates=$sourceCode!=='' ? $this->db->get_where('tbpo_suplier',['kd_suplier'=>$sourceCode])->result_array() : [];
-            if (count($candidates)!==1) throw new RuntimeException('Supplier sumber belum memiliki pemetaan tunggal ke master SQL. Petakan supplier sebelum sinkronisasi.');
-            $supplierLocal=$candidates[0];
-        }
         $supplierCode=$supplierLocal['kd_suplier'];
-        if (trim((string)$supplierCode)==='') throw new RuntimeException('Supplier tanpa kode belum dapat digunakan pada transaksi berbasis kode.');
-        if (!$supplier && (string)$header['kd_suplier']!==(string)$supplierCode) throw new RuntimeException('Kode supplier sumber berubah; pemetaan transaksi perlu diperiksa sebelum sinkronisasi.');
-        if (!$supplier) $this->record('supplier_issue',$sid,$code,[
-            'reason'=>empty($document['supplier_candidates'])?'SUPPLIER_MISSING':'SUPPLIER_AMBIGUOUS',
-            'source_code'=>$header['kd_suplier'],'candidates'=>$document['supplier_candidates']??[]
-        ],null,null,'NEEDS_MAPPING');
-        elseif ($this->findRecord('supplier_issue',$sid)) $this->record('supplier_issue',$sid,$code,['resolved_supplier_id'=>$supplierSid],null,null,'APPLIED');
-        // Simpan riwayat sinkronisasi tanpa menimpa master supplier yang disetujui pengguna.
-        $this->record('supplier',$supplierSid,'',$supplierData,'tbpo_suplier',$supplierLocal['id'],'APPLIED');
-        foreach ($document['products'] as $product) $this->syncProduct($product,$supplierCode);
-        foreach ($document['details'] as $detail) {
-            if (!$this->db->where('kode_barang',$detail['kd_barang'])->count_all_results('tbpo_barang')) {
-                $fallback=['kode_barang'=>$detail['kd_barang'],'nama_barang'=>$detail['nama_barang'],'kd_suplier'=>$supplierCode,
-                    'satuan'=>$detail['satuan'],'isi'=>$detail['isi']??0,'kemasan'=>$detail['kemasan']??0,'merk_barang'=>''];
-                $this->write('product','fallback:'.$detail['kd_barang'],'','tbpo_barang','id_barang',$fallback,$fallback,null);
-            }
-        }
+        if (!$ownership) $this->must($this->db->insert('tbpo_sync_managed_po',[
+            'source_system'=>$this->source,'source_po_id'=>$sid,'kd_po'=>$code,
+            'scope_signature'=>$this->policy->signature(),'created_at'=>date('Y-m-d H:i:s')
+        ]));
         $headerData=$this->filter('tbpo_po',$header,['id_po','id_suplier','create_at']);
         $headerData['status']=$status; $headerData['kd_suplier']=$supplierCode; $headerData['id_suplier']=$supplierLocal['id_suplier'];
         $headerData['source_system']=$this->source; $headerData['source_po_id']=$sid;
@@ -264,6 +386,10 @@ class M_PoSync extends M_Api
             $flat['tgl_transaksi']=$this->validDate($detail['tgl_transaksi']??null)?:($this->validDate($header['tgl_transaksi']??null)?:'');
             $preData=$this->normalize_pre_po_row($flat);
             if (!$preData) throw new RuntimeException('Detail tidak dapat dipetakan ke pre PO.');
+            // Pertahankan string sumber sebelum pembulatan sesuai skala kolom tujuan.
+            $preData['qty']=$detail['qty'];
+            $preData['hrg_satuan']=$detail['hrg_satuan'];
+            $preData['harga_total']=$detail['hrg_total'];
             $preData['source_system']=$this->source; $preData['source_detail_id']=$detailSid;
             if (!$pre) $preData['create_at']=date('Y-m-d H:i:s');
             $this->write('pre_po',$detailSid,$code,'tb_pre_po','id_pre_po',$preData,$detail,$pre);
@@ -280,30 +406,98 @@ class M_PoSync extends M_Api
         $this->syncAdjustments($document,$supplierCode,$code,$sid);
         $this->record('po',$sid,$code,$document,'tbpo_po',$headerId,'APPLIED');
         if (!$prior) return 'inserted';
-        return $prior['payload_hash']===hash('sha256',$this->encode($document)) && $prior['state']==='APPLIED' ? 'skipped':'updated';
+        return !$mappingChanged && $prior['payload_hash']===hash('sha256',$this->encode($document)) && $prior['state']==='APPLIED' ? 'skipped':'updated';
     }
 
-    private function syncProduct(array $product, $supplierCode)
+    private function managed($sid, $code, $strict = true)
     {
-        $sid=(string)$product['id_barang'];
-        $local=$this->db->order_by('id_barang')->get_where('tbpo_barang',['kode_barang'=>$product['kode_barang']])->row_array();
-        // ERP memiliki satu master per kode; variasi supplier tetap tersimpan pada snapshot sumber.
-        $fields=['kode_barang','nama_barang','produsen','spesifikasi_merk','golongan','kelompok','komposisi','grup','satuan',
-            'berat','kubikasi','isi','kemasan','merk_barang','bhn_aktif','kelompok_barang','kategori_barang','kelompok_dagang','produk_fokus'];
-        $mapped=array_intersect_key($product,array_flip($fields));
-        if (!$local) $mapped['kd_suplier']=$supplierCode;
-        if ($local && empty($product['_canonical'])) {
-            $this->record('product',$sid,'',$product,'tbpo_barang',$local['id_barang'],'APPLIED');
-            return;
+        $row=$this->db->get_where('tbpo_sync_managed_po',['source_system'=>$this->source,'source_po_id'=>(string)$sid])->row_array();
+        if ($row && ($row['kd_po']!==$code || $row['scope_signature']!==$this->policy->signature())) {
+            if (!$strict) return null;
+            throw new Po_sync_blocked('Kode atau cakupan PO kelolaan berubah; perlu pemeriksaan terpisah.');
         }
-        $this->write('product',$sid,'','tbpo_barang','id_barang',$mapped,$product,$local);
+        return $row;
+    }
+
+    private function scopeStateCount($state, $entity)
+    {
+        return (int)$this->db->query('SELECT COUNT(*) n FROM tbpo_sync_records r JOIN tbpo_sync_managed_po m
+            ON m.source_system=r.source_system AND m.source_po_id=r.source_id AND m.kd_po=r.kd_po
+            WHERE r.source_system=? AND r.entity=? AND r.state=? AND m.scope_signature=?',
+            [$this->source,$entity,$state,$this->policy->signature()])->row()->n;
+    }
+
+    private function assertNoLegacyCollision($sid, $code, $details)
+    {
+        if (!is_array($details)) throw new Po_sync_blocked('Format detail PO tidak valid.');
+        if ($this->db->where('source_system',$this->source)->where('source_po_id',$sid)->count_all_results('tbpo_po')
+            || $this->findRecord('po',$sid) || $this->findRecord('header',$sid)) {
+            throw new Po_sync_blocked('Identitas sumber sudah dipakai data lama; adopsi otomatis dilarang.');
+        }
+        foreach (['tbpo_po','tbpo_detail_po','tb_pre_po','tb_pre_po_invoice_adjustment','tb_pre_po_diskon_history','tb_lpb','tb_tmp_po_received','tbpo_sync_records'] as $table) {
+            if ($this->db->where('kd_po',$code)->count_all_results($table)) throw new Po_sync_blocked('Kode PO bertabrakan dengan data lama: '.$table);
+        }
+        foreach ($details as $detail) {
+            if (!is_array($detail)) throw new Po_sync_blocked('Format detail PO tidak valid.');
+            $id=(string)($detail['id_det_po']??'');
+            foreach (['tbpo_detail_po','tb_pre_po'] as $table) {
+                if ($this->db->where('source_system',$this->source)->where('source_detail_id',$id)->count_all_results($table)) {
+                    throw new Po_sync_blocked('ID detail bertabrakan dengan data lama.');
+                }
+            }
+            if ($this->findRecord('detail',$id) || $this->findRecord('pre_po',$id)) throw new Po_sync_blocked('ID detail sudah memiliki audit lama.');
+        }
+    }
+
+    private function resolveSupplier(array $document)
+    {
+        $supplier=$document['supplier']??null;
+        $header=$document['header'];
+        if (!is_array($supplier) || Po_sync_policy::positiveId($supplier['id_suplier']??null) === null
+            || empty($supplier['kd_suplier']) || $supplier['kd_suplier']!==($header['kd_suplier']??null)
+            || (!empty($header['id_suplier']) && (string)$header['id_suplier']!==(string)$supplier['id_suplier'])) {
+            throw new Po_sync_blocked('Identitas supplier sumber belum pasti atau tidak cocok dengan header.');
+        }
+        $mapping=$this->db->get_where('tbpo_sync_supplier_map',[
+            'source_system'=>$this->source,'source_supplier_id'=>(string)$supplier['id_suplier'],'is_active'=>1
+        ])->row_array();
+        if (!$mapping || $mapping['source_supplier_code']!==$supplier['kd_suplier']) throw new Po_sync_blocked('Mapping eksplisit supplier belum tersedia atau kode sumber berubah.');
+        $local=$this->db->get_where('tbpo_suplier',['id'=>$mapping['local_supplier_id']])->row_array();
+        if (!$local || trim((string)$local['kd_suplier'])==='' || empty($local['id_suplier'])
+            || $this->db->where('id_suplier',$local['id_suplier'])->count_all_results('tbpo_suplier')!==1) {
+            throw new Po_sync_blocked('Supplier tujuan mapping tidak valid atau ID transaksi ambigu.');
+        }
+        $resolution=$this->db->get_where('tbpo_supplier_code_resolution',['kd_suplier'=>$local['kd_suplier']])->row_array();
+        if (!$resolution || (string)$resolution['supplier_id']!==(string)$local['id']) throw new Po_sync_blocked('Resolusi kode supplier ERP belum sesuai mapping.');
+        return $local;
+    }
+
+    private function invalidateDocument(array $document, $sid, $code)
+    {
+        $local=$this->db->get_where('tbpo_po',['source_system'=>$this->source,'source_po_id'=>$sid])->row_array();
+        if (!$local) throw new Po_sync_blocked('Header PO kelolaan tidak tersedia.');
+        $hasReceipt=$this->db->where('kd_po',$code)->count_all_results('tb_lpb')
+            || $this->db->where('kd_po',$code)->count_all_results('tb_tmp_po_received');
+        if ($hasReceipt) {
+            $this->record('po',$sid,$code,$document,'tbpo_po',$local['id_po'],'CONFLICT');
+            return 'conflicts';
+        }
+        $this->write('header',$sid,$code,'tbpo_po','id_po',['status'=>$document['header']['status']],$document['header'],$local);
+        $this->record('po',$sid,$code,$document,'tbpo_po',$local['id_po'],'APPLIED');
+        return 'updated';
     }
 
     public function reconcile($sourceId, $reason, $actor)
     {
         $reason=trim((string)$reason);
         if (!ctype_digit((string)$sourceId) || strlen($reason)<10) return ['status'=>false,'message'=>'ID sumber dan alasan minimal 10 karakter wajib diisi.','http_code'=>422];
-        $this->config->load('po_integration'); $this->source=$this->config->item('po_source_system'); $this->actor=substr($actor,0,100);
+        try {
+            $this->preparePolicy();
+            $missing=$this->checkReadiness();
+            if ($missing) throw new RuntimeException('Skema tahap 1 belum siap: '.implode(', ',$missing));
+            if (!$this->policy->includes($sourceId)) throw new RuntimeException('PO di luar cakupan sinkronisasi baru.');
+        } catch (Throwable $error) { return ['status'=>false,'message'=>$error->getMessage(),'http_code'=>409]; }
+        $this->actor=substr($actor,0,100);
         $lockName='ics_po_sync_'.sha1($this->db->database);
         $lock=$this->db->query('SELECT GET_LOCK(?,0) acquired',[$lockName])->row_array();
         if (empty($lock['acquired'])) return ['status'=>false,'message'=>'Sinkronisasi/penerimaan sedang berjalan.','http_code'=>409];
@@ -311,6 +505,7 @@ class M_PoSync extends M_Api
         try {
             $prior=$this->findRecord('po',(string)$sourceId);
             if (!$prior || $prior['state']!=='CONFLICT') throw new RuntimeException('PO tidak memiliki konflik yang dapat direkonsiliasi.');
+            if (!$this->managed($sourceId,$prior['kd_po'])) throw new RuntimeException('PO legacy tidak dapat diadopsi melalui rekonsiliasi.');
             $page=$this->fetchPage((int)$sourceId-1,(int)$sourceId);
             $document=$page['data'][0]??null;
             if (!$document || (string)$document['header']['id_po']!==(string)$sourceId) throw new RuntimeException('PO tidak ditemukan pada sumber terbaru.');
@@ -324,7 +519,7 @@ class M_PoSync extends M_Api
                 'actor'=>$this->actor,'created_at'=>date('Y-m-d H:i:s')
             ]));
             if (!$this->db->trans_status()) throw new RuntimeException('Transaksi rekonsiliasi gagal.');
-            $this->db->trans_commit();
+            $this->must($this->db->trans_commit());
             $result=['status'=>true,'message'=>'Perubahan PO diterapkan. Nilai LPB, stok, dan jurnal historis tetap mengikuti dokumen penerimaan.','run_id'=>$this->runId,'http_code'=>200];
             $this->finish('SUCCESS',$result); return $result;
         } catch (Throwable $e) {
@@ -340,8 +535,7 @@ class M_PoSync extends M_Api
         if (!$local || !$supplier) throw new RuntimeException('Identitas PO/supplier belum lengkap.');
         $header=$document['header']; $code=$local['kd_po'];
         if ($this->db->where('kd_po',$code)->count_all_results('tb_tmp_po_received')) throw new RuntimeException('Hapus atau rekonsiliasi draft penerimaan terlebih dahulu.');
-        $supplierRecord=$this->findRecord('supplier',(string)$supplier['id_suplier']);
-        $mappedSupplier=$supplierRecord ? $this->db->get_where('tbpo_suplier',['id'=>$supplierRecord['local_id']])->row_array() : null;
+        $mappedSupplier=$this->resolveSupplier($document);
         if (strtoupper(trim($header['status']))!=='DONE' || $header['kd_po']!==$code || $header['no_po']!==$local['no_po'] || !$mappedSupplier || (int)$mappedSupplier['id_suplier']!==(int)$local['id_suplier'] || $mappedSupplier['kd_suplier']!==$local['kd_suplier']) {
             throw new RuntimeException('Status, nomor, kode PO, atau supplier berubah. Gunakan alur revisi/unpost LPB dan rekonsiliasi dokumen terlebih dahulu.');
         }
@@ -402,12 +596,16 @@ class M_PoSync extends M_Api
 
     private function write($entity,$sid,$code,$table,$primary,array $data,array $raw,$local)
     {
+        $data=$this->normalizeStoredValues($table,$data);
+        $comparison=$local ? $this->normalizeStoredValues($table,$local) : [];
         if ($local) {
             $delta=[];
             foreach ($data as $key=>$value) {
                 if (in_array($key,['synced_at','create_at'],true)) continue;
-                $old=$local[$key]??null;
-                $same=($old===null || $value===null)?$old===$value:((is_numeric($old)&&is_numeric($value))?(float)$old===(float)$value:(string)$old===(string)$value);
+                $old=$comparison[$key]??null;
+                $type=$this->columnTypes[$table][$key]??'';
+                $floating=preg_match('/^(double|float)/i',$type);
+                $same=($old===null || $value===null)?$old===$value:($floating?(float)$old===(float)$value:(string)$old===(string)$value);
                 if (!$same) $delta[$key]=$value;
             }
             if ($delta) $this->must($this->db->where($primary,$local[$primary])->update($table,$delta));
@@ -425,6 +623,21 @@ class M_PoSync extends M_Api
             ]));
         }
         return $id;
+    }
+
+    private function normalizeStoredValues($table, array $values)
+    {
+        if (!isset($this->columnTypes[$table])) {
+            $this->columnTypes[$table]=[];
+            foreach ($this->db->query('SHOW COLUMNS FROM `'.$table.'`')->result_array() as $column) $this->columnTypes[$table][$column['Field']]=$column['Type'];
+        }
+        foreach ($values as $field=>&$value) {
+            if ($value !== null && preg_match('/^decimal\([0-9]+,([0-9]+)\)/i',$this->columnTypes[$table][$field]??'',$match)) {
+                $value=Po_sync_policy::decimal($value,(int)$match[1]);
+            }
+        }
+        unset($value);
+        return $values;
     }
 
     private function findRecord($entity,$sid)
@@ -500,6 +713,7 @@ class M_PoSync extends M_Api
 
     private function finish($status,array $summary)
     {
+        $summary['scope_signature']=$this->policy->signature();
         $this->must($this->db->where('id',$this->runId)->update('tbpo_sync_runs',[
             'status'=>$status,'finished_at'=>date('Y-m-d H:i:s'),'summary'=>$this->encode($summary),'message'=>$summary['message']
         ]));

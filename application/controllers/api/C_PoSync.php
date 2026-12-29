@@ -13,11 +13,15 @@ class C_PoSync extends CI_Controller
             return;
         }
         $this->config->load('po_integration');
-        if (!$this->config->item('po_auto_sync')) {
+        if (!$this->config->item('po_auto_sync') || $this->config->item('po_sync_enabled') !== true) {
             $result=['status'=>true,'message'=>'Sinkronisasi otomatis dinonaktifkan.','http_code'=>200];
         } else {
-            $this->load->model('Api/M_PoSync');
-            $result=$this->M_PoSync->run(true,'auto/'.(string)$this->session->userdata('username'));
+            // Polling hanya membaca status; scheduler backend yang memproses antrean.
+            $this->load->model('Api/M_PoSyncJob');
+            $health=$this->M_PoSyncJob->health();
+            $result=array_merge($health['last_result']??[],['status'=>$health['status'],'http_code'=>200,
+                'message'=>$health['message'],'job_state'=>$health['job_state'],'run_id'=>$health['last_run_id']??null,
+                'pending'=>false,'sync_time'=>$health['last_finished_at']??null]);
         }
         $result['csrf_name']=$this->security->get_csrf_token_name();
         $result['csrf_hash']=$this->security->get_csrf_hash();
@@ -66,10 +70,23 @@ class C_PoSync extends CI_Controller
     {
         if (!is_cli()) { show_404(); return; }
         set_time_limit(0);
-        $this->load->model('Api/M_PoSync');
-        $result=$this->M_PoSync->run(false,'scheduler/cli');
+        $this->load->model('Api/M_PoSyncJob');
+        $result=$this->M_PoSyncJob->tick('scheduler/cli');
         echo json_encode($result,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT).PHP_EOL;
         if (!$result['status']) exit(1);
+    }
+
+    public function status()
+    {
+        if (!is_cli()) {
+            $this->load->library('permission');
+            if (!$this->permission->guard_menu('data_po','view')) return;
+            if (strtoupper($this->input->method())!=='GET') { show_error('Gunakan GET.',405); return; }
+        }
+        $this->load->model('Api/M_PoSyncJob');
+        $result=$this->M_PoSyncJob->health();
+        if (is_cli()) { echo json_encode($result,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE).PHP_EOL; return; }
+        $this->output->set_header('Cache-Control: no-store')->set_content_type('application/json')->set_output(json_encode($result,JSON_UNESCAPED_UNICODE));
     }
 
     public function history()
@@ -82,7 +99,9 @@ class C_PoSync extends CI_Controller
         $offset=max(0,(int)$this->input->get('offset'));
         $this->load->model('Api/M_PoSync');
         $this->config->load('po_integration');
-        $po_auto_sync_enabled=(bool)$this->config->item('po_auto_sync');
+        $this->load->model('Api/M_PoSyncJob');
+        $workerHealth=$this->M_PoSyncJob->health();
+        $po_auto_sync_enabled=(bool)$this->config->item('po_auto_sync') && $this->config->item('po_sync_enabled') === true;
         $syncError=''; $records=[]; $changes=[]; $runs=[]; $stateCounts=[];
         $debug=$this->db->db_debug;
         $this->db->db_debug=false;
@@ -117,7 +136,7 @@ class C_PoSync extends CI_Controller
             unset($change);
         }
         $this->load->view('partial/main/header',['page_title'=>'Riwayat Sinkronisasi PO']);
-        $this->load->view('content/logistik/ics/po_sync_history',compact('records','changes','runs','recordId','code','state','offset','canSync','canReconcile','syncError','po_auto_sync_enabled','stateCounts'));
+        $this->load->view('content/logistik/ics/po_sync_history',compact('records','changes','runs','recordId','code','state','offset','canSync','canReconcile','syncError','po_auto_sync_enabled','stateCounts','workerHealth'));
         $this->load->view('partial/main/footer');
     }
 

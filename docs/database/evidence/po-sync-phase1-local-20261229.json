@@ -1,0 +1,160 @@
+{
+    "captured_at": "2026-12-29T06:19:11+01:00",
+    "target": "localhost:3306/kiucoid_karismaerp_local",
+    "migration": "db/migrations/20261229_po_sync_phase1.sql",
+    "migration_sha256": "3b016bc1d06e5d4206d7e705bf2088291654fb12493b389a56fddae219d8f20b",
+    "existing_tables_before": {
+        "tbpo_po": {
+            "count": 0,
+            "data_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "schema_sha256": "19f49e7c03d9229f4c31745657b63d418ddf82b198a0cc3c3bfa28be4a7379a8"
+        },
+        "tbpo_detail_po": {
+            "count": 8767,
+            "data_sha256": "de4b63ef8eec16765f399fe0d144217d95cc3edddd995b7be6be0ecce45e2614",
+            "schema_sha256": "f8bd17ee5ed7f64a4665f8b389c44fab22345a4cfc98934d55006b1c983b8bfe"
+        },
+        "tb_pre_po": {
+            "count": 8767,
+            "data_sha256": "068f9516065b2630d5e7baac5a614da9326ec77e64b240e078635eed6687b86d",
+            "schema_sha256": "189d7dc6f705e97c264db187e302cac2a5e07073a0fbeaf371a515b351e9924f"
+        },
+        "tbpo_barang": {
+            "count": 8238,
+            "data_sha256": "e78d4b6586fb4cb6c7a5cf77cea726a4bc9d233549303f557a8f86dcaf8e7684",
+            "schema_sha256": "44e9f426effdaf80562bf7755da2971ff6b518c3527fd9660efd0a68f4c30d02"
+        },
+        "tbpo_suplier": {
+            "count": 135,
+            "data_sha256": "71e61e78a056822ff8e1c5d247472d2139bdc1513e7d30b02dd3c8f459678bee",
+            "schema_sha256": "83cf1e9e59ddd39f29c765f72c8a785da3f775d0bf4e3b22fb8d0d6beb269495"
+        },
+        "tbpo_sync_runs": {
+            "count": 0,
+            "data_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "schema_sha256": "3c8f0ded921330109838da5f1325f8775456362bf47b15f90231950e0a606f95"
+        },
+        "tbpo_sync_records": {
+            "count": 0,
+            "data_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "schema_sha256": "b2ad330c5fa787c97085ca1a1fe3e7101104fcb403aa5a08082529d565b5f7ba"
+        },
+        "tbpo_sync_changes": {
+            "count": 0,
+            "data_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "schema_sha256": "ce9c9591f397340796fc9f02524d4c069bc1c4468e31b8da0395041d9b4d7141"
+        },
+        "tb_pre_po_diskon_history": {
+            "count": 1405,
+            "data_sha256": "d4549cdcc4cc483e21bc6b48768183a6e1c65ddbc1a9d16a9ec88821df5d0138",
+            "schema_sha256": "84c659196f11be2ecde597c793db115f8afa7139872b2e900c287493fe841bc4"
+        },
+        "tb_pre_po_invoice_adjustment": {
+            "count": 8698,
+            "data_sha256": "6a2e0b2cc8d00c7b0ef04aa9addee1f7ff2f27d663fac0ee20ee100efcb94b50",
+            "schema_sha256": "b4533108741f00ff637e4e6eec7b29784f1031c074f50b67ffcc90e11794aeca"
+        },
+        "tb_tmp_po_received": {
+            "count": 0,
+            "data_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "schema_sha256": "7b2667ff3c3dcd906702cfd84240b43e9ec8dcbd9b2d47863cb055b456660bf2"
+        },
+        "tb_lpb": {
+            "count": 0,
+            "data_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "schema_sha256": "df26a737b6e322478b0f431221692f5855eecb9b81860496ea9aa2560e790756"
+        },
+        "tb_lpb_detail": {
+            "count": 0,
+            "data_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "schema_sha256": "6ca2d546709129cd1b010e80d60b18a51bc090f5625c829a6db0d67670d7b8c4"
+        }
+    },
+    "existing_tables_after": {
+        "tbpo_po": {
+            "count": 0,
+            "data_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "schema_sha256": "19f49e7c03d9229f4c31745657b63d418ddf82b198a0cc3c3bfa28be4a7379a8"
+        },
+        "tbpo_detail_po": {
+            "count": 8767,
+            "data_sha256": "de4b63ef8eec16765f399fe0d144217d95cc3edddd995b7be6be0ecce45e2614",
+            "schema_sha256": "f8bd17ee5ed7f64a4665f8b389c44fab22345a4cfc98934d55006b1c983b8bfe"
+        },
+        "tb_pre_po": {
+            "count": 8767,
+            "data_sha256": "068f9516065b2630d5e7baac5a614da9326ec77e64b240e078635eed6687b86d",
+            "schema_sha256": "189d7dc6f705e97c264db187e302cac2a5e07073a0fbeaf371a515b351e9924f"
+        },
+        "tbpo_barang": {
+            "count": 8238,
+            "data_sha256": "e78d4b6586fb4cb6c7a5cf77cea726a4bc9d233549303f557a8f86dcaf8e7684",
+            "schema_sha256": "44e9f426effdaf80562bf7755da2971ff6b518c3527fd9660efd0a68f4c30d02"
+        },
+        "tbpo_suplier": {
+            "count": 135,
+            "data_sha256": "71e61e78a056822ff8e1c5d247472d2139bdc1513e7d30b02dd3c8f459678bee",
+            "schema_sha256": "83cf1e9e59ddd39f29c765f72c8a785da3f775d0bf4e3b22fb8d0d6beb269495"
+        },
+        "tbpo_sync_runs": {
+            "count": 0,
+            "data_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "schema_sha256": "3c8f0ded921330109838da5f1325f8775456362bf47b15f90231950e0a606f95"
+        },
+        "tbpo_sync_records": {
+            "count": 0,
+            "data_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "schema_sha256": "b2ad330c5fa787c97085ca1a1fe3e7101104fcb403aa5a08082529d565b5f7ba"
+        },
+        "tbpo_sync_changes": {
+            "count": 0,
+            "data_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "schema_sha256": "ce9c9591f397340796fc9f02524d4c069bc1c4468e31b8da0395041d9b4d7141"
+        },
+        "tb_pre_po_diskon_history": {
+            "count": 1405,
+            "data_sha256": "d4549cdcc4cc483e21bc6b48768183a6e1c65ddbc1a9d16a9ec88821df5d0138",
+            "schema_sha256": "84c659196f11be2ecde597c793db115f8afa7139872b2e900c287493fe841bc4"
+        },
+        "tb_pre_po_invoice_adjustment": {
+            "count": 8698,
+            "data_sha256": "6a2e0b2cc8d00c7b0ef04aa9addee1f7ff2f27d663fac0ee20ee100efcb94b50",
+            "schema_sha256": "b4533108741f00ff637e4e6eec7b29784f1031c074f50b67ffcc90e11794aeca"
+        },
+        "tb_tmp_po_received": {
+            "count": 0,
+            "data_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "schema_sha256": "7b2667ff3c3dcd906702cfd84240b43e9ec8dcbd9b2d47863cb055b456660bf2"
+        },
+        "tb_lpb": {
+            "count": 0,
+            "data_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "schema_sha256": "df26a737b6e322478b0f431221692f5855eecb9b81860496ea9aa2560e790756"
+        },
+        "tb_lpb_detail": {
+            "count": 0,
+            "data_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "schema_sha256": "6ca2d546709129cd1b010e80d60b18a51bc090f5625c829a6db0d67670d7b8c4"
+        }
+    },
+    "existing_tables_identical": true,
+    "new_tables": {
+        "tbpo_sync_managed_po": {
+            "count": 0,
+            "ddl": "CREATE TABLE `tbpo_sync_managed_po` (\n  `source_system` varchar(32) NOT NULL,\n  `source_po_id` varchar(100) NOT NULL,\n  `kd_po` varchar(255) NOT NULL,\n  `scope_signature` char(64) NOT NULL,\n  `created_at` datetime NOT NULL,\n  PRIMARY KEY (`source_system`,`source_po_id`),\n  UNIQUE KEY `uq_tbpo_managed_code` (`kd_po`),\n  KEY `idx_tbpo_managed_scope` (`source_system`,`scope_signature`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+        },
+        "tbpo_sync_supplier_map": {
+            "count": 0,
+            "ddl": "CREATE TABLE `tbpo_sync_supplier_map` (\n  `source_system` varchar(32) NOT NULL,\n  `source_supplier_id` varchar(100) NOT NULL,\n  `source_supplier_code` varchar(255) NOT NULL,\n  `local_supplier_id` int(11) NOT NULL,\n  `is_active` tinyint(4) NOT NULL DEFAULT 1,\n  `created_by` varchar(100) NOT NULL,\n  `created_at` datetime NOT NULL,\n  PRIMARY KEY (`source_system`,`source_supplier_id`),\n  KEY `idx_tbpo_supplier_local` (`local_supplier_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+        },
+        "tbpo_supplier_code_resolution": {
+            "count": 0,
+            "ddl": "CREATE TABLE `tbpo_supplier_code_resolution` (\n  `kd_suplier` varchar(255) NOT NULL,\n  `supplier_id` int(11) NOT NULL,\n  PRIMARY KEY (`kd_suplier`),\n  KEY `idx_tbpo_resolution_supplier` (`supplier_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+        }
+    },
+    "view": "CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY INVOKER VIEW `vw_tbpo_supplier_by_code` AS select `s`.`id` AS `id`,`s`.`id_suplier` AS `id_suplier`,`s`.`kd_suplier` AS `kd_suplier`,`s`.`nama_suplier` AS `nama_suplier`,`s`.`alamat_suplier` AS `alamat_suplier`,`s`.`no_telpon` AS `no_telpon`,`s`.`no_fax` AS `no_fax`,`s`.`email` AS `email`,`s`.`gbr_logo` AS `gbr_logo`,`s`.`pengakuan_konsinyasi` AS `pengakuan_konsinyasi` from (`tbpo_suplier` `s` join `tbpo_supplier_code_resolution` `r` on(`r`.`supplier_id` = `s`.`id` and `r`.`kd_suplier` = `s`.`kd_suplier`))",
+    "worker_enabled": false,
+    "minimum_source_id_configured": false,
+    "configured_app_database": "u676129830_kiuaccdev_bck",
+    "fixture_checks_passed": 49
+}

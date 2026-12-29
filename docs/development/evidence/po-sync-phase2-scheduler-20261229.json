@@ -1,0 +1,22 @@
+{
+  "captured_at": "2026-12-29T05:49:22.7754798Z",
+  "task_name": "KarismaERP-PO-Sync",
+  "desired_interval": "PT1M",
+  "desired_logon_type": "S4U",
+  "registration_result": "ACCESS_DENIED",
+  "registration_error": "Register-ScheduledTask HRESULT 0x80070005",
+  "installed_interval": [
+    "PT5M"
+  ],
+  "installed_logon_type": "Interactive",
+  "last_run_time": "2026-12-29T12:47:47.0000000+07:00",
+  "last_task_result": 0,
+  "action": [
+    {
+      "Execute": "powershell.exe",
+      "Arguments": "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File \"C:\\xampp\\htdocs\\karismaerp\\scripts\\run_po_sync.ps1\"",
+      "WorkingDirectory": "C:\\xampp\\htdocs\\karismaerp"
+    }
+  ],
+  "worker_log_directory": "C:\\Users\\bram\\AppData\\Local\\KarismaERP\\po-sync"
+}

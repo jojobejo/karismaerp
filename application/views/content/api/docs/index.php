@@ -267,6 +267,11 @@ $actorDefault = isset($actor_default_name) ? (string)$actor_default_name : 'Deve
                         <div class="card-header p-0 border-bottom-0">
                             <ul class="nav nav-tabs" id="apiDocsTabs" role="tablist">
                                 <li class="nav-item">
+                                    <a class="nav-link" href="<?= base_url('api_docs/po-integrasi') ?>">
+                                        <i class="fas fa-truck-loading mr-1"></i> API Integrasi PO
+                                    </a>
+                                </li>
+                                <li class="nav-item">
                                     <a class="nav-link active" id="tab-guide-link" data-toggle="pill" href="#tab-guide" role="tab">
                                         <i class="fas fa-book mr-1"></i> Panduan Integrasi
                                     </a>

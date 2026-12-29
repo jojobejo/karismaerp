@@ -206,6 +206,82 @@ class C_ApiDocs extends CI_Controller
         $this->load->view('content/api/docs/ajax_docs.php', $data);
     }
 
+    /** Halaman monitoring konfigurasi integrasi PO komersil; hanya membaca status dan skema. */
+    public function po_integration()
+    {
+        $connectionTest = null;
+        if (strtoupper($this->input->method()) === 'POST' && $this->input->post('action') === 'test_source_connection') {
+            $connectionTest = $this->test_po_source_connection();
+        }
+        $this->config->load('po_integration');
+        $this->load->model('Api/M_PoSync');
+        $this->load->model('Api/M_PoSyncEvent');
+        $this->load->model('Api/M_PoSyncJob');
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+        $scanMissing = $eventMissing = [];
+        $worker = ['status' => false, 'job_state' => 'UNAVAILABLE', 'message' => 'Monitoring belum dapat dibaca.'];
+        try {
+            $scanMissing = $this->M_PoSync->checkReadiness();
+            $eventMissing = $this->M_PoSyncEvent->checkReadiness();
+            $worker = $this->M_PoSyncJob->health();
+        } catch (Throwable $error) {
+            log_message('error', 'Halaman API Integrasi PO: ' . $error->getMessage());
+        } finally {
+            $this->db->db_debug = $debug;
+        }
+        $data = [
+            'page_title' => 'API Integrasi PO - KARISMA ERP',
+            'source_system' => (string)$this->config->item('po_source_system'),
+            'source_url' => (string)$this->config->item('po_source_url'),
+            'event_url' => (string)$this->config->item('po_event_api_url'),
+            'sync_mode' => (string)$this->config->item('po_sync_mode'),
+            'sync_enabled' => $this->config->item('po_sync_enabled') === true,
+            'min_source_id' => (string)$this->config->item('po_sync_min_source_id'),
+            'api_key_configured' => trim((string)$this->config->item('po_api_key')) !== '',
+            'scan_missing' => $scanMissing,
+            'event_missing' => $eventMissing,
+            'worker' => $worker,
+            'connection_test' => $connectionTest,
+        ];
+        $this->output->set_header('Cache-Control: no-store');
+        $this->load->view('partial/main/header.php', $data);
+        $this->load->view('content/api/docs/po_integration.php', $data);
+        $this->load->view('partial/main/footergdg.php', $data);
+    }
+
+    /** Memeriksa GET status di sumber KIUPO tanpa mengambil atau mengubah event antrean. */
+    private function test_po_source_connection()
+    {
+        $this->config->load('po_integration');
+        $base = rtrim(trim((string)$this->config->item('po_event_api_url')), '/');
+        $key = trim((string)$this->config->item('po_api_key'));
+        $parts = parse_url($base);
+        $path = rtrim((string)($parts['path'] ?? ''), '/');
+        $local = in_array(strtolower((string)($parts['host'] ?? '')), ['localhost', '127.0.0.1', '::1'], true);
+        if (!$parts || empty($parts['scheme']) || empty($parts['host']) || !in_array(strtolower($parts['scheme']), ['http', 'https'], true)
+            || (strtolower($parts['scheme']) === 'http' && !$local) || isset($parts['user']) || isset($parts['pass'])
+            || isset($parts['query']) || isset($parts['fragment']) || !preg_match('~/api/v1/po-change-queue$~', $path)) {
+            return ['ok' => false, 'message' => 'Endpoint antrean sumber belum valid atau belum dikonfigurasi.'];
+        }
+        if ($key === '') return ['ok' => false, 'message' => 'API key consumer belum dikonfigurasi.'];
+        if (!function_exists('curl_init')) return ['ok' => false, 'message' => 'Ekstensi cURL PHP belum aktif.'];
+        $url = $base . '/status';
+        $handle = curl_init($url);
+        $started = microtime(true);
+        curl_setopt_array($handle, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 10, CURLOPT_HTTPHEADER => ['Accept: application/json', 'X-API-Key: ' . $key]]);
+        $body = curl_exec($handle);
+        $status = (int)curl_getinfo($handle, CURLINFO_HTTP_CODE);
+        $networkError = curl_error($handle);
+        curl_close($handle);
+        $payload = is_string($body) ? json_decode($body, true) : null;
+        $ok = $status >= 200 && $status < 300 && is_array($payload) && !empty($payload['status']);
+        return ['ok' => $ok, 'http_status' => $status, 'elapsed_ms' => (int)round((microtime(true) - $started) * 1000),
+            'message' => $ok ? 'API status KIUPO merespons; antrean terbaca tanpa melakukan claim.'
+                : ($networkError !== '' ? 'Koneksi ke API antrean KIUPO gagal.' : 'API antrean merespons HTTP ' . $status . '; periksa key, consumer, dan flag antrean.')];
+    }
+
     /**
      * Menyimpan pilihan environment aktif (local / production) ke session via AJAX.
      */

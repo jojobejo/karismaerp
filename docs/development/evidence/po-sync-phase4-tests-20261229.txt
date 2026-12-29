@@ -1,0 +1,19 @@
+LULUS: Fixture terpisah dari database aplikasi
+LULUS: Migrasi berulang tidak mengisi inbox atau versi legacy
+LULUS: Migrasi mempertahankan PO legacy byte-for-byte
+LULUS: PO commit tersimpan walau ACK pertama gagal
+LULUS: PO dan applied version commit bersama tanpa duplikasi
+LULUS: Inbox menandai commit yang menunggu ACK
+LULUS: Redelivery hanya mengulang ACK tanpa mengulang insert PO
+LULUS: PO_CHANGED memakai importer existing dan memajukan versi setelah commit
+LULUS: Snapshot versi baru memperbarui detail PO kelolaan
+LULUS: PO_DELETED menjadi tombstone ERP tanpa menghapus header
+LULUS: PO_REVOKED memperbarui status PO kelolaan dengan importer existing
+LULUS: Perubahan yang bentrok dengan penerimaan diblokir dan tidak memajukan versi
+LULUS: Konflik penerimaan mempertahankan detail ERP yang sudah digunakan
+LULUS: Gap versi di-NACK transient tanpa menurunkan atau melompati applied version
+LULUS: Identitas payload tidak cocok ditahan sebagai invalid payload
+LULUS: Inbox/event state hanya mencatat versi yang diterima atau diblokir
+LULUS: Mode events memakai job lock dan heartbeat yang sama tanpa menjalankan scan
+LULUS: Mode scan tetap memilih importer tahap 1 secara eksplisit
+SELESAI: 18 pemeriksaan tahap 4; database aplikasi tidak ditulis.

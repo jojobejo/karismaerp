@@ -140,9 +140,9 @@ class M_Api extends CI_Model
 
     public function sync_configured_pre_po($skipUnchanged = false)
     {
-        $this->load->model('Api/M_PoSync', 'poSync');
+        $this->load->model('Api/M_PoSyncJob', 'poJob');
         $actor = is_cli() ? 'cli' : (string) ($this->session->userdata('username') ?: 'system');
-        return $this->poSync->run($skipUnchanged, $actor);
+        return $this->poJob->tick($actor, !$skipUnchanged);
     }
 
     protected function perform_pre_po_sync(array $rows, $sourceUrl = '')

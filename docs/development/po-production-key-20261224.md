@@ -2,7 +2,7 @@
 
 KarismaERP lokal memakai key klien yang sudah dibuat pada production Kiupobaru. Key tersimpan hanya pada `application/config/po_sync_local.php` yang diabaikan Git, dengan mode 0600 dan ACL baca untuk Apache (`daemon`). Nilai key tidak ditulis dalam dokumentasi atau output pemeriksaan. Environment `KIUPO_API_URL` dan `KIUPO_API_KEY` tetap memiliki prioritas.
 
-Endpoint sinkronisasi adalah `https://kiupodev.karismaerp.com/get_data_pre_po_erp?format=sync`, sesuai `kiupobaru/docs/modules/integrasi-api-po.md`. Konfigurasi utama dan pembuat paket hosting diselaraskan agar memakai endpoint tersebut. Pilihan ini menggantikan endpoint daftar pada dokumentasi pemasangan 22 Desember. Namespace `kiupobaru_dev` dipertahankan agar pemetaan ID lama tetap digunakan.
+Keputusan domain terbaru mengganti endpoint sinkronisasi menjadi `https://poerp.karismaerp.com/get_data_pre_po_erp?format=sync`. Konfigurasi utama dan pembuat paket hosting memakai domain tersebut. Namespace `kiupobaru_dev` dipertahankan agar pemetaan ID tetap stabil.
 
 Endpoint sinkronisasi mengirim seluruh status untuk mendeteksi pembatalan/perubahan persetujuan. Endpoint `/api/v1/purchase-orders` tetap tersedia untuk daftar DONE+ACC. Pemeriksa `scripts/check_po_api.php` kini menerima seluruh status pada endpoint sinkronisasi, memeriksa DONE memiliki ACC, dan mempertahankan pembatasan DONE+ACC untuk endpoint daftar. Pemeriksa hanya membaca API tanpa koneksi database.
 

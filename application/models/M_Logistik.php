@@ -5454,7 +5454,7 @@ FROM (
         $conversionSql = $this->po_conversion_context_sql('d.no_po = ? AND d.kd_suplier = ?');
         $dimensiExpr = 'a.conversion_factor';
         $unitKeyExpr = 'a.po_unit_key';
-        $taxRateExpr = "COALESCE(NULLIF(po.tax, 0), 11)";
+        $taxRateExpr = "COALESCE(po.tax, 11)";
         $qtyOrderKecilExpr = 'a.order_small_qty';
         $qtyOrderBoxExpr = "(CASE
                     WHEN {$unitKeyExpr} = 'box' AND {$dimensiExpr} > 0 THEN {$qtyOrderKecilExpr} / {$dimensiExpr}

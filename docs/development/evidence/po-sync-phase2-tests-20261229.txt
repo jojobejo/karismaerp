@@ -1,0 +1,42 @@
+LULUS: Database pengujian berbeda dari database aplikasi
+LULUS: Migrasi job yang belum tersedia menahan worker
+LULUS: Migrasi berulang tidak mengubah legacy tbpo_po
+LULUS: Migrasi berulang tidak mengubah legacy tbpo_detail_po
+LULUS: Migrasi berulang tidak mengubah legacy tb_pre_po
+LULUS: Migrasi tidak mengisi row job atau histori otomatis
+LULUS: Worker nonaktif tidak membuat heartbeat palsu
+LULUS: Cakupan kosong tetap menahan proses otomatis
+LULUS: Tick pertama memproses job dan menjadwalkan interval bisnis
+LULUS: Waktu sukses dan jadwal berikutnya tersimpan UTC
+LULUS: Heartbeat aktif mencatat run dan kepemilikan selama proses
+LULUS: Worker selesai melepas lease
+LULUS: Monitoring hanya membaca state tanpa memperbarui heartbeat
+LULUS: Tick scheduler tiap menit tidak mengabaikan interval bisnis
+LULUS: Kegagalan sementara pertama dijadwalkan ulang 60 detik
+LULUS: Backoff mencegah retry sebelum jatuh tempo
+LULUS: Retry berikutnya memakai backoff eksponensial
+LULUS: Gangguan panjang tetap dicoba otomatis dengan jeda maksimum
+LULUS: Monitoring dan state tidak menyimpan payload atau pesan sumber
+LULUS: Pemulihan koneksi menghapus rangkaian kegagalan
+LULUS: Masalah mapping tidak memicu retry agresif
+LULUS: Autentikasi gagal menghentikan retry otomatis
+LULUS: Job paused tidak membanjiri API sumber
+LULUS: Percobaan manual eksplisit dapat memulihkan job paused
+LULUS: Dua koneksi job tidak mengeksekusi importer bersamaan
+LULUS: Lock penerimaan sibuk dijadwalkan ulang tanpa dianggap kegagalan koneksi
+LULUS: Lease kadaluarsa terdeteksi pada monitoring
+LULUS: Worker berikutnya memulihkan lease yang ditinggalkan proses mati
+LULUS: Manual retry tidak mencuri lease yang masih aktif
+LULUS: Scheduler terlambat dibedakan dari worker sedang berjalan
+LULUS: Klasifikasi retry membedakan rate limit, autentikasi dan kontrak invalid
+LULUS: State job nontransaksional ditolak
+LULUS: Batch importer nyata menyimpan halaman pertama dan checkpoint
+LULUS: Kelanjutan scan menghormati jadwal pending
+LULUS: Tick berikutnya melanjutkan run dan cursor yang sama
+LULUS: Resume tidak menggandakan PO dan tidak mengadopsi legacy
+LULUS: Monitoring sukses terhubung dengan run importer nyata
+LULUS: Seluruh skenario mempertahankan legacy tbpo_po
+LULUS: Seluruh skenario mempertahankan legacy tbpo_detail_po
+LULUS: Seluruh skenario mempertahankan legacy tb_pre_po
+LULUS: Route monitoring berada sebelum wildcard ICS
+SELESAI: 41 pemeriksaan tahap 2; tidak menulis database aplikasi.

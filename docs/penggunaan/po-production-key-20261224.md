@@ -18,6 +18,6 @@ Data PO dan PO Sync tetap memakai pengaturan auto-sync yang ada. Pemeriksaan oto
 
 Periksa riwayat PO Sync setelah proses. PO dengan konflik draft/LPB tetap memerlukan rekonsiliasi berizin. Supplier yang ambigu memerlukan perbaikan identitas sumber dan sinkronisasi ulang. Hindari memaksa pembaruan PO yang sudah diterima.
 
-Untuk pemasangan lain, administrator memasang key lewat environment `KIUPO_API_KEY` atau file rahasia `application/config/po_sync_local.php`. Endpoint `KIUPO_API_URL` yang sesuai adalah `https://kiupodev.karismaerp.com/get_data_pre_po_erp`; konektor otomatis menambahkan `format=sync`. Jangan menaruh key dalam URL atau Git.
+Untuk pemasangan lain, administrator memasang key lewat environment `KIUPO_API_KEY` atau file rahasia `application/config/po_sync_local.php`. Endpoint `KIUPO_API_URL` utama adalah `https://poerp.karismaerp.com/get_data_pre_po_erp`; konektor otomatis menambahkan `format=sync`. Jangan menaruh key dalam URL atau Git.
 
 Hasil pengujian pemasangan ini tersedia pada `docs/development/po-production-key-20261224.md` dan `docs/database/po-production-key-20261224.md`.

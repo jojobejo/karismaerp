@@ -27,7 +27,7 @@ Paket berisi konfigurasi token integrasi. Simpan ZIP di komputer; upload file PH
 
 po_sync_local.php di paket adalah konfigurasi **hosting**: URL API online, po_auto_sync aktif, dan token yang telah berhasil mengakses API sumber pada pemeriksaan sebelumnya. File tersebut berbeda dari konfigurasi lokal komputer. Tidak diperlukan perubahan token/API pada aplikasi kiupodev yang sudah diuji.
 
-Jika hosting sudah memiliki KIUPO_API_URL atau KIUPO_SYNC_TOKEN, nilai environment mengalahkan file. Pastikan KIUPO_API_URL mengarah ke https://kiupodev.karismaerp.com/get_data_pre_po_erp dan token sesuai sumber.
+Jika hosting sudah memiliki `KIUPO_API_URL` atau `KIUPO_SYNC_TOKEN`, nilai environment mengalahkan file. Pastikan `KIUPO_API_URL` mengarah ke `https://poerp.karismaerp.com/get_data_pre_po_erp` dan token sesuai sumber.
 
 Jangan menimpa application/config/database.php. Paket tidak menyertakan file koneksi database, dump data, .htaccess, akun pengguna, atau vendor.
 

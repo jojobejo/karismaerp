@@ -52,7 +52,7 @@ class C_Ics extends CI_Controller
         if ($code !== '') $header = $this->db->get_where('tbpo_po', ['kd_po'=>$code])->row_array();
         elseif ($noPo !== '') $header = $this->db->get_where('tbpo_po', ['no_po'=>$noPo,'kd_suplier'=>$this->input->post('kd_suplier',true)])->row_array();
         if (!$header || empty($header['source_system'])) return;
-        $pending = $this->db->where('kd_po',$header['kd_po'])->where_in('state',['CONFLICT','SOURCE_MISSING','NEEDS_MAPPING'])
+        $pending = $this->db->where('kd_po',$header['kd_po'])->where_in('state',['CONFLICT','SOURCE_MISSING','NEEDS_MAPPING','BLOCKED'])
             ->count_all_results('tbpo_sync_records') > 0;
         if ($pending || strtoupper(trim($header['status'])) !== 'DONE') {
             $this->output->set_status_header(409)->set_content_type('application/json')->set_output(json_encode([
@@ -447,7 +447,7 @@ class C_Ics extends CI_Controller
         // Sinkronisasi berjalan lewat permintaan bertahap setelah halaman siap.
         $this->config->load('po_integration');
         $data['po_sync_error'] = '';
-        $data['po_auto_sync_enabled'] = (bool) $this->config->item('po_auto_sync');
+        $data['po_auto_sync_enabled'] = (bool) $this->config->item('po_auto_sync') && $this->config->item('po_sync_enabled') === true;
         $isAdminPo = $this->is_admin_po_jobdesk();
         $lpbPanelMode = $this->resolve_ics_po_panel_mode();
         $showLogistikPanel = $lpbPanelMode !== 'purchasing';
@@ -4406,6 +4406,8 @@ class C_Ics extends CI_Controller
 
     public function sync_po_pre_do()
     {
+        if (!$this->permission->guard_menu('data_po','edit')) return;
+        if (strtoupper($this->input->method())!=='POST') { show_error('Gunakan POST.',405); return; }
         $this->load->model('Api/M_Api', 'apiPo');
 
         try {
@@ -4419,7 +4421,7 @@ class C_Ics extends CI_Controller
 
             $this->session->set_flashdata(
                 'success',
-                "Sync berhasil. Baru: {$result['inserted']}, Update: {$result['updated']}, Dilewati: {$result['skipped']}."
+                !empty($result['skipped_tick']) ? $result['message'] : "Sync berhasil. Baru: {$result['inserted']}, Update: {$result['updated']}, Dilewati: {$result['skipped']}."
             );
         } catch (Throwable $e) {
             log_message('error', 'sync_po_pre_do exception: ' . $e->getMessage());

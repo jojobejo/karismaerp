@@ -2,14 +2,14 @@
 
 ## Konfigurasi administrator
 
-Endpoint pemasangan: `https://kiupodev.karismaerp.com/api/v1/purchase-orders`. Key yang diberikan sudah dipasang pada `application/config/po_sync_local.php` dan tidak masuk Git. Tidak perlu memasukkan key melalui halaman pengguna.
+Endpoint utama pemasangan: `https://poerp.karismaerp.com/get_data_pre_po_erp?format=sync`. Key disimpan pada konfigurasi rahasia server dan tidak masuk Git. Tidak perlu memasukkan key melalui halaman pengguna.
 
 Untuk server lain, isi konfigurasi lokal berikut dengan key yang sah, atau tetapkan environment `KIUPO_API_URL` dan `KIUPO_API_KEY` pada proses PHP/web/scheduler:
 
 ```php
 <?php
 defined('BASEPATH') or exit('Akses ditolak');
-$config['po_source_url'] = 'https://kiupodev.karismaerp.com/api/v1/purchase-orders';
+$config['po_source_url'] = 'https://poerp.karismaerp.com/get_data_pre_po_erp';
 $config['po_api_key'] = '<KEY_DARI_ADMINISTRATOR>';
 ```
 

@@ -12,7 +12,7 @@ $pretty=function($value){$json=json_decode((string)$value,true);return $json===n
     <div class="d-flex flex-wrap justify-content-between align-items-start mb-3"><div><h1 class="h4 mb-1">Sinkronisasi PO</h1><p class="text-muted">Kiupobaru → KarismaERP · PO komersil DONE yang sudah ACC direktur</p></div><span class="badge badge-light p-2">Pembaruan berkala setiap 5 menit</span></div>
     <div class="row mb-3"><?php $counts=array_column($stateCounts??[],'total','state'); foreach (['APPLIED'=>'PO tersinkron','CONFLICT'=>'Perlu rekonsiliasi','NEEDS_MAPPING'=>'Verifikasi supplier','SOURCE_MISSING'=>'Tidak ditemukan di sumber'] as $k=>$label): ?><div class="col-6 col-lg-3 mb-2"><div class="sync-stat"><small><?= $escape($label) ?></small><strong><?= number_format((int)($counts[$k]??0)) ?></strong></div></div><?php endforeach ?></div>
     <?php if (!empty($syncError)): ?><div class="alert alert-warning" role="alert"><?= $escape($syncError) ?></div><?php endif; ?>
-    <?php if (!empty($po_auto_sync_enabled)) $this->load->view('content/logistik/ics/po_sync_auto'); ?>
+    <?php $this->load->view('content/logistik/ics/po_worker_monitor',['workerHealth'=>$workerHealth??[]]); ?>
     <a href="<?= base_url('ics/icspo') ?>" class="btn btn-secondary mb-3">Kembali ke Data PO</a>
     <?php if ($canSync): ?><button id="syncPoNow" type="button" class="btn btn-primary mb-3">Sinkronkan sekarang</button><?php endif; ?>
     <p id="syncPoResult" role="status"></p>
@@ -20,7 +20,7 @@ $pretty=function($value){$json=json_decode((string)$value,true);return $json===n
     <form method="get" class="form-inline mb-3">
         <input name="kd_po" class="form-control mr-2" placeholder="Kode PO" value="<?= $escape($code) ?>">
         <select name="state" class="form-control mr-2">
-            <?php foreach ([''=>'Semua kondisi','APPLIED'=>'Tersinkron','CONFLICT'=>'Konflik','SOURCE_MISSING'=>'Hilang dari sumber','NEEDS_MAPPING'=>'Supplier perlu verifikasi','DELETED'=>'Detail dihapus'] as $key=>$label): ?>
+            <?php foreach ([''=>'Semua kondisi','APPLIED'=>'Tersinkron','CONFLICT'=>'Konflik','BLOCKED'=>'Ditahan validasi','SOURCE_MISSING'=>'Hilang dari sumber','NEEDS_MAPPING'=>'Supplier perlu verifikasi','DELETED'=>'Detail dihapus'] as $key=>$label): ?>
                 <option value="<?= $escape($key) ?>" <?= $state===$key?'selected':'' ?>><?= $escape($label) ?></option>
             <?php endforeach; ?>
         </select><button class="btn btn-primary">Tampilkan</button>
@@ -58,9 +58,9 @@ $pretty=function($value){$json=json_decode((string)$value,true);return $json===n
     <div class="card"><div class="card-header">Riwayat proses <small class="text-muted">20 eksekusi terakhir</small></div><div class="card-body">
         <?php foreach ($runs as $run): ?><details class="border p-2 mb-1"><summary><?= $escape('#'.$run['id'].' '.$run['started_at'].' — '.$run['status'].' — '.$run['actor']) ?></summary>
             <?php $summary=json_decode($run['summary']?:'{}',true)?:[]; $stats=$summary['statistics']??$summary; ?>
-            <div class="d-flex flex-wrap mt-2 mb-2" style="gap:16px"><?php foreach (['inserted'=>'Baru','updated'=>'Diperbarui','skipped'=>'Tetap / dilewati','conflicts'=>'Konflik','failed'=>'Gagal'] as $field=>$label): ?><span><?= $escape($label) ?> <strong><?= (int)($stats[$field]??0) ?></strong></span><?php endforeach ?></div>
+            <div class="d-flex flex-wrap mt-2 mb-2" style="gap:16px"><?php foreach (['inserted'=>'Baru','updated'=>'Diperbarui','skipped'=>'Tetap / dilewati','conflicts'=>'Konflik','blocked'=>'Ditahan','failed'=>'Gagal'] as $field=>$label): ?><span><?= $escape($label) ?> <strong><?= (int)($stats[$field]??0) ?></strong></span><?php endforeach ?></div>
             <p class="text-muted mb-1"><?= $escape($run['message']??'') ?></p><details><summary>Detail proses</summary><pre><?= $escape($pretty($run['summary'])) ?></pre></details>
-            <?php $errors=$this->db->where('run_id',$run['id'])->where('action','ERROR')->limit(50)->get('tbpo_sync_changes')->result_array(); ?>
+            <?php $errors=$this->db->where('run_id',$run['id'])->where_in('action',['ERROR','BLOCKED'])->limit(50)->get('tbpo_sync_changes')->result_array(); ?>
             <?php foreach ($errors as $error): ?><p class="text-danger"><?= $escape($error['kd_po'].' '.$error['changed_fields']) ?></p><?php endforeach; ?>
         </details><?php endforeach; ?>
     </div></div>

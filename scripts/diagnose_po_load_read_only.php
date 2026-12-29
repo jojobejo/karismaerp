@@ -26,7 +26,7 @@ catch(Throwable $e) { echo $label.': GAGAL '. $e->getMessage().PHP_EOL; }
 $d->rollback();
 foreach ([
 'lokal'=>$config['po_source_url'],
-'hosting'=>'https://kiupodev.karismaerp.com/get_data_pre_po_erp'
+'hosting'=>'https://poerp.karismaerp.com/get_data_pre_po_erp'
 ] as $label=>$url) {
 $ch=curl_init($url.'?format=sync&cursor=4189&limit=10');
 curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>10,CURLOPT_TIMEOUT=>30,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_HTTPHEADER=>['Accept: application/json','X-Integration-Token: '.$config['po_sync_token']]]);

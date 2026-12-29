@@ -1,0 +1,50 @@
+LULUS: Tujuan pengujian terpisah dari database aplikasi
+LULUS: Migrasi berulang mempertahankan data existing tbpo_po
+LULUS: Migrasi berulang mempertahankan data existing tbpo_detail_po
+LULUS: Migrasi berulang mempertahankan data existing tb_pre_po
+LULUS: Migrasi berulang mempertahankan data existing tbpo_sync_runs
+LULUS: Tabel kepemilikan memakai prefix tbpo_
+LULUS: Migrasi tidak mengisi resolusi supplier otomatis
+LULUS: Kontrak kolom, unique dan engine siap setelah migrasi
+LULUS: Readiness menolak unique identitas yang hilang
+LULUS: Pembulatan string mempertahankan angka di atas batas presisi float
+LULUS: Pembulatan nol dan carry sesuai skala
+LULUS: Cakupan kosong ditolak
+LULUS: Endpoint terfilter DONE ditolak
+LULUS: Parameter request tidak berulang atau melanjutkan cursor URL lama
+LULUS: Batas snapshot berubah ditolak sebelum penandaan sumber hilang
+LULUS: Tipe pagination ambigu ditolak
+LULUS: Worker nonaktif menolak sebelum menulis run
+LULUS: Cakupan belum diisi menolak sebelum menulis run
+LULUS: Tanpa mapping eksplisit PO ditahan dan header tidak dibuat
+LULUS: DONE tanpa ACC tidak diimpor
+LULUS: ID sumber di bawah batas dilewati
+LULUS: Supplier sumber ambigu ditahan
+LULUS: ID supplier tidak cocok dengan header ditahan
+LULUS: Barang tidak dikenal tidak dibuat otomatis
+LULUS: ID detail ganda ditahan
+LULUS: Angka detail tidak valid ditahan
+LULUS: Benturan kode legacy tidak diadopsi
+LULUS: Benturan ID detail legacy tidak diadopsi
+LULUS: PO baru valid berhasil diimpor
+LULUS: Pembaruan PO kelolaan tidak dapat mengambil detail legacy
+LULUS: Validasi gagal pada PO kelolaan menahan penerimaan melalui state BLOCKED
+LULUS: Retry setelah validasi diperbaiki memulihkan state PO kelolaan
+LULUS: Mapping membedakan PK supplier dan ID transaksi
+LULUS: Harga proyeksi dibulatkan sesuai DECIMAL tujuan
+LULUS: Pajak nol tetap nol pada proyeksi
+LULUS: Query penerimaan aktual mempertahankan harga tanpa PPN saat pajak nol
+LULUS: Retry identik tidak menambah PO atau audit perubahan
+LULUS: Jalur pembaruan tidak menulis ulang harga karena beda presisi input
+LULUS: Perubahan PO dengan LPB menjadi konflik tanpa menimpa detail
+LULUS: Pembatalan kelolaan menonaktifkan PO tanpa memerlukan mapping baru
+LULUS: ACC dicabut tidak menyisakan status DONE
+LULUS: Satu kegagalan transaksi tidak merusak PO berikutnya
+LULUS: Rollback mencakup kepemilikan, header, detail dan proyeksi
+LULUS: Seluruh isi master supplier/barang tetap identik
+LULUS: Run legacy tidak ditutup atau dilanjutkan
+LULUS: Header legacy tetap utuh sesudah semua skenario
+LULUS: Rekonsiliasi cakupan baru tidak menandai PO di luar cakupan sebagai hilang
+LULUS: Rekonsiliasi manual tidak dapat mengadopsi PO legacy
+LULUS: Dua koneksi worker tidak menjalankan scan bersamaan
+SELESAI: 49 pemeriksaan; database aplikasi tidak ditulis.

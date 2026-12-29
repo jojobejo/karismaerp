@@ -1,0 +1,23 @@
+{
+  "target_database": "kiucoid_karismaerp_local",
+  "migration": "db/migrations/20261229_po_sync_phase4.sql",
+  "applied_at": "2026-12-29",
+  "business_worker_enabled": false,
+  "new_tables": {
+    "tbpo_sync_inbox": { "engine": "InnoDB", "rows": 0 },
+    "tbpo_sync_event_state": { "engine": "InnoDB", "rows": 0 }
+  },
+  "existing_row_counts_before_after": {
+    "tbpo_po": [0, 0],
+    "tbpo_detail_po": [8767, 8767],
+    "tb_pre_po": [8767, 8767],
+    "tb_pre_po_diskon_history": [1405, 1405],
+    "tb_pre_po_invoice_adjustment": [8698, 8698],
+    "tbpo_sync_runs": [0, 0],
+    "tbpo_sync_records": [0, 0],
+    "tbpo_sync_changes": [0, 0],
+    "tbpo_sync_managed_po": [0, 0],
+    "tbpo_sync_supplier_map": [0, 0],
+    "tbpo_sync_job_state": [0, 0]
+  }
+}

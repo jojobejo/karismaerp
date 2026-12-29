@@ -621,6 +621,7 @@ $route['master_supplier/logs']                      = 'master/C_MasterSupplier/a
 
 // DOKUMENTASI API & MANAJEMEN API KEY
 $route['api_docs']                                  = 'api/C_ApiDocs/index';
+$route['api_docs/po-integrasi']                     = 'api/C_ApiDocs/po_integration';
 $route['api/docs']                                  = 'api/C_ApiDocs/index';
 $route['api_docs/clients']                          = 'api/C_ApiDocs/ajax_clients';
 $route['api_docs/clients/store']                    = 'api/C_ApiDocs/ajax_client_store';
@@ -907,6 +908,7 @@ $route['ics/print_lpb_records_all']                 = 'logistik/C_Ics/print_lpb_
 // Route khusus sinkronisasi harus mendahului wildcard ICS.
 $route['ics/po-sync-history']                       = 'api/C_PoSync/history';
 $route['ics/po-sync-auto']                          = 'api/C_PoSync/poll';
+$route['ics/po-sync-status']                        = 'api/C_PoSync/status';
 $route['ics/po-sync-reconcile']                     = 'api/C_PoSync/reconcile';
 $route['ics/(:any)']                                = 'logistik/C_Logistik/ics/$1';
 $route['stockopname']                               = 'logistik/C_Logistik/stockopname';
@@ -1296,6 +1298,7 @@ $route['retur_penjualan/setting_approval/save']              = 'sales/C_ReturPen
 $route['getdata_kiupo']                             = 'api/C_Api';
 $route['sync_pre_po_erp']                          = 'api/C_Api/sync_pre_po_erp';
 $route['po-sync/run']                              = 'api/C_PoSync/run';
+$route['po-sync/status']                           = 'api/C_PoSync/status';
 $route['po-sync/verify']                           = 'api/C_PoSync/verify';
 $route['po-sync/verify-hosting']                   = 'api/C_PoSync/verify_hosting';
 

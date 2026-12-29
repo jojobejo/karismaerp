@@ -4,7 +4,7 @@
 
 ## Tujuan dan perubahan
 
-Integrasi `po_integration` mengambil PO komersil dari `https://kiupodev.karismaerp.com/api/v1/purchase-orders` memakai key klien yang diberikan administrator. Konfigurasi ini menggantikan pemilihan sumber otomatis berdasarkan OS/host dan alamat lokal sebelumnya.
+Default integrasi `po_integration` kini mengambil PO komersil seluruh status dari `https://poerp.karismaerp.com/get_data_pre_po_erp?format=sync` memakai key klien yang diberikan administrator. Kontrak ini dipilih agar perubahan status, persetujuan, dan pembatalan ikut terbaca.
 
 - `application/config/po_integration.php`: endpoint HTTPS menjadi nilai bawaan untuk web dan CLI.
 - `application/config/po_sync_local.php`: menyimpan endpoint dan key pemasangan ini. File diabaikan Git; key tidak dicantumkan dalam dokumentasi.
