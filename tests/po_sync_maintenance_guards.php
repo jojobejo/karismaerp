@@ -43,3 +43,23 @@ $m=fixture();$preview=$m->execute($plan);$m->M_PoSync->docs[0]['header']['status
 try{$m->execute($plan,$preview['approval_digest'],'operator');throw new LogicException('Preview berubah wajib ditolak');}catch(RuntimeException $e){check(strpos($e->getMessage(),'kedaluwarsa')!==false,$e->getMessage());}
 check(!$m->db->writes,'Preview berubah tidak boleh menulis');
 echo "PASS: preview, mapping, scope, audit, penerimaan, identitas, duplikasi, resolusi, snapshot berubah.\n";
+
+// Resolusi bentrok hanya boleh diganti lewat pilihan eksplisit dan preview terkini.
+$replacement=$plan;$replacement['mappings'][0]['replace_resolution']=true;
+$m=fixture();$m->db->tables['tbpo_supplier_code_resolution']=[['kd_suplier'=>'ALFAB01','supplier_id'=>99]];
+$m->db->tables['tbpo_sync_supplier_map']=[['source_system'=>'other','source_supplier_id'=>8,'local_supplier_id'=>99,'is_active'=>1]];
+$preview=$m->execute($replacement);
+$resolution=$preview['report']['changes'][0];
+check($resolution['kind']==='resolution'&&$resolution['before']['supplier_id']===99&&$resolution['after']['supplier_id']===24,'Preview harus menampilkan resolusi lama dan baru');
+check(count($resolution['affected_mappings'])===1&&!$m->db->writes,'Dampak lintas namespace terlihat tanpa penulisan');
+$result=$m->execute($replacement,$preview['approval_digest'],'admin');
+check($result['applied'],'Perubahan resolusi eksplisit harus berhasil');
+$updates=array_values(array_filter($m->db->writes,function($w){return $w[0]==='tbpo_supplier_code_resolution';}));
+check(count($updates)===1&&$updates[0][1]['supplier_id']===24&&$updates[0][2]['kd_suplier']==='ALFAB01','Resolusi lama harus diupdate tepat satu kali');
+$audits=array_values(array_filter($m->db->writes,function($w){return $w[0]==='tbpo_sync_maintenance_audit'&&$w[1]['action']==='resolution';}));
+check(count($audits)===1&&json_decode($audits[0][1]['before_data'],true)['supplier_id']===99,'Audit resolusi wajib menyimpan nilai sebelumnya');
+$m=fixture();$m->db->tables['tbpo_supplier_code_resolution']=[['kd_suplier'=>'ALFAB01','supplier_id'=>99]];
+$preview=$m->execute($replacement);$m->db->tables['tbpo_supplier_code_resolution'][0]['supplier_id']=98;
+try{$m->execute($replacement,$preview['approval_digest'],'admin');throw new LogicException('Resolusi berubah harus ditolak');}catch(RuntimeException $e){check(strpos($e->getMessage(),'kedaluwarsa')!==false,$e->getMessage());}
+check(!$m->db->writes,'Resolusi berubah setelah preview tidak boleh ditulis');
+echo "PASS: persetujuan eksplisit resolusi, dampak mapping, audit sebelum/sesudah, dan preview kedaluwarsa.\n";

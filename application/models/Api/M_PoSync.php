@@ -120,6 +120,7 @@ class M_PoSync extends M_Api
             throw new Po_sync_blocked('Event pencabutan masih membawa status DONE yang disetujui.');
         }
         $result=$this->syncDocument($document);
+        if ($result!=='conflicts') $this->recordVisibleResult($document);
         $this->statistics['total_fetched']++;
         if (!isset($this->statistics[$result])) $result='failed';
         $this->statistics[$result]++;
@@ -202,6 +203,7 @@ class M_PoSync extends M_Api
                     try {
                         $this->db->trans_begin();
                         $result = $this->syncDocument($document);
+                        if ($result!=='conflicts') $this->recordVisibleResult($document);
                         if (!$this->db->trans_status()) throw new RuntimeException('Transaksi PO gagal.');
                         $this->must($this->db->trans_commit());
                         $this->statistics[$result]++;
@@ -282,6 +284,13 @@ class M_PoSync extends M_Api
             $this->observer = null;
             $this->db->query('SELECT RELEASE_LOCK(?)',[$lockName]);
         }
+    }
+
+    public function recordVisibleResult(array $document, $error=null)
+    {
+        if ($error===null && !$this->policy->includes($document['header']['id_po']??null)) return;
+        $this->load->model('Api/M_PoSyncPending');
+        $this->M_PoSyncPending->recordResult($document,$error,$this->source,$this->runId,$this->actor);
     }
 
     public function inspectSourceDocuments()

@@ -15,3 +15,15 @@ Batas: operator wajib menghentikan cron/worker dan aktivitas edit PO/master sela
 Migrasi: `db/migrations/20261230_po_sync_maintenance.sql`, hanya membuat audit. Tidak mengisi mapping atau signature otomatis.
 
 Validasi local: PHP lint tiga file lulus; `git diff --check` lulus; fixture `php tests/po_sync_maintenance_guards.php` lulus untuk preview tanpa write, apply metadata+audit, penolakan penerimaan, perubahan kode, resolusi bertabrakan, ID transaksi ambigu, dan snapshot kedaluwarsa. Fixture tidak menggunakan database/HTTP nyata. Validasi integrasi MariaDB/CI3/API nyata dan pilot masih harus dilakukan operator pada environment yang sesuai; tidak ada klaim production sudah lulus.
+
+## Pembaruan: PO tertahan tetap tampil di Data PO
+
+Halaman `ics/icspo` kini menampilkan daftar PO tertahan dengan status Perlu mapping / Perlu perbaikan dan tautan detail. Snapshot berasal dari audit terbaru per kode PO dan namespace runtime. Log BLOCKED/ERROR historis scan (termasuk empat kasus run #9) dapat langsung tersaji tanpa backfill transaksi. Konflik menggunakan payload record PO bila log terbaru berisi detail. Snapshot yang tidak memiliki identitas header PO tidak ditampilkan sebagai PO; periksa riwayat proses untuk kesalahan kontrak tersebut. Event historis yang belum mencatat snapshot perlu retry event agar tampil; versi ini mencatat alasan dan snapshot saat validasi event menahan PO.
+
+Data tertahan tidak disalin ke header/detail transaksi atau pre-PO sehingga tidak menciptakan penerimaan/stok/invoice yang belum valid. Data sumber tersaji melalui daftar dan detail khusus. Guard penerimaan server memeriksa status audit terbaru juga; membuka detail PO operasional yang masih tertahan mengarahkan ke detail perbaikan. PO di luar pagar tidak dihapus dari daftar tertahan hanya karena dilewati importer.
+
+Akun dengan izin view data_po dapat melihat ringkasan sumber dan status; hanya username admin yang memperoleh formulir dan alasan rinci. Endpoint POST memerlukan admin + izin edit data_po + nonce sesi, dengan token CSRF framework bila diaktifkan. Preview disimpan server di sesi, terikat kode PO, berlaku 10 menit, dan digest divalidasi ulang sebelum apply. Tidak ada data rencana dari hidden input yang langsung dipercaya untuk apply. Nama, primary ID, kode, dan ID transaksi supplier ERP ditampilkan untuk membedakan master duplikat.
+
+Admin memilih mapping dan/atau rekonsiliasi cakupan, menulis alasan, meninjau preview, lalu menyimpan. Penolakan penerimaan/perubahan kode/resolusi bertabrakan tetap berlaku. Sesudah apply, notifikasi memerintahkan Refresh sinkronisasi/retry event; status tertahan baru hilang setelah validasi importer berhasil. Menyimpan mapping tidak mengubah PO menjadi DONE atau otomatis membuat LPB. Retry dan Refresh tetap melalui alur existing; alat perbaikan tidak menjalankannya otomatis.
+
+Validasi tambahan: lint file PHP terkait dan fixture `tests/po_sync_pending_presentation.php` lulus, mencakup klasifikasi blocker, pembatasan namespace pada query, penyembunyian kontrol/alasan admin untuk nonadmin, dan escaping HTML sumber. Belum ada uji browser CI3 end-to-end atau query MariaDB nyata untuk halaman ini.

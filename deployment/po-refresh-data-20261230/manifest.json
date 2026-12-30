@@ -1,0 +1,18 @@
+{
+  "application/views/content/logistik/ics/icspo.php": {
+    "before": "d5a2be768f3f4450bbc6f63cf7809c6b1f6a0529fbb79be7e68c366bf2300ecb",
+    "after": "c3c7667e80ec59111348a9c2a941f397ff570d2e3a59750c12c4d6a619639774"
+  },
+  "application/controllers/api/C_PoSync.php": {
+    "before": "a988eccf6094a89169ec1b9dbdd4a2337fb97210f3d28998ca6f971d70da04d2",
+    "after": "3d17260896d5f30aa51b04eb772b49066deda47e08bbe09946dbe13b1fe25a93"
+  },
+  "application/views/content/logistik/ics/po_sync_refresh.php": {
+    "before": null,
+    "after": "623f7b450c4cca28b142a09c6a8cfd69c31d7a05e6e8b11ad751522e19327579"
+  },
+  "assets/js/po-refresh-data.js": {
+    "before": null,
+    "after": "78a17314fb0d12fbffcdf0bfa9d8bf508f8367c0147431e89d9e89fd3bc1cb3c"
+  }
+}

@@ -26,7 +26,7 @@ class M_PoSyncMaintenance extends CI_Model
         if (!isset($plan['mappings'],$plan['scopes']) || !is_array($plan['mappings']) || !is_array($plan['scopes'])) throw new RuntimeException('Rencana wajib memuat mappings dan scopes.');
         $apply=$approval!=='';
         if (strlen($actor)>100) throw new RuntimeException('Actor maksimal 100 karakter.');
-        if ($apply && (strlen(trim($actor))<3 || strlen(trim($plan['reason']??''))<10)) throw new RuntimeException('Actor dan alasan minimal 10 karakter wajib diisi.');
+        if ($apply && (strlen(trim($actor))<3 || strlen(trim($plan['reason']??''))<3)) throw new RuntimeException('Actor dan alasan minimal 3 karakter wajib diisi.');
         $lock='ics_po_sync_'.sha1($this->db->database);
         $debug=$this->db->db_debug; $this->db->db_debug=false;
         $locked=false; $transaction=false;
@@ -65,7 +65,16 @@ class M_PoSyncMaintenance extends CI_Model
                 $key=['source_system'=>$source,'source_supplier_id'=>$id];
                 $old=$this->rows($this->db->get_where('tbpo_sync_supplier_map',$key));
                 $resolution=$this->rows($this->db->get_where('tbpo_supplier_code_resolution',['kd_suplier'=>$local['kd_suplier']]));
-                if ($resolution && (string)$resolution[0]['supplier_id']!==(string)$local['id']) throw new RuntimeException('Resolusi kode sudah menunjuk supplier lain; perlu pemeriksaan terpisah.');
+                $code=$local['kd_suplier'];
+                if (isset($seen['r'.$code]) && $seen['r'.$code] !== (int)$local['id']) throw new RuntimeException('Satu kode supplier tidak dapat diarahkan ke dua master dalam satu rencana.');
+                $resolutionConflict=$resolution && (string)$resolution[0]['supplier_id']!==(string)$local['id'];
+                if ($resolutionConflict && ($mapping['replace_resolution']??false)!==true) throw new RuntimeException('Resolusi kode sudah menunjuk supplier lain. Periksa kolom resolusi kode dan centang perubahan resolusi untuk melanjutkan.');
+                if ($resolutionConflict && !isset($seen['r'.$code])) {
+                    $affected=$this->rows($this->db->get_where('tbpo_sync_supplier_map',['local_supplier_id'=>$resolution[0]['supplier_id'],'is_active'=>1]));
+                    $changes[]=['kind'=>'resolution','key'=>['kd_suplier'=>$code],'before'=>$resolution[0],
+                        'after'=>['kd_suplier'=>$code,'supplier_id'=>(int)$local['id']], 'affected_mappings'=>$affected];
+                }
+                $seen['r'.$code]=(int)$local['id'];
                 $changes[]=['kind'=>'mapping','key'=>$key,'before'=>$old[0]??null,'resolution_before'=>$resolution[0]??null,
                     'after'=>array_merge($key,['source_supplier_code'=>$supplier['kd_suplier'],'local_supplier_id'=>(int)$local['id'],'is_active'=>1]),
                     'resolution'=>['kd_suplier'=>$local['kd_suplier'],'supplier_id'=>(int)$local['id']]];
@@ -123,7 +132,8 @@ class M_PoSyncMaintenance extends CI_Model
                     if ($change['before']) $this->write($this->db->update('tbpo_sync_supplier_map',$change['after'],$change['key']));
                     else $this->write($this->db->insert('tbpo_sync_supplier_map',array_merge($change['after'],['created_by'=>$actor,'created_at'=>date('Y-m-d H:i:s')])));
                     if (!$change['resolution_before']) $this->write($this->db->insert('tbpo_supplier_code_resolution',$change['resolution']));
-                } else $this->write($this->db->update('tbpo_sync_managed_po',['scope_signature'=>$policy->signature()],$change['key']));
+                } elseif ($change['kind']==='resolution') $this->write($this->db->update('tbpo_supplier_code_resolution',$change['after'],$change['key']));
+                else $this->write($this->db->update('tbpo_sync_managed_po',['scope_signature'=>$policy->signature()],$change['key']));
                 $this->write($this->db->insert('tbpo_sync_maintenance_audit',['source_system'=>$source,'action'=>$change['kind'],'actor'=>$actor,'reason'=>$plan['reason'],
                     'approval_digest'=>$digest,'before_data'=>json_encode($change['before']),'after_data'=>json_encode(['change'=>$change,'policy'=>['source_system'=>$source,'minimum_id'=>(string)$minimum,'phase'=>1]]),'created_at'=>date('Y-m-d H:i:s')]));
             }
