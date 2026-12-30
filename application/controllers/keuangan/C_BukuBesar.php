@@ -3,6 +3,39 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 class C_BukuBesar extends CI_Controller
 {
+    /**
+     * Saring jurnal kas yang sudah digantikan oleh posting revisi terbaru.
+     * Jurnal pembalik tetap menjadi riwayat, tetapi tidak ikut dihitung lagi
+     * setelah transaksi yang sama diposting ulang.
+     */
+    private function _filter_jurnal_kas_revisi_terbaru()
+    {
+        $this->db->where("(
+            NOT (
+                (j.source_module = 'KEUANGAN' AND j.source_type IN ('KAS_KELUAR', 'KAS_KELUAR_REVISION', 'KAS_MASUK'))
+                OR (
+                    j.reversal_of_journal_id IS NOT NULL
+                    AND EXISTS (
+                        SELECT 1 FROM tbkeu_jurnal asal
+                        WHERE asal.id_jurnal = j.reversal_of_journal_id
+                          AND asal.source_module = 'KEUANGAN'
+                          AND asal.source_type IN ('KAS_KELUAR', 'KAS_KELUAR_REVISION', 'KAS_MASUK')
+                    )
+                )
+            )
+            OR NOT EXISTS (
+                SELECT 1 FROM tbkeu_jurnal terbaru
+                WHERE terbaru.source_module = 'KEUANGAN'
+                  AND terbaru.source_type IN ('KAS_KELUAR', 'KAS_KELUAR_REVISION', 'KAS_MASUK')
+                  AND terbaru.source_id = COALESCE(
+                      (SELECT asal.source_id FROM tbkeu_jurnal asal WHERE asal.id_jurnal = j.reversal_of_journal_id),
+                      j.source_id
+                  )
+                  AND terbaru.id_jurnal > COALESCE(j.reversal_of_journal_id, j.id_jurnal)
+            )
+        )", null, false);
+    }
+
     public function __construct()
     {
         parent::__construct();
@@ -408,6 +441,7 @@ class C_BukuBesar extends CI_Controller
             $this->db->from('tbkeu_jurnal_detail jd');
             $this->db->join('tbkeu_jurnal j', 'j.id_jurnal = jd.id_jurnal', 'inner');
             $this->db->where('j.status', 'POSTED');
+            $this->_filter_jurnal_kas_revisi_terbaru();
             if (!empty($search_keterangan)) {
                 $this->db->group_start();
                 $this->db->like('jd.keterangan', $search_keterangan);
@@ -478,6 +512,7 @@ class C_BukuBesar extends CI_Controller
                 $this->db->join('tbkeu_jurnal j', 'j.id_jurnal = jd.id_jurnal', 'inner');
                 $this->db->where('jd.id_akun', $id_akun);
                 $this->db->where('j.status', 'POSTED');
+                $this->_filter_jurnal_kas_revisi_terbaru();
                 $this->db->where('j.tanggal_transaksi >=', $sa_date);
                 $this->db->where('j.tanggal_transaksi <', $date_from);
 
@@ -530,6 +565,7 @@ class C_BukuBesar extends CI_Controller
             $this->db->join('tbkeu_jenis_jurnal jj', 'jj.id_jenis_jurnal = j.id_jenis_jurnal', 'left');
             $this->db->where('jd.id_akun', $id_akun);
             $this->db->where('j.status', 'POSTED');
+            $this->_filter_jurnal_kas_revisi_terbaru();
 
             if ($filter_type === 'pencarian') {
                 if (!empty($search_keterangan)) {

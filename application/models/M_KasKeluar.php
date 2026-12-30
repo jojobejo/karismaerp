@@ -127,7 +127,6 @@ class M_KasKeluar extends CI_Model
                         'message' => $reversal['message'] ?? 'Jurnal kas keluar lama gagal direversal.'
                     ];
                 }
-                $this->tandai_reversal_revisi($id);
                 $data['id_jurnal'] = null;
             }
 
@@ -240,34 +239,6 @@ class M_KasKeluar extends CI_Model
 
         $this->db->trans_complete();
         return ['success' => $this->db->trans_status(), 'message' => 'Jurnal berhasil diposting.'];
-    }
-
-    public function tandai_reversal_revisi($id_kas_keluar)
-    {
-        if (!$this->db->field_exists('reversal_of_journal_id', 'tbkeu_jurnal')) {
-            return;
-        }
-
-        $jurnalLama = $this->db
-            ->select('id_jurnal')
-            ->where('source_module', 'KEUANGAN')
-            ->where('source_type', 'KAS_KELUAR')
-            ->where('source_id', (string)$id_kas_keluar)
-            ->get('tbkeu_jurnal')
-            ->result_array();
-        $ids = array_map('intval', array_column($jurnalLama, 'id_jurnal'));
-        if (empty($ids)) {
-            return;
-        }
-
-        $this->db->where('source_type', 'REVERSAL')
-            ->where('source_module', 'ACCOUNTING')
-            ->where_in('reversal_of_journal_id', $ids)
-            ->update('tbkeu_jurnal', [
-                'source_module' => 'KEUANGAN',
-                'source_type' => 'KAS_KELUAR_REVISION',
-                'source_id' => (string)$id_kas_keluar,
-            ]);
     }
 
     public function simpan_dan_post($data, $details, $userId = null)

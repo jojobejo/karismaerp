@@ -42,6 +42,30 @@ class C_Stock extends CI_Controller
         echo json_encode($payload, JSON_UNESCAPED_UNICODE);
     }
 
+    private function _normalize_opening_expiry_date($value)
+    {
+        $value = trim((string)$value);
+        if ($value === '' || $value === '0' || $value === '0000-00-00' || $value === '1000-01-01') return null;
+
+        foreach (['Y-m-d', 'd/m/Y', 'd-m-Y', 'm/d/Y'] as $format) {
+            $date = DateTime::createFromFormat('!' . $format, $value);
+            $errors = DateTime::getLastErrors();
+            if ($date && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0)) && $date->format($format) === $value) {
+                return $date->format('Y-m-d');
+            }
+        }
+
+        if (is_numeric($value) && (float)$value > 0 && (float)$value < 100000) {
+            try {
+                return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float)$value)->format('Y-m-d');
+            } catch (Throwable $e) {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
     public function index()
     {
         $data['page_title'] = 'KARISMA - Stock';
@@ -208,17 +232,32 @@ class C_Stock extends CI_Controller
         header('Content-Disposition: attachment; filename="' . $filename . '"');
         $output = fopen('php://output', 'w');
         fwrite($output, "\xEF\xBB\xBF");
-        fputcsv($output, ['kd_barang', 'gudang_id', 'no_lot', 'expired_date', 'qty_on_hand', 'nilai_persediaan']);
-        fputcsv($output, ['KODE-BARANG', '2', 'LOT-001', '2027-12-31', '100', '12500000']);
+        fputcsv($output, ['kd_barang', 'gudang_id', 'no_lot', 'expired_date', 'qty_on_hand', 'unit_cost', 'inventory_value']);
+        fputcsv($output, ['KODE-BARANG', '2', 'LOT-001', '2027-12-31', '100', '125000', '12500000']);
         fclose($output);
         exit;
     }
 
     public function opening_import()
     {
+        $previousDbDebug = $this->db->db_debug;
+        $this->db->db_debug = false;
+        try {
+            return $this->_opening_import_process();
+        } catch (Throwable $e) {
+            log_message('error', 'Impor saldo awal stok gagal: ' . $e->getMessage());
+            return $this->_json(['status' => 'error', 'message' => 'Server gagal memproses impor saldo awal. Periksa log aplikasi untuk rincian.'], 500);
+        } finally {
+            $this->db->db_debug = $previousDbDebug;
+        }
+    }
+
+    private function _opening_import_process()
+    {
         if ($this->input->method() !== 'post') return $this->_json(['status' => 'error', 'message' => 'Metode permintaan tidak valid.'], 405);
-        if (empty($_FILES['file']['tmp_name']) || !is_uploaded_file($_FILES['file']['tmp_name'])) return $this->_json(['status' => 'error', 'message' => 'Pilih file CSV terlebih dahulu.'], 422);
-        if (strtolower(pathinfo($_FILES['file']['name'], PATHINFO_EXTENSION)) !== 'csv' || (int)$_FILES['file']['size'] > 10 * 1024 * 1024) return $this->_json(['status' => 'error', 'message' => 'File harus CSV dan maksimal 10 MB.'], 422);
+        if (empty($_FILES['file']['tmp_name']) || !is_uploaded_file($_FILES['file']['tmp_name'])) return $this->_json(['status' => 'error', 'message' => 'Pilih file CSV atau Excel terlebih dahulu.'], 422);
+        $extension = strtolower(pathinfo($_FILES['file']['name'], PATHINFO_EXTENSION));
+        if (!in_array($extension, ['csv', 'xlsx', 'xls'], true) || (int)$_FILES['file']['size'] > 10 * 1024 * 1024) return $this->_json(['status' => 'error', 'message' => 'File harus CSV, XLS, atau XLSX dan maksimal 10 MB.'], 422);
 
         $cutoff = trim((string)$this->input->post('cutoff_date', true));
         $cutoffDate = DateTime::createFromFormat('!Y-m-d', $cutoff);
@@ -226,54 +265,77 @@ class C_Stock extends CI_Controller
         $this->load->library('Stock_cost_schema');
         if (!$this->stock_cost_schema->ensure()) return $this->_json(['status' => 'error', 'message' => 'Tabel stok belum tersedia.'], 500);
 
-        $handle = fopen($_FILES['file']['tmp_name'], 'r');
-        if (!$handle) return $this->_json(['status' => 'error', 'message' => 'File CSV tidak dapat dibaca.'], 422);
-        $firstLine = fgets($handle);
-        rewind($handle);
-        if (strncmp((string)$firstLine, "\xEF\xBB\xBF", 3) === 0) fseek($handle, 3);
-        $delimiter = substr_count((string)$firstLine, ';') > substr_count((string)$firstLine, ',') ? ';' : ',';
-        $header = fgetcsv($handle, 0, $delimiter);
-        $expected = ['kd_barang', 'gudang_id', 'no_lot', 'expired_date', 'qty_on_hand', 'nilai_persediaan'];
+        $expected = ['kd_barang', 'gudang_id', 'no_lot', 'expired_date', 'qty_on_hand', 'unit_cost', 'inventory_value'];
+        $dataRows = [];
+        if ($extension === 'csv') {
+            $handle = fopen($_FILES['file']['tmp_name'], 'r');
+            if (!$handle) return $this->_json(['status' => 'error', 'message' => 'File CSV tidak dapat dibaca.'], 422);
+            $firstLine = fgets($handle);
+            rewind($handle);
+            if (strncmp((string)$firstLine, "\xEF\xBB\xBF", 3) === 0) fseek($handle, 3);
+            $delimiter = substr_count((string)$firstLine, ';') > substr_count((string)$firstLine, ',') ? ';' : ',';
+            $header = fgetcsv($handle, 0, $delimiter);
+            while (($values = fgetcsv($handle, 0, $delimiter)) !== false) $dataRows[] = $values;
+            fclose($handle);
+        } else {
+            if (!file_exists(FCPATH . 'vendor/autoload.php')) return $this->_json(['status' => 'error', 'message' => 'Library pembaca Excel tidak ditemukan.'], 500);
+            require_once FCPATH . 'vendor/autoload.php';
+            try {
+                $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($_FILES['file']['tmp_name']);
+                $sheetRows = $spreadsheet->getSheet(0)->toArray(null, true, false, false);
+                $header = array_shift($sheetRows);
+                $dataRows = $sheetRows;
+            } catch (Throwable $e) {
+                return $this->_json(['status' => 'error', 'message' => 'File Excel tidak dapat dibaca. Pastikan file tidak rusak.'], 422);
+            }
+        }
+        $trimEmptyColumns = function(array $values) {
+            while ($values && ($values[count($values) - 1] === null || trim((string)$values[count($values) - 1]) === '')) {
+                array_pop($values);
+            }
+            return $values;
+        };
+        $header = $trimEmptyColumns((array)$header);
         $header = array_map(function($value) { return strtolower(trim((string)$value)); }, (array)$header);
-        if ($header !== $expected) { fclose($handle); return $this->_json(['status' => 'error', 'message' => 'Header CSV harus: ' . implode(', ', $expected) . '.'], 422); }
+        if ($header !== $expected) return $this->_json(['status' => 'error', 'message' => 'Header file harus: ' . implode(', ', $expected) . '.'], 422);
 
         $rows = [];
         $errors = [];
         $seen = [];
         $line = 1;
-        while (($values = fgetcsv($handle, 0, $delimiter)) !== false) {
+        foreach ($dataRows as $values) {
             $line++;
-            if (count($values) === 1 && trim((string)$values[0]) === '') continue;
+            $values = $trimEmptyColumns((array)$values);
+            if (!array_filter((array)$values, function($value) { return trim((string)$value) !== ''; })) continue;
             if (count($values) !== count($expected)) { $errors[] = ['baris' => $line, 'pesan' => 'Jumlah kolom tidak sesuai header.']; continue; }
             $row = array_combine($expected, array_map('trim', $values));
             $row['kd_barang'] = trim($row['kd_barang']);
             $row['gudang_id'] = trim($row['gudang_id']);
             $row['no_lot'] = trim($row['no_lot']) ?: 'SALDO-AWAL';
-            $row['expired_date'] = trim($row['expired_date']);
-            if ($row['expired_date'] === '' || $row['expired_date'] === '0' || $row['expired_date'] === '0000-00-00') $row['expired_date'] = null;
+            $row['expired_date'] = $this->_normalize_opening_expiry_date($row['expired_date']);
             $qty = str_replace(',', '.', $row['qty_on_hand']);
-            $value = str_replace(',', '.', $row['nilai_persediaan']);
+            $unitCost = str_replace(',', '.', $row['unit_cost']);
+            $value = str_replace(',', '.', $row['inventory_value']);
+            $normalizedQty = is_numeric($qty) ? round((float)$qty, 3) : 0;
             $key = implode('|', [$row['kd_barang'], $row['gudang_id'], $row['no_lot'], $row['expired_date']]);
-            $date = $row['expired_date'] === null ? null : DateTime::createFromFormat('!Y-m-d', $row['expired_date']);
-            if ($row['kd_barang'] === '' || $row['gudang_id'] === '' || ($row['expired_date'] !== null && (!$date || $date->format('Y-m-d') !== $row['expired_date']))) {
+            if ($row['kd_barang'] === '' || $row['gudang_id'] === '' || $row['expired_date'] === false) {
                 $errors[] = ['baris' => $line, 'kd_barang' => $row['kd_barang'], 'pesan' => 'Kode barang, gudang, atau tanggal expired tidak valid.']; continue;
             }
-            if (!is_numeric($qty) || !is_numeric($value) || (float)$qty < 0 || (float)$value < 0 || (float)$qty > 999999999999.999 || (float)$value > 999999999999999999.99 || ((float)$qty == 0.0 && (float)$value != 0.0)) {
-                $errors[] = ['baris' => $line, 'kd_barang' => $row['kd_barang'], 'pesan' => 'Qty dan nilai harus angka nol atau lebih; qty nol hanya boleh memiliki nilai nol.']; continue;
+            $valueTolerance = $normalizedQty * 0.000000005 + 0.01;
+            if (!is_numeric($qty) || !is_numeric($unitCost) || !is_numeric($value) || (float)$qty < 0 || (float)$unitCost < 0 || (float)$value < 0 || (float)$qty > 999999999999.999 || (float)$unitCost > 999999999999999.99999999 || (float)$value > 999999999999999999.99 || ($normalizedQty == 0.0 && ((float)$unitCost != 0.0 || (float)$value != 0.0)) || ($normalizedQty > 0 && abs(round($normalizedQty * (float)$unitCost, 2) - round((float)$value, 2)) > $valueTolerance)) {
+                $errors[] = ['baris' => $line, 'kd_barang' => $row['kd_barang'], 'pesan' => 'Qty, HPP satuan, dan nilai persediaan harus angka nol atau lebih; qty nol harus memiliki nilai nol dan qty × HPP satuan harus sama dengan nilai persediaan.']; continue;
             }
             if (isset($seen[$key])) { $errors[] = ['baris' => $line, 'kd_barang' => $row['kd_barang'], 'pesan' => 'Kombinasi barang, gudang, lot, dan expired duplikat.']; continue; }
             $seen[$key] = true;
             if (!$this->db->where('kode_barang', $row['kd_barang'])->limit(1)->get('tbpo_barang')->num_rows()) { $errors[] = ['baris' => $line, 'kd_barang' => $row['kd_barang'], 'pesan' => 'Kode barang tidak ditemukan.']; continue; }
             if (!$this->db->where('id_gudang', $row['gudang_id'])->limit(1)->get('tb_gudang')->num_rows()) { $errors[] = ['baris' => $line, 'kd_barang' => $row['kd_barang'], 'pesan' => 'Gudang tidak ditemukan.']; continue; }
-            $row['qty_on_hand'] = round((float)$qty, 3);
+            $row['qty_on_hand'] = $normalizedQty;
             $row['inventory_value'] = round((float)$value, 2);
-            $row['unit_cost'] = $row['qty_on_hand'] > 0 ? round($row['inventory_value'] / $row['qty_on_hand'], 8) : 0;
+            $row['unit_cost'] = round((float)$unitCost, 8);
             $row['line'] = $line;
             $rows[] = $row;
-            if (count($rows) > 5000) { fclose($handle); return $this->_json(['status' => 'error', 'message' => 'Maksimal 5.000 baris per impor.'], 422); }
+            if (count($rows) > 5000) return $this->_json(['status' => 'error', 'message' => 'Maksimal 5.000 baris per impor.'], 422);
         }
-        fclose($handle);
-
         $apply = $this->input->post('apply', true) === '1';
         if (!$apply) return $this->_json(['status' => 'ok', 'preview' => true, 'apply' => false, 'total_valid' => count($rows), 'errors' => $errors, 'rows' => array_slice($rows, 0, 100), 'message' => 'Pratinjau saldo awal: cek kuantitas dan nilai sebelum diterapkan.']);
         if (!$rows) return $this->_json(['status' => 'error', 'message' => 'Tidak ada baris valid untuk diterapkan.'], 422);

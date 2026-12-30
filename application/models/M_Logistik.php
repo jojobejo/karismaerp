@@ -9297,7 +9297,8 @@ FROM (
         $this->db->from('tbpo_barang');
 
         if ($this->db->field_exists('is_active', 'tbpo_barang')) {
-            $this->db->where('is_active', 'T');
+            // Pada master barang, nilai F berarti aktif dan T berarti tidak aktif.
+            $this->db->where('is_active', 'F');
         }
 
         if ($term !== '') {
