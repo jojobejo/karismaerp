@@ -2023,13 +2023,18 @@ class M_SalesOrder extends CI_Model
     }
 
     // ================================================================
-    // UPDATE SO (hanya boleh saat Draft)
+    // UPDATE SO
     // ================================================================
 
-    public function update_so($id_so, $header, $details)
+    public function update_so($id_so, $header, $details, $allowOpen = false)
     {
         $so = $this->db->get_where('tbso_sales_order', ['id_so' => $id_so])->row_array();
-        if (!$so || $so['status'] !== 'draft') return false;
+        if (!$so) return false;
+        if ($so['status'] !== 'draft' && !($allowOpen && $so['status'] === 'open')) return false;
+        if ($so['status'] === 'open'
+            && $this->db->where('id_so', (int)$id_so)->count_all_results('tbso_faktur_penjualan') > 0) {
+            return false;
+        }
 
         $this->ensure_pricelist_columns();
         $pricelistMap = $this->get_pricelist_map_by_kode(array_column($details, 'kd_barang'));
@@ -3008,6 +3013,59 @@ class M_SalesOrder extends CI_Model
         }
 
         return true;
+    }
+
+    public function delete_cancelled_so($id_so, $deletedBy = '')
+    {
+        $id_so = (int)$id_so;
+        $so = $this->db->get_where('tbso_sales_order', ['id_so' => $id_so])->row_array();
+        if (!$so) {
+            return ['success' => false, 'message' => 'Sales Order tidak ditemukan.'];
+        }
+        $status = strtolower(trim((string)($so['status'] ?? '')));
+        if (!in_array($status, ['open', 'cancelled'], true)) {
+            return ['success' => false, 'message' => 'Hanya Sales Order berstatus Open atau Cancelled yang dapat dihapus Admin.'];
+        }
+
+        $fakturCount = (int)$this->db->where('id_so', $id_so)->count_all_results('tbso_faktur_penjualan');
+        if ($fakturCount > 0) {
+            return ['success' => false, 'message' => 'Sales Order memiliki riwayat faktur dan tidak dapat dihapus.'];
+        }
+
+        $this->db->trans_begin();
+        if ($status === 'open') {
+            $this->update_status($id_so, 'cancelled', $deletedBy ?: 'admin');
+
+            $paymentMethod = strtolower(trim((string)($so['cara_pembayaran'] ?? '')));
+            if (in_array($paymentMethod, ['transfer', 'bg'], true)) {
+                $customer = $this->db->get_where('tb_customer', ['kd_customer' => $so['kd_customer']])->row_array();
+                if ($customer && isset($customer['plafon_aktif']) && (float)$customer['plafon_aktif'] != 1000) {
+                    $details = $this->db->get_where('tbso_sales_order_detail', ['id_so' => $id_so])->result_array();
+                    $total = 0.0;
+                    foreach ($details as $detail) {
+                        $total += (float)($detail['total_harga'] ?? 0);
+                    }
+                    if ($total > 0) {
+                        $this->db->set('plafon_aktif', 'plafon_aktif + ' . $total, false);
+                        $this->db->where('kd_customer', $so['kd_customer'])->update('tb_customer');
+                    }
+                }
+            }
+        }
+
+        if ($this->db->table_exists('tbso_approval_harga')) {
+            $this->db->delete('tbso_approval_harga', ['id_so' => $id_so]);
+        }
+        $this->db->delete('tbso_sales_order_detail', ['id_so' => $id_so]);
+        $this->db->delete('tbso_sales_order', ['id_so' => $id_so]);
+
+        if ($this->db->trans_status() === false) {
+            $this->db->trans_rollback();
+            return ['success' => false, 'message' => 'Sales Order gagal dihapus. Periksa relasi data terkait.'];
+        }
+        $this->db->trans_commit();
+
+        return ['success' => true, 'message' => 'Sales Order ' . ($so['no_so'] ?? '') . ' berhasil dihapus oleh Admin.'];
     }
 
     // ================================================================

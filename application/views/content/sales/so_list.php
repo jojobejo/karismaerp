@@ -373,6 +373,13 @@
                                                 <i class="fas fa-times-circle text-white"></i>
                                             </button>
                                         <?php endif; ?>
+                                        <?php if (!empty($is_admin_user) && in_array($row['status'], ['open', 'cancelled'], true)): ?>
+                                            <form method="post" action="<?= base_url('sales_order/delete/' . (int)$row['id_so']) ?>" class="d-inline" onsubmit="return confirm('Hapus permanen Sales Order <?= htmlspecialchars($row['no_so'], ENT_QUOTES, 'UTF-8') ?>? Jika statusnya Open, reservasi stok dan plafon Transfer/BG akan dikembalikan.');">
+                                                <button type="submit" class="btn btn-sm btn-danger" title="Hapus SO Open atau Cancelled">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>

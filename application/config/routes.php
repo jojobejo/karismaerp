@@ -1092,6 +1092,7 @@ $route['sales_order/detail/(:any)']                 = 'sales/C_SalesOrder/detail
 $route['sales_order/edit/(:any)']                   = 'sales/C_SalesOrder/edit/$1';
 $route['sales_order/update/(:any)']                 = 'sales/C_SalesOrder/update/$1';
 $route['sales_order/cancel/(:any)']                 = 'sales/C_SalesOrder/cancel/$1';
+$route['sales_order/delete/(:num)']                 = 'sales/C_SalesOrder/delete/$1';
 $route['sales_order/rekam/(:any)']                  = 'sales/C_SalesOrder/rekam/$1';
 $route['sales_order/approval']                      = 'sales/C_SalesOrder/approval';
 $route['sales_order/approve']                       = 'sales/C_SalesOrder/approve';

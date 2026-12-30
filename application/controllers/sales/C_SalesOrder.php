@@ -974,6 +974,7 @@ class C_SalesOrder extends CI_Controller
         $data['customers']  = $this->M_SalesOrder->get_customers();
         $data['filter']     = array_diff_key($filter, ['exclude_status' => true]);
         $data['show_completed'] = $show_completed;
+        $data['is_admin_user'] = $this->_isAdminUser();
 
         $this->load->view('partial/main/header.php', $data);
         $this->load->view('content/sales/so_list.php', $data);
@@ -1938,6 +1939,7 @@ class C_SalesOrder extends CI_Controller
         $data['total_outstanding'] = $total_outstanding;
         $data['total_available_faktur'] = $total_available_faktur;
         $data['is_atasan']              = $this->_isAtasanSc();
+        $data['is_admin_user']          = $this->_isAdminUser();
         $data['cancel_request_pending'] = $this->M_SalesOrder->get_pending_cancel_so_request($id_so);
         $data['return_to_sales_request_pending'] = $this->M_SalesOrder->get_pending_return_to_sales_request($id_so);
 
@@ -1947,7 +1949,7 @@ class C_SalesOrder extends CI_Controller
     }
 
     // ================================================================
-    // FORM EDIT SO (hanya saat Draft)
+    // FORM EDIT SO
     // ================================================================
     public function edit($id_so)
     {
@@ -1961,8 +1963,10 @@ class C_SalesOrder extends CI_Controller
             $this->_denySoAccess();
             return;
         }
-        if (!$so || $so['status'] !== 'draft') {
-            $this->session->set_flashdata('error', 'SO tidak dapat diedit. Hanya SO berstatus Draft yang dapat diedit.');
+        $canEditStatus = $so && ($so['status'] === 'draft' || ($so['status'] === 'open' && $this->_isAdminUser()));
+        $hasFaktur = $so && !empty($this->M_SalesOrder->get_faktur_by_so($id_so));
+        if (!$canEditStatus || ($so['status'] === 'open' && $hasFaktur)) {
+            $this->session->set_flashdata('error', 'SO hanya dapat diedit saat Draft, atau saat Open oleh Admin.');
             redirect('sales_order');
             return;
         }
@@ -2023,6 +2027,7 @@ class C_SalesOrder extends CI_Controller
         $data['batas_tonase']   = M_SalesOrder::BATAS_TONASE;
         $data['batas_kubikasi'] = M_SalesOrder::BATAS_KUBIKASI;
         $data['is_atasan']              = $this->_isAtasanSc();
+        $data['is_admin_user']          = $this->_isAdminUser();
         $data['is_super_sales']         = $this->_isSuperSales();
         $data['can_select_salesman']    = $this->_canSelectSalesman();
         $data['salesman_list']          = $data['can_select_salesman'] ? $this->M_SalesOrder->get_salesman_list() : [];
@@ -2049,6 +2054,16 @@ class C_SalesOrder extends CI_Controller
         if (!$so) show_404();
         if (!$this->_canAccessSo($so)) {
             $this->_denySoAccess();
+            return;
+        }
+        if ($so['status'] !== 'draft' && !($so['status'] === 'open' && $this->_isAdminUser())) {
+            $this->session->set_flashdata('error', 'SO hanya dapat diedit saat Draft, atau saat Open oleh Admin.');
+            redirect('sales_order/detail/' . $id_so);
+            return;
+        }
+        if ($so['status'] === 'open' && !empty($this->M_SalesOrder->get_faktur_by_so($id_so))) {
+            $this->session->set_flashdata('error', 'SO Open yang sudah memiliki riwayat faktur tidak dapat diedit.');
+            redirect('sales_order/detail/' . $id_so);
             return;
         }
 
@@ -2090,6 +2105,14 @@ class C_SalesOrder extends CI_Controller
             $customer = $this->db->get_where('tb_customer', ['kd_customer' => $post['customer_id']])->row_array();
             if ($customer) {
                 $plafon = isset($customer['plafon_aktif']) ? (float)$customer['plafon_aktif'] : null;
+                $oldPaymentMethod = strtolower(trim((string)($so['cara_pembayaran'] ?? '')));
+                if ($plafon !== null
+                    && (string)($post['customer_id'] ?? '') === (string)($so['kd_customer'] ?? '')
+                    && in_array($oldPaymentMethod, ['transfer', 'bg'], true)) {
+                    $oldTotalForValidation = $this->db->select('COALESCE(SUM(total_harga), 0) AS total', false)
+                        ->get_where('tbso_sales_order_detail', ['id_so' => (int)$id_so])->row_array();
+                    $plafon += (float)($oldTotalForValidation['total'] ?? 0);
+                }
                 $cp     = strtolower(trim((string)($post['cara_pembayaran'] ?? '')));
                 if ($plafon !== null && (float)$plafon == 1000) {
                     if (!in_array($cp, ['cash', 'transfer'], true)) {
@@ -2193,7 +2216,7 @@ class C_SalesOrder extends CI_Controller
         }
         $old_customer = $so['kd_customer'];
 
-        $result = $this->M_SalesOrder->update_so($id_so, $header, $details);
+        $result = $this->M_SalesOrder->update_so($id_so, $header, $details, $this->_isAdminUser());
 
         if ($result) {
             // Penyesuaian plafon
@@ -2244,7 +2267,7 @@ class C_SalesOrder extends CI_Controller
             }
             redirect('sales_order/detail/' . $id_so);
         } else {
-            $this->session->set_flashdata('error', 'Gagal update SO. Pastikan SO masih berstatus Draft.');
+            $this->session->set_flashdata('error', 'Gagal update SO. Pastikan status SO masih diizinkan dan stok mencukupi.');
             redirect('sales_order/edit/' . $id_so);
         }
     }
@@ -2348,6 +2371,29 @@ class C_SalesOrder extends CI_Controller
         );
 
         $this->session->set_flashdata('success', 'Sales Order <b>' . htmlspecialchars($so['no_so']) . '</b> berhasil dibatalkan.');
+        redirect('sales_order');
+    }
+
+    public function delete($id_so)
+    {
+        if (!$this->_isAdminUser()) {
+            show_error('Akses ditolak. Hanya Admin yang dapat menghapus Sales Order.', 403);
+            return;
+        }
+
+        if (strtoupper((string)$this->input->method()) !== 'POST') {
+            show_error('Metode permintaan tidak valid.', 405);
+            return;
+        }
+
+        $so = $this->M_SalesOrder->get_so((int)$id_so);
+        if (!$so) {
+            show_404();
+            return;
+        }
+
+        $result = $this->M_SalesOrder->delete_cancelled_so((int)$id_so, $this->_getUsername());
+        $this->session->set_flashdata($result['success'] ? 'success' : 'error', $result['message']);
         redirect('sales_order');
     }
 

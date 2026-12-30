@@ -149,6 +149,11 @@ $format_payment = function($value) {
                        data-confirm-text="Status akan berubah menjadi Open dan SO tidak dapat diedit lagi.">
                         <i class="fas fa-check"></i> Rekam SO
                     </a>
+                <?php elseif (!empty($is_admin_user) && $so['status'] === 'open' && empty($fakturs)): ?>
+                    <a href="<?= base_url('sales_order/edit/' . $so['id_so']) ?>"
+                       class="btn btn-warning btn-sm">
+                        <i class="fas fa-pencil-alt"></i> Edit SO
+                    </a>
                 <?php endif; ?>
 
                 <?php if (!in_array($so['status'], ['completed', 'cancelled'], true) && empty($cancel_request_pending) && empty($fakturs)): ?>
