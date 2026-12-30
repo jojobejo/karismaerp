@@ -134,7 +134,7 @@
                 <button type="button" class="close text-white" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
             </div>
             <div class="modal-body">
-                <p class="mb-2">Pilih apakah baris CSV akan membuat kombinasi stok baru atau memperbarui kombinasi yang sudah ada. Update menetapkan saldo akhir dan mencatat selisih sebagai <strong>ADJIN</strong> atau <strong>ADJOUT</strong> pada ledger.</p>
+                <p class="mb-2">Impor saldo awal menerima CSV atau Excel. Mode tambah, update, dan sinkronkan menerima CSV. Update menetapkan saldo akhir dan mencatat selisih sebagai <strong>ADJIN</strong> atau <strong>ADJOUT</strong> pada ledger.</p>
                 <a class="btn btn-outline-primary btn-sm mb-3" id="stock-import-template" href="<?= base_url('stock/import/template') ?>"><i class="fas fa-download mr-1"></i>Unduh Template CSV</a>
                 <div class="form-group">
                     <label for="stock-import-mode">Mode impor</label>
@@ -152,7 +152,7 @@
                     <small class="form-text text-muted">Tanggal harus satu hari sebelum transaksi pertama di sistem baru.</small>
                 </div>
                 <div class="form-group">
-                    <label for="stock-import-file">File CSV (maksimal 10 MB dan 5.000 baris)</label>
+                    <label for="stock-import-file" id="stock-import-file-label">File CSV (maksimal 10 MB dan 5.000 baris)</label>
                     <input type="file" class="form-control-file" id="stock-import-file" accept=".csv,text/csv">
                     <small class="form-text text-muted" id="stock-import-help">Format batch: id, kd_barang, gudang_id, no_lot, expired_date, qty_on_hand, qty_reserved, created_at, update_at. Pencocokan memakai kode barang, gudang, lot, dan expired; kolom id dan qty_reserved pada file hanya informasi. Reservasi dihitung dari SO yang belum selesai.</small>
                 </div>
@@ -431,8 +431,10 @@
             var opening = this.value === 'opening';
             document.getElementById('stock-opening-cutoff-wrap').classList.toggle('d-none', !opening);
             document.getElementById('stock-import-template').href = opening ? '<?= base_url('stock/opening/template') ?>' : '<?= base_url('stock/import/template') ?>';
+            document.getElementById('stock-import-file-label').textContent = opening ? 'File CSV atau Excel (.xlsx/.xls, maksimal 10 MB dan 5.000 baris)' : 'File CSV (maksimal 10 MB dan 5.000 baris)';
+            document.getElementById('stock-import-file').accept = opening ? '.csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel' : '.csv,text/csv';
             document.getElementById('stock-import-help').textContent = opening
-                ? 'Header saldo awal: kd_barang, gudang_id, no_lot, expired_date, qty_on_hand, nilai_persediaan. Nilai persediaan adalah total nilai untuk qty pada baris tersebut. Mode ini hanya dapat diterapkan saat batch dan ledger stok kosong.'
+                ? 'Header saldo awal: kd_barang, gudang_id, no_lot, expired_date, qty_on_hand, unit_cost, inventory_value. Isi HPP satuan dan total nilai persediaan; qty × HPP satuan harus sama dengan nilai persediaan. Tanggal expired menerima format YYYY-MM-DD atau DD/MM/YYYY. Mode ini hanya dapat diterapkan saat batch dan ledger stok kosong.'
                 : 'Format batch: id, kd_barang, gudang_id, no_lot, expired_date, qty_on_hand, qty_reserved, created_at, update_at. Kolom id dan qty_reserved pada file hanya informasi; reservasi dihitung dari SO yang belum selesai.';
         });
 

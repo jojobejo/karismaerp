@@ -874,7 +874,7 @@ class C_Laporan extends CI_Controller
                                    
         $data['products'] = $this->db->select('kode_barang, nama_barang')
                                      ->from('tbpo_barang')
-                                     ->where('is_active', 'T')
+                                     ->order_by('kode_barang', 'ASC')
                                      ->get()->result_array();
 
         $this->load->view('partial/main/header.php', $data);
@@ -1440,7 +1440,7 @@ class C_Laporan extends CI_Controller
                                b.satuan, b.nama_barang, b.kelompok_dagang
                         FROM tberp_stock_ledger l
                         JOIN tbpo_barang b ON b.kode_barang = l.kd_barang
-                        WHERE l.tipe = 'SALDO_AWAL' AND l.ref_type = 'OPENING_BALANCE'
+                        WHERE l.tipe = 'SALDO_AWAL' AND l.ref_type IN ('OPENING_BALANCE', 'IMPORT_STOCK')
                           AND DATE(l.created_at) <= " . $this->db->escape($end_date) . "
                           {$prod_filter_clause}";
         if ($wh_target_id) $sql_opening .= " AND l.gudang_id = {$wh_target_id}";

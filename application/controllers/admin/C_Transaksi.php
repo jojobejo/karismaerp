@@ -325,6 +325,71 @@ class C_Transaksi extends CI_Controller
         }
     }
 
+    /** Mengubah jurnal transaksi ERP selain jurnal umum dan kas menjadi draft. */
+    public function ajax_bulk_unpost_journals()
+    {
+        if (empty($this->user_context['is_admin'])) {
+            $this->_json(['success' => false, 'message' => 'Aksi ini hanya dapat dijalankan Administrator.'], 403);
+            return;
+        }
+
+        $sql = "UPDATE tbkeu_jurnal j
+            LEFT JOIN tbkeu_jenis_jurnal jj ON jj.id_jenis_jurnal = j.id_jenis_jurnal
+            SET j.status = 'DRAFT', j.posted_by = NULL, j.posted_at = NULL,
+                j.reversed_by = NULL, j.reversed_at = NULL, j.lock_version = j.lock_version + 1
+            WHERE COALESCE(jj.kode_jenis_jurnal, '') NOT IN ('JU', 'GJ')
+              AND NOT (j.source_module = 'KEUANGAN' AND j.source_type IN ('KAS_MASUK', 'KAS_KELUAR'))
+              AND NOT EXISTS (SELECT 1 FROM tbkeu_kas_masuk km WHERE km.id_jurnal = j.id_jurnal)
+              AND NOT EXISTS (SELECT 1 FROM tbkeu_kas_keluar kk WHERE kk.id_jurnal = j.id_jurnal)
+              AND j.status = 'POSTED'";
+        $ok = $this->db->query($sql);
+        $this->_json([
+            'success' => (bool)$ok,
+            'message' => $ok ? 'Jurnal transaksi selain jurnal umum dan kas berhasil di-unpost.' : 'Gagal melakukan unpost jurnal transaksi.'
+        ], $ok ? 200 : 500);
+    }
+
+    /** Menghapus jurnal transaksi ERP selain jurnal umum dan kas beserta detail/log-nya. */
+    public function ajax_bulk_delete_journals()
+    {
+        if (empty($this->user_context['is_admin'])) {
+            $this->_json(['success' => false, 'message' => 'Aksi ini hanya dapat dijalankan Administrator.'], 403);
+            return;
+        }
+
+        $this->db->trans_begin();
+        $filter = "COALESCE(jj.kode_jenis_jurnal, '') NOT IN ('JU', 'GJ')
+            AND NOT (j.source_module = 'KEUANGAN' AND j.source_type IN ('KAS_MASUK', 'KAS_KELUAR'))
+            AND NOT EXISTS (SELECT 1 FROM tbkeu_kas_masuk km WHERE km.id_jurnal = j.id_jurnal)
+            AND NOT EXISTS (SELECT 1 FROM tbkeu_kas_keluar kk WHERE kk.id_jurnal = j.id_jurnal)";
+        $this->db->query("DELETE d FROM tbkeu_jurnal_detail d
+            INNER JOIN tbkeu_jurnal j ON j.id_jurnal = d.id_jurnal
+            LEFT JOIN tbkeu_jenis_jurnal jj ON jj.id_jenis_jurnal = j.id_jenis_jurnal
+            WHERE {$filter}");
+        if ($this->db->table_exists('tbkeu_jurnal_log')) {
+            $this->db->query("DELETE l FROM tbkeu_jurnal_log l
+                INNER JOIN tbkeu_jurnal j ON j.id_jurnal = l.id_jurnal
+                LEFT JOIN tbkeu_jenis_jurnal jj ON jj.id_jenis_jurnal = j.id_jenis_jurnal
+                WHERE {$filter}");
+        }
+        $this->db->query("UPDATE tbkeu_jurnal anak
+            INNER JOIN tbkeu_jurnal j ON anak.reversal_of_journal_id = j.id_jurnal
+            LEFT JOIN tbkeu_jenis_jurnal jj ON jj.id_jenis_jurnal = j.id_jenis_jurnal
+            SET anak.reversal_of_journal_id = NULL
+            WHERE {$filter}");
+        $this->db->query("DELETE j FROM tbkeu_jurnal j
+            LEFT JOIN tbkeu_jenis_jurnal jj ON jj.id_jenis_jurnal = j.id_jenis_jurnal
+            WHERE {$filter}");
+
+        if ($this->db->trans_status() === false) {
+            $this->db->trans_rollback();
+            $this->_json(['success' => false, 'message' => 'Gagal menghapus jurnal transaksi.'], 500);
+            return;
+        }
+        $this->db->trans_commit();
+        $this->_json(['success' => true, 'message' => 'Jurnal transaksi selain jurnal umum dan kas berhasil dihapus.']);
+    }
+
     /**
      * Endpoint AJAX: Mengambil riwayat Activity Log perubahan faktur / transaksi
      */

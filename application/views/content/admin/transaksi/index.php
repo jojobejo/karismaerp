@@ -161,6 +161,14 @@
                             <?php endif; ?>
                         </ul>
                         <div class="ml-auto my-1 d-flex align-items-center" style="gap: 6px;">
+                            <?php if (empty($is_admpnj_only)): ?>
+                            <button type="button" class="btn btn-outline-warning btn-sm font-weight-bold shadow-sm" id="btn-bulk-unpost-journals">
+                                <i class="fas fa-undo mr-1"></i> Unpost Jurnal Transaksi
+                            </button>
+                            <button type="button" class="btn btn-danger btn-sm font-weight-bold shadow-sm" id="btn-bulk-delete-journals">
+                                <i class="fas fa-trash-alt mr-1"></i> Hapus Jurnal Transaksi
+                            </button>
+                            <?php endif; ?>
                             <button type="button" class="btn btn-success btn-sm font-weight-bold shadow-sm" id="btn-export-excel">
                                 <i class="fas fa-file-excel mr-1"></i> Export Excel
                             </button>
@@ -535,6 +543,41 @@ $(document).ready(function() {
 
     // Load initial data
     loadTransactions();
+
+    $('#btn-bulk-unpost-journals').on('click', function() {
+        Swal.fire({
+            title: 'Unpost seluruh jurnal transaksi?',
+            html: 'Jurnal selain <strong>Jurnal Umum</strong> dan jurnal yang terhubung ke <strong>Kas Masuk/Keluar</strong> akan diubah menjadi DRAFT. Data transaksi sumber tidak diubah.',
+            icon: 'warning', showCancelButton: true, confirmButtonText: 'Ya, unpost semua', cancelButtonText: 'Batal'
+        }).then(function(result) {
+            if (!result.isConfirmed) return;
+            $.post("<?= base_url('admin/transaksi/bulk-unpost-journals') ?>", {}, function(res) {
+                if (res.success) Swal.fire('Selesai', res.message, 'success');
+                else Swal.fire('Gagal', res.message || 'Unpost jurnal gagal.', 'error');
+                loadTransactions();
+            }, 'json').fail(function(xhr) {
+                Swal.fire('Gagal', xhr.responseJSON?.message || 'Unpost jurnal gagal.', 'error');
+            });
+        });
+    });
+
+    $('#btn-bulk-delete-journals').on('click', function() {
+        Swal.fire({
+            title: 'Hapus seluruh jurnal transaksi?',
+            html: 'Semua jurnal selain <strong>Jurnal Umum</strong> dan jurnal yang terhubung ke <strong>Kas Masuk/Keluar</strong>, termasuk detail dan log-nya, akan dihapus permanen. Data transaksi sumber tidak dihapus.',
+            icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc3545',
+            confirmButtonText: 'Ya, hapus jurnal', cancelButtonText: 'Batal'
+        }).then(function(result) {
+            if (!result.isConfirmed) return;
+            $.post("<?= base_url('admin/transaksi/bulk-delete-journals') ?>", {}, function(res) {
+                if (res.success) Swal.fire('Selesai', res.message, 'success');
+                else Swal.fire('Gagal', res.message || 'Penghapusan jurnal gagal.', 'error');
+                loadTransactions();
+            }, 'json').fail(function(xhr) {
+                Swal.fire('Gagal', xhr.responseJSON?.message || 'Penghapusan jurnal gagal.', 'error');
+            });
+        });
+    });
 
     // Tab Switching with event delegation
     $('#trans-category-tabs').on('click', '.nav-link', function(e) {
