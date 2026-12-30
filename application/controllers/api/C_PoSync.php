@@ -117,6 +117,40 @@ class C_PoSync extends CI_Controller
             ->set_content_type('application/json')->set_output(json_encode($result,JSON_UNESCAPED_UNICODE));
     }
 
+    // Pengguna Data PO dapat meminta importer berjalan tanpa mengakses rincian perbaikan admin.
+    public function refresh_data()
+    {
+        $this->load->library('permission');
+        if (!$this->permission->guard_menu('data_po','view')) return;
+        if (strtoupper($this->input->method())!=='POST') {
+            $this->output->set_status_header(405)->set_content_type('application/json')
+                ->set_output(json_encode(['status'=>false,'message'=>'Gunakan POST.']));
+            return;
+        }
+        $message='Sinkronisasi PO belum berhasil. Silakan hubungi admin.';
+        $ok=false; $pending=false; $httpCode=200;
+        try {
+            $this->load->model('Api/M_PoSync');
+            $result=$this->M_PoSync->run(false,(string)($this->session->userdata('username')?:'refresh-data'));
+            $pending=!empty($result['status']) && !empty($result['pending']);
+            $ok=!empty($result['status']);
+            if (!$pending) {
+                $this->load->model('Api/M_PoSyncPending');
+                $ok=$ok && empty($result['blocked']) && empty($result['failed']) && empty($result['conflicts'])
+                    && empty($result['needs_mapping']) && empty($result['source_missing']) && !$this->M_PoSyncPending->pending();
+            }
+            $httpCode=(int)($result['http_code']??200);
+            if ($ok) $message=$pending?'Sinkronisasi PO sedang berjalan…':'Data PO berhasil diperbarui.';
+        } catch (Throwable $error) {
+            log_message('error','Refresh data PO: '.$error->getMessage());
+            $httpCode=500;
+        }
+        $this->output->set_status_header($httpCode)->set_content_type('application/json')->set_output(json_encode([
+            'status'=>$ok,'pending'=>$pending,'message'=>$message,
+            'csrf_name'=>$this->security->get_csrf_token_name(),'csrf_hash'=>$this->security->get_csrf_hash()
+        ],JSON_UNESCAPED_UNICODE));
+    }
+
     public function resume()
     {
         if (!is_cli()) { show_404(); return; }

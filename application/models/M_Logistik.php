@@ -7,6 +7,33 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 class M_Logistik extends CI_Model
 {
+    public function get_po_receipt_lot_options($itemCode, $warehouseId = '')
+    {
+        $sources = [];
+        $params = [];
+        foreach (['tberp_stock_ledger' => 'Ledger', 'tberp_stock_batch' => 'Stok gudang'] as $table => $label) {
+            if (!$this->db->table_exists($table)) continue;
+            // Gabungkan identitas lot, bukan baris transaksi, agar riwayat tidak menggandakan pilihan.
+            $filter = $warehouseId !== '' ? ' AND gudang_id = ?' : '';
+            $sources[] = "SELECT TRIM(no_lot) AS no_lot,
+                NULLIF(DATE(expired_date), '0000-00-00') AS expired_date,
+                gudang_id, '" . $label . "' AS source_name
+                FROM " . $table . " WHERE kd_barang = ? AND TRIM(COALESCE(no_lot, '')) <> ''" . $filter;
+            $params[] = $itemCode;
+            if ($warehouseId !== '') $params[] = $warehouseId;
+        }
+        if (!$sources) return [];
+
+        return $this->db->query("SELECT lots.no_lot, lots.expired_date,
+            GROUP_CONCAT(DISTINCT COALESCE(NULLIF(g.nama_gudang, ''), NULLIF(lots.gudang_id, ''), 'Tanpa gudang')
+                ORDER BY g.nama_gudang SEPARATOR ', ') AS warehouses,
+            GROUP_CONCAT(DISTINCT lots.source_name ORDER BY lots.source_name SEPARATOR ', ') AS sources
+            FROM (" . implode(' UNION ', $sources) . ") lots
+            LEFT JOIN tb_gudang g ON g.id_gudang = lots.gudang_id
+            GROUP BY lots.no_lot, lots.expired_date
+            ORDER BY lots.expired_date IS NULL, lots.expired_date, lots.no_lot", $params)->result_array();
+    }
+
     public function get_online_so_route_candidates()
     {
         return $this->db->query("

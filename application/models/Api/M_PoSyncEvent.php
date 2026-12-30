@@ -185,6 +185,7 @@ class M_PoSyncEvent extends CI_Model
             $this->must($this->db->trans_commit());
         } catch (Po_sync_event_error $error) {
             $this->db->trans_rollback();
+            if (isset($document) && is_array($document)) $this->sync->recordVisibleResult($document,$error->getMessage());
             if ($error->reason==='CONFLICT') {
                 $this->settleRemote($event,'nack','CONFLICT');
                 return 'blocked';
@@ -198,7 +199,8 @@ class M_PoSyncEvent extends CI_Model
         } catch (Po_sync_blocked $error) {
             $this->db->trans_rollback();
             $reason=preg_match('/supplier|mapping|barang|resolusi/i',$error->getMessage())?'MAPPING':'CONFLICT';
-            $this->storeBlocked($event,$hash,$runId,'PO_BLOCKED','PO ditahan oleh validasi importer.');
+            $this->storeBlocked($event,$hash,$runId,'PO_BLOCKED',$error->getMessage());
+            $this->sync->recordVisibleResult($document,$error->getMessage());
             $this->settleRemote($event,'nack',$reason);
             return 'blocked';
         } catch (Throwable $error) {

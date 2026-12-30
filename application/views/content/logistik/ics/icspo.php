@@ -5,6 +5,7 @@ $lastSyncInserted = isset($last_sync['inserted']) ? (int) $last_sync['inserted']
 $lastSyncUpdated = isset($last_sync['updated']) ? (int) $last_sync['updated'] : 0;
 $lastSyncSkipped = isset($last_sync['skipped']) ? (int) $last_sync['skipped'] : 0;
 $isAdminPo = !empty($is_admin_po);
+$isSyncAdmin = strtolower(trim((string)$this->session->userdata('username'))) === 'admin';
 $canSyncPo = !empty($can_sync_po);
 $jobdeskUpper = strtoupper(trim((string) $this->session->userdata('jobdesk')));
 $lvInt = (int) $this->session->userdata('lv');
@@ -236,6 +237,7 @@ $formatDate = function ($dateStr) {
         <div class="content-wrapper">
             <div class="content-header">
                 <section class="content">
+                    <?php if (!$isDataLpbPage && $isSyncAdmin) $this->load->view('content/logistik/ics/po_sync_pending_list',['pending_sync_po'=>$pending_sync_po??[]]); ?>
                     <?php if (!$isDataLpbPage && !$isAdminPo && ($lvInt >= 1) && !in_array($jobdeskUpper, ['ADMINLOGLPB', 'ADMLPB', 'ADMLPB2', 'ADMIN LPB & GUDANG BENIH'], true)) : ?>
                         <div class="row">
                             <div class="col-auto">
@@ -251,6 +253,7 @@ $formatDate = function ($dateStr) {
                         </div>
                     <?php endif; ?>
 
+                    <?php if ($isSyncAdmin): ?>
                     <?php if (!empty($po_sync_error)) : ?>
                         <div class="alert alert-warning" role="alert"><?= htmlspecialchars($po_sync_error, ENT_QUOTES, 'UTF-8') ?></div>
                     <?php endif; ?>
@@ -259,6 +262,9 @@ $formatDate = function ($dateStr) {
                         <small class="text-muted ml-2">PO DONE diperiksa otomatis selama halaman terbuka. Cron hosting diperlukan untuk pemeriksaan saat halaman ditutup.</small>
                     </div>
                     <?php if (!empty($po_auto_sync_enabled)) $this->load->view('content/logistik/ics/po_sync_auto'); ?>
+                    <?php elseif (!$isDataLpbPage): ?>
+                        <?php $this->load->view('content/logistik/ics/po_sync_refresh'); ?>
+                    <?php endif; ?>
                     <div class="card">
                         <div class="card-header bg-primary text-white">
                             <h3 class="card-title">
@@ -479,7 +485,7 @@ $formatDate = function ($dateStr) {
                                                             <a href="<?= base_url('ics/detail_po?no_po=' . urlencode($row['no_po']) . '&kd_suplier=' . urlencode($row['kdsupp'] ?? '')) ?>" class="btn btn-info btn-sm" target="_blank">
                                                                 <i class="fas fa-eye"></i> Detail
                                                             </a>
-                                                            <a class="btn btn-outline-secondary btn-sm" href="<?= base_url('ics/po-sync-history').'?kd_po='.urlencode($row['kd_po']) ?>">Log PO</a>
+                                                            <?php if ($isSyncAdmin): ?><a class="btn btn-outline-secondary btn-sm" href="<?= base_url('ics/po-sync-history').'?kd_po='.urlencode($row['kd_po']) ?>">Log PO</a><?php endif; ?>
                                                         </td>
                                                     </tr>
                                                 <?php endforeach; ?>
@@ -1129,7 +1135,9 @@ $formatDate = function ($dateStr) {
                             var actionHtml = '<a href="' + detailUrl + '" class="btn btn-info btn-sm" target="_blank">' +
                                 '<i class="fas fa-eye"></i> Detail' +
                             '</a>';
+                            <?php if ($isSyncAdmin): ?>
                             actionHtml += ' <a class="btn btn-outline-secondary btn-sm" href="<?= base_url('ics/po-sync-history') ?>?kd_po=' + encodeURIComponent(r.kd_po || '') + '">Log PO</a>';
+                            <?php endif; ?>
 
                             var namaBarangHtml = '<div class="font-weight-bold">' + escapeHtmlStr(namaBarang) + '</div>' +
                                 (kdBarang ? '<small class="text-muted">' + escapeHtmlStr(kdBarang) + '</small>' : '');

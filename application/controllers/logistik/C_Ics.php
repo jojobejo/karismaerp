@@ -48,6 +48,16 @@ class C_Ics extends CI_Controller
         if ($method === 'ajax_delete_tmp_po_received_row' || !$this->db->table_exists('tbpo_sync_records')) return;
         $code = trim((string)$this->input->post('kd_po', true));
         $noPo = trim((string)$this->input->post('no_po', true));
+        $this->load->model('Api/M_PoSyncPending');
+        foreach ($this->M_PoSyncPending->pending($code!==''?$code:null) as $issue) {
+            $pendingHeader=$issue['document']['header'];
+            if ($code!=='' || ($noPo!=='' && ($pendingHeader['no_po']??'')===$noPo && ($pendingHeader['kd_suplier']??'')===(string)$this->input->post('kd_suplier',true))) {
+                $this->output->set_status_header(409)->set_content_type('application/json')->set_output(json_encode([
+                    'status'=>'error','message'=>'PO perlu perbaikan admin. Buka detail PO di Data PO untuk melihat kendalanya.'
+                ]))->_display();
+                exit;
+            }
+        }
         $header = null;
         if ($code !== '') $header = $this->db->get_where('tbpo_po', ['kd_po'=>$code])->row_array();
         elseif ($noPo !== '') $header = $this->db->get_where('tbpo_po', ['no_po'=>$noPo,'kd_suplier'=>$this->input->post('kd_suplier',true)])->row_array();
@@ -447,6 +457,8 @@ class C_Ics extends CI_Controller
         // Sinkronisasi berjalan lewat permintaan bertahap setelah halaman siap.
         $this->config->load('po_integration');
         $data['po_sync_error'] = '';
+        $this->load->model('Api/M_PoSyncPending');
+        $data['pending_sync_po']=$this->M_PoSyncPending->pending();
         $data['po_auto_sync_enabled'] = (bool) $this->config->item('po_auto_sync') && $this->config->item('po_sync_enabled') === true;
         $isAdminPo = $this->is_admin_po_jobdesk();
         $lpbPanelMode = $this->resolve_ics_po_panel_mode();
@@ -679,6 +691,14 @@ class C_Ics extends CI_Controller
         $kdsuplier = urldecode($kd_suplier);
 
         if (empty($no_po)) redirect('ics/icspo');
+        $this->load->model('Api/M_PoSyncPending');
+        foreach ($this->M_PoSyncPending->pending() as $issue) {
+            $pendingHeader=$issue['document']['header'];
+            if (($pendingHeader['no_po']??'')===$nopo && ($pendingHeader['kd_suplier']??'')===$kdsuplier) {
+                redirect('api/C_PoSyncPending/detail?'.http_build_query(['kd_po'=>$pendingHeader['kd_po']])); return;
+            }
+        }
+
 
         $data['page_title'] = 'KARISMA - Detail PO';
         $data['no_po']      = $no_po;
@@ -3406,6 +3426,24 @@ class C_Ics extends CI_Controller
         $this->load->view('content/logistik/ics/print_record_lpb.php', $data);
     }
 
+    public function ajax_get_po_receipt_lots()
+    {
+        if (!$this->session->userdata('logged_in')) {
+            $this->output->set_status_header(401);
+            return $this->json_response(['status' => 'error', 'message' => 'Silakan login kembali.']);
+        }
+        $purchaseOrderCode = trim((string) $this->input->get('kd_po', TRUE));
+        $itemCode = trim((string) $this->input->get('kd_barang', TRUE));
+        $warehouseId = trim((string) $this->input->get('gudang_id', TRUE));
+        if ($purchaseOrderCode === '' || $itemCode === '' || !$this->M_Logistik->get_po_remaining_qty_by_item($purchaseOrderCode, $itemCode)) {
+            return $this->json_response(['status' => 'error', 'message' => 'Barang tidak ditemukan pada PO ini.']);
+        }
+        if ($warehouseId !== '' && !$this->db->where('id_gudang', $warehouseId)->count_all_results('tb_gudang')) {
+            return $this->json_response(['status' => 'error', 'message' => 'Gudang tidak ditemukan.']);
+        }
+        return $this->json_response(['status' => 'success', 'rows' => $this->M_Logistik->get_po_receipt_lot_options($itemCode, $warehouseId)]);
+    }
+
     public function ajax_get_tmp_po_received_item()
     {
         while (ob_get_level()) ob_end_clean();
@@ -3531,6 +3569,13 @@ class C_Ics extends CI_Controller
 
             if ($qtyBesar <= 0) {
                 continue;
+            }
+
+            $parsedExpiry = preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $expiredDate)
+                ? DateTime::createFromFormat('!Y-m-d', $expiredDate) : false;
+            if (mb_strlen($noLot, 'UTF-8') > 50 || ($expiredDate !== '' && (!$parsedExpiry || $parsedExpiry->format('Y-m-d') !== $expiredDate || $expiredDate < '1000-01-01'))) {
+                echo json_encode(['status' => 'error', 'message' => 'Nomor lot maksimal 50 karakter dan expired date harus berupa tanggal yang valid.']);
+                return;
             }
 
             if ($satuan === '') {

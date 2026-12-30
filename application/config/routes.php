@@ -792,6 +792,7 @@ $route['ics/ajax_update_lpb_identity']              = 'logistik/C_Ics/ajax_updat
 $route['ics/ajax_update_lpb_sj']                    = 'logistik/C_Ics/ajax_update_lpb_sj';
 $route['ics/ajax_update_lpb_detail_receipt']        = 'logistik/C_Ics/ajax_update_lpb_detail_receipt';
 $route['ics/ajax_generate_lpb_number']              = 'logistik/C_Ics/ajax_generate_lpb_number';
+$route['ics/ajax_get_po_receipt_lots']              = 'logistik/C_Ics/ajax_get_po_receipt_lots';
 $route['ics/ajax_get_tmp_po_received_item']         = 'logistik/C_Ics/ajax_get_tmp_po_received_item';
 $route['ics/ajax_get_tmp_po_received_summary']      = 'logistik/C_Ics/ajax_get_tmp_po_received_summary';
 $route['ics/ajax_save_tmp_po_received']             = 'logistik/C_Ics/ajax_save_tmp_po_received';

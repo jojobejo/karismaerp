@@ -1,0 +1,48 @@
+{
+  "application/controllers/logistik/C_Ics.php": [
+    {
+      "before": "    public function ajax_get_tmp_po_received_item()",
+      "after": "    public function ajax_get_po_receipt_lots()\n    {\n        if (!$this->session->userdata('logged_in')) {\n            $this->output->set_status_header(401);\n            return $this->json_response(['status' => 'error', 'message' => 'Silakan login kembali.']);\n        }\n        $purchaseOrderCode = trim((string) $this->input->get('kd_po', TRUE));\n        $itemCode = trim((string) $this->input->get('kd_barang', TRUE));\n        $warehouseId = trim((string) $this->input->get('gudang_id', TRUE));\n        if ($purchaseOrderCode === '' || $itemCode === '' || !$this->M_Logistik->get_po_remaining_qty_by_item($purchaseOrderCode, $itemCode)) {\n            return $this->json_response(['status' => 'error', 'message' => 'Barang tidak ditemukan pada PO ini.']);\n        }\n        if ($warehouseId !== '' && !$this->db->where('id_gudang', $warehouseId)->count_all_results('tb_gudang')) {\n            return $this->json_response(['status' => 'error', 'message' => 'Gudang tidak ditemukan.']);\n        }\n        return $this->json_response(['status' => 'success', 'rows' => $this->M_Logistik->get_po_receipt_lot_options($itemCode, $warehouseId)]);\n    }\n\n    public function ajax_get_tmp_po_received_item()"
+    },
+    {
+      "before": "            if ($qtyBesar <= 0) {\n                continue;\n            }\n\n",
+      "after": "            if ($qtyBesar <= 0) {\n                continue;\n            }\n\n            $parsedExpiry = preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $expiredDate)\n                ? DateTime::createFromFormat('!Y-m-d', $expiredDate) : false;\n            if (mb_strlen($noLot, 'UTF-8') > 50 || ($expiredDate !== '' && (!$parsedExpiry || $parsedExpiry->format('Y-m-d') !== $expiredDate || $expiredDate < '1000-01-01'))) {\n                echo json_encode(['status' => 'error', 'message' => 'Nomor lot maksimal 50 karakter dan expired date harus berupa tanggal yang valid.']);\n                return;\n            }\n\n"
+    }
+  ],
+  "application/models/M_Logistik.php": [
+    {
+      "before": "class M_Logistik extends CI_Model\n{\n",
+      "after": "class M_Logistik extends CI_Model\n{\n    public function get_po_receipt_lot_options($itemCode, $warehouseId = '')\n    {\n        $sources = [];\n        $params = [];\n        foreach (['tberp_stock_ledger' => 'Ledger', 'tberp_stock_batch' => 'Stok gudang'] as $table => $label) {\n            if (!$this->db->table_exists($table)) continue;\n            // Gabungkan identitas lot, bukan baris transaksi, agar riwayat tidak menggandakan pilihan.\n            $filter = $warehouseId !== '' ? ' AND gudang_id = ?' : '';\n            $sources[] = \"SELECT TRIM(no_lot) AS no_lot,\n                NULLIF(DATE(expired_date), '0000-00-00') AS expired_date,\n                gudang_id, '\" . $label . \"' AS source_name\n                FROM \" . $table . \" WHERE kd_barang = ? AND TRIM(COALESCE(no_lot, '')) <> ''\" . $filter;\n            $params[] = $itemCode;\n            if ($warehouseId !== '') $params[] = $warehouseId;\n        }\n        if (!$sources) return [];\n\n        return $this->db->query(\"SELECT lots.no_lot, lots.expired_date,\n            GROUP_CONCAT(DISTINCT COALESCE(NULLIF(g.nama_gudang, ''), NULLIF(lots.gudang_id, ''), 'Tanpa gudang')\n                ORDER BY g.nama_gudang SEPARATOR ', ') AS warehouses,\n            GROUP_CONCAT(DISTINCT lots.source_name ORDER BY lots.source_name SEPARATOR ', ') AS sources\n            FROM (\" . implode(' UNION ', $sources) . \") lots\n            LEFT JOIN tb_gudang g ON g.id_gudang = lots.gudang_id\n            GROUP BY lots.no_lot, lots.expired_date\n            ORDER BY lots.expired_date IS NULL, lots.expired_date, lots.no_lot\", $params)->result_array();\n    }\n\n"
+    }
+  ],
+  "application/config/routes.php": [
+    {
+      "before": "$route['ics/ajax_get_tmp_po_received_item']",
+      "after": "$route['ics/ajax_get_po_receipt_lots']              = 'logistik/C_Ics/ajax_get_po_receipt_lots';\n$route['ics/ajax_get_tmp_po_received_item']"
+    }
+  ],
+  "application/modules/kiupo/routes.php": [
+    {
+      "before": "$route['ics/ajax_get_tmp_po_received_item']",
+      "after": "$route['ics/ajax_get_po_receipt_lots']              = 'logistik/C_Ics/ajax_get_po_receipt_lots';\n$route['ics/ajax_get_tmp_po_received_item']"
+    }
+  ],
+  "application/views/content/logistik/ics/detail_po.php": [
+    {
+      "before": "                                <small class=\"text-muted\">Input bisa lebih dari satu baris lot untuk barang yang sama. Draft ini tersimpan di temporary table.</small>\n",
+      "after": "                                <small class=\"text-muted\">Klik dua kali kolom No Lot untuk memilih lot dan expired date atau menambahkan lot baru. Input bisa lebih dari satu baris lot untuk barang yang sama.</small>\n"
+    },
+    {
+      "before": "\n        <footer class=\"main-footer\">\n            <strong>Copyright &copy; 2022 <a href=\"https://kiu.co.id\">PT.KARISMA INDOARGO UNIVERSAL</a>.</strong>\n",
+      "after": "\n        <?php $this->load->view('content/logistik/ics/receipt_lot_modal'); ?>\n\n        <footer class=\"main-footer\">\n            <strong>Copyright &copy; 2022 <a href=\"https://kiu.co.id\">PT.KARISMA INDOARGO UNIVERSAL</a>.</strong>\n"
+    },
+    {
+      "before": "                    '<td><input type=\"text\" class=\"form-control form-control-sm js-lot-row\" value=\"' + escHtml(noLotValue) + '\" placeholder=\"Nomor lot\"></td>' +\n                    '<td><input type=\"date\" class=\"form-control form-control-sm js-exp-row\" value=\"' + escHtml(expiredValue) + '\"></td>' +\n",
+      "after": "                    '<td><input type=\"text\" class=\"form-control form-control-sm js-lot-row\" value=\"' + escHtml(noLotValue) + '\" placeholder=\"Klik dua kali untuk pilih lot\" title=\"Klik dua kali atau tekan Enter untuk memilih lot\" readonly></td>' +\n                    '<td><input type=\"date\" class=\"form-control form-control-sm js-exp-row\" value=\"' + escHtml(expiredValue) + '\" readonly></td>' +\n"
+    },
+    {
+      "before": "\n            function ensureAtLeastOneRow() {\n                if ($('#tmpRowsBody tr').length === 0) {\n",
+      "after": "\n            <?php $this->load->view('content/logistik/ics/receipt_lot_js'); ?>\n\n            function ensureAtLeastOneRow() {\n                if ($('#tmpRowsBody tr').length === 0) {\n"
+    }
+  ]
+}

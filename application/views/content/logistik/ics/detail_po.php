@@ -748,7 +748,7 @@
 
                             <div class="alert alert-light border mb-3">
                                 <strong id="tmp_nama_barang">-</strong><br>
-                                <small class="text-muted">Input bisa lebih dari satu baris lot untuk barang yang sama. Draft ini tersimpan di temporary table.</small>
+                                <small class="text-muted">Klik dua kali kolom No Lot untuk memilih lot dan expired date atau menambahkan lot baru. Input bisa lebih dari satu baris lot untuk barang yang sama.</small>
                             </div>
 
                             <div id="tmpModalLoader" class="text-center py-4" style="display:none;">
@@ -805,6 +805,8 @@
                 </div>
             </div>
         </div>
+
+        <?php $this->load->view('content/logistik/ics/receipt_lot_modal'); ?>
 
         <footer class="main-footer">
             <strong>Copyright &copy; 2022 <a href="https://kiu.co.id">PT.KARISMA INDOARGO UNIVERSAL</a>.</strong>
@@ -1129,11 +1131,13 @@
                     '<td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-qty-row" value="' + escHtml(qtyValue) + '" placeholder="0"></td>' +
                     '<td><input type="text" class="form-control form-control-sm bg-light js-qty-kecil-row" value="' + escHtml(qtyKecilVal) + '" readonly placeholder="0"></td>' +
                     '<td><input type="text" class="form-control form-control-sm bg-light js-satuan-row" value="' + escHtml(selectedSatuan) + '" readonly></td>' +
-                    '<td><input type="text" class="form-control form-control-sm js-lot-row" value="' + escHtml(noLotValue) + '" placeholder="Nomor lot"></td>' +
-                    '<td><input type="date" class="form-control form-control-sm js-exp-row" value="' + escHtml(expiredValue) + '"></td>' +
+                    '<td><input type="text" class="form-control form-control-sm js-lot-row" value="' + escHtml(noLotValue) + '" placeholder="Klik dua kali untuk pilih lot" title="Klik dua kali atau tekan Enter untuk memilih lot" readonly></td>' +
+                    '<td><input type="date" class="form-control form-control-sm js-exp-row" value="' + escHtml(expiredValue) + '" readonly></td>' +
                     '<td class="text-center"><button type="button" class="btn btn-sm btn-danger js-hapus-row"><i class="fas fa-trash"></i></button></td>' +
                     '</tr>';
             }
+
+            <?php $this->load->view('content/logistik/ics/receipt_lot_js'); ?>
 
             function ensureAtLeastOneRow() {
                 if ($('#tmpRowsBody tr').length === 0) {
