@@ -1991,6 +1991,10 @@ class C_SalesOrder extends CI_Controller
                 (string)($stock['no_lot'] ?? ''),
             ])] = $stock;
         }
+        $stock_options_by_barang = [];
+        foreach ($stock_rows as $stock) {
+            $stock_options_by_barang[(string)($stock['kd_barang'] ?? '')][] = $stock;
+        }
         foreach ($details as &$detail) {
             $key = implode('|', [
                 (string)($detail['kd_barang'] ?? ''),
@@ -1999,11 +2003,13 @@ class C_SalesOrder extends CI_Controller
             ]);
             if (!isset($stock_map[$key])) {
                 $detail['available_stock'] = (float)($detail['qty'] ?? 0);
+                $detail['batch_options'] = $stock_options_by_barang[(string)($detail['kd_barang'] ?? '')] ?? [];
                 continue;
             }
 
             $stock = $stock_map[$key];
             $detail['available_stock'] = (float)($stock['available_stock'] ?? 0);
+            $detail['batch_options'] = $stock_options_by_barang[(string)($detail['kd_barang'] ?? '')] ?? [];
             foreach (['nama_barang', 'satuan'] as $field) {
                 if (empty($detail[$field]) && isset($stock[$field])) {
                     $detail[$field] = $stock[$field];

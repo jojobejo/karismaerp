@@ -773,13 +773,31 @@ function buatBaris(idx, d) {
     var expSoon   = exp && isExpiringSoon(exp);
     var hargaClass = '';
 
-    var expOption = exp
-        ? '<option value="'+esc(exp)+'" data-lot="'+esc(lot)+'" data-av="'+av
-          +'" data-ton="'+beratG+'" data-kub="'+kubikM+'" data-isi="'+isi
-          +'" data-gudang="'+esc(String(gudang))+'" selected>'
-          + esc(formatTgl(exp)) + (lot ? ' | Lot: '+esc(lot) : '') + (expSoon ? ' ⚠' : '')
-          + '</option>'
-        : '';
+    var batchOptions = Array.isArray(d.batch_options) ? d.batch_options : [];
+    var expOption = '';
+    var hasCurrentBatch = false;
+    batchOptions.forEach(function(batch) {
+        var batchExp = batch.exp_date || batch.expired_date || '';
+        var batchLot = batch.no_lot || '';
+        if (!batchExp) return;
+        var isCurrent = String(batchExp) === String(exp) && String(batchLot) === String(lot);
+        if (isCurrent) hasCurrentBatch = true;
+        var batchAv = parseFloat(batch.available_stock || 0);
+        var batchIsi = parseInt(batch.isi_per_box || isi, 10);
+        if (batchIsi < 1) batchIsi = 1;
+        var batchSoon = isExpiringSoon(batchExp);
+        expOption += '<option value="'+esc(batchExp)+'" data-lot="'+esc(batchLot)+'" data-av="'+batchAv
+            +'" data-ton="'+parseFloat(batch.berat_gram || beratG)+'" data-kub="'+parseFloat(batch.kubikasi_m3 || kubikM)+'" data-isi="'+batchIsi
+            +'" data-gudang="'+esc(String(batch.gudang_id || gudang))+'"'+(isCurrent ? ' selected' : '')+'>'
+            +esc(formatTgl(batchExp))+(batchLot ? ' | Lot: '+esc(batchLot) : '')
+            +' ['+fmtNum(batchAv, 0)+' pcs]'+(batchSoon ? ' ⚠' : '')+'</option>';
+    });
+    if (exp && !hasCurrentBatch) {
+        expOption += '<option value="'+esc(exp)+'" data-lot="'+esc(lot)+'" data-av="'+av
+            +'" data-ton="'+beratG+'" data-kub="'+kubikM+'" data-isi="'+isi
+            +'" data-gudang="'+esc(String(gudang))+'" selected>'
+            +esc(formatTgl(exp))+(lot ? ' | Lot: '+esc(lot) : '')+(expSoon ? ' ⚠' : '')+'</option>';
+    }
 
     var h = '<tr id="row-'+idx+'" data-idx="'+idx+'">';
 
